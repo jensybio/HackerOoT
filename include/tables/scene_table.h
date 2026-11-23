@@ -124,17 +124,19 @@
 #endif
 
 #if CAN_INCLUDE_EXAMPLE_SCENE && ENABLE_ANIMATED_MATERIALS
-
-/* 0x6C */ DEFINE_SCENE(example_scene, none, SCENE_EXAMPLE, SDC_MAT_ANIM, 0, 0)
-
+/* 0x6E */ DEFINE_SCENE(example_scene, none, SCENE_EXAMPLE, SDC_MAT_ANIM, 0, 0)
 #endif
 
 #if CAN_INCLUDE_EXAMPLE_SCENE && !ENABLE_ANIMATED_MATERIALS
-
-/* 0x6C */ DEFINE_SCENE(example_scene, none, SCENE_EXAMPLE, SDC_HAUNTED_WASTELAND, 0, 0)
-
+/* 0x6F */ DEFINE_SCENE(example_scene, none, SCENE_EXAMPLE, SDC_HAUNTED_WASTELAND, 0, 0)
 #endif
 
 #if TESTSUITE_MODE
-// #include "testsuite/scene_table.h"
+
 #endif
+
+// #include "testsuite/scene_table.h"
+
+
+// Added scenes
+/* 0x70 */ DEFINE_SCENE(ice_sokoban_test_scene, none, SCENE_ICE_SOKOBAN_TEST, SDC_DEFAULT, 0, 0)

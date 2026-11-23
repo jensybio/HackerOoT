@@ -1,0 +1,162 @@
+#ifndef ICE_SOKOBAN_TEST_SCENE_H
+#define ICE_SOKOBAN_TEST_SCENE_H
+
+#include "ultra64.h"
+#include "romfile.h"
+#include "array_count.h"
+#include "sequence.h"
+#include "actor_profile.h"
+#include "bgcheck.h"
+#include "camera.h"
+#include "cutscene.h"
+#include "cutscene_commands.h"
+#include "environment.h"
+#include "z_math.h"
+#include "object.h"
+#include "ocarina.h"
+#include "path.h"
+#include "player.h"
+#include "room.h"
+#include "scene.h"
+#include "event_manager.h"
+#include "animated_materials.h"
+#include "save.h"
+
+// For older decomp versions
+#ifndef SCENE_CMD_PLAYER_ENTRY_LIST
+#define SCENE_CMD_PLAYER_ENTRY_LIST(length, playerEntryList) \
+    { SCENE_CMD_ID_SPAWN_LIST, length, CMD_PTR(playerEntryList) }
+#undef SCENE_CMD_SPAWN_LIST
+#define SCENE_CMD_SPAWN_LIST(spawnList) \
+    { SCENE_CMD_ID_ENTRANCE_LIST, 0, CMD_PTR(spawnList) }
+#endif
+
+#ifndef BLEND_RATE_AND_FOG_NEAR
+#define BLEND_RATE_AND_FOG_NEAR(blendRate, fogNear) (s16)((((blendRate) / 4) << 10) | (fogNear))
+#endif
+
+extern SceneCmd ice_sokoban_test_scene_header00[];
+extern RomFile ice_sokoban_test_scene_roomList[];
+extern u8 _ice_sokoban_test_room_0SegmentRomStart[];
+extern u8 _ice_sokoban_test_room_0SegmentRomEnd[];
+extern ActorEntry ice_sokoban_test_scene_header00_playerEntryList[];
+extern Spawn ice_sokoban_test_scene_header00_entranceList[];
+extern EnvLightSettings ice_sokoban_test_scene_header00_lightSettings[4];
+extern BgCamInfo ice_sokoban_test_scene_bgCamInfo[];
+extern SurfaceType ice_sokoban_test_scene_polygonTypes[5];
+extern Vec3s ice_sokoban_test_scene_vertices[196];
+extern CollisionPoly ice_sokoban_test_scene_polygons[290];
+extern CollisionHeader ice_sokoban_test_scene_collisionHeader;
+extern SceneCmd ice_sokoban_test_room_0_header00[];
+extern s16 ice_sokoban_test_room_0_header00_objectList[];
+extern ActorEntry ice_sokoban_test_room_0_header00_actorList[];
+extern Gfx ice_sokoban_test_room_0_shapeHeader_entry_0_opaque[];
+extern Vtx ice_sokoban_test_room_0_dl_Floor_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx ice_sokoban_test_room_0_dl_Floor_mesh_layer_Opaque_vtx_0[4];
+extern Gfx ice_sokoban_test_room_0_dl_Floor_mesh_layer_Opaque_tri_0[];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_mesh_layer_Opaque_vtx_0[24];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_mesh_layer_Opaque_tri_0[];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_001_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_001_mesh_layer_Opaque_vtx_0[24];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_001_mesh_layer_Opaque_tri_0[];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_002_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_002_mesh_layer_Opaque_vtx_0[24];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_002_mesh_layer_Opaque_tri_0[];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_003_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_003_mesh_layer_Opaque_vtx_0[24];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_003_mesh_layer_Opaque_tri_0[];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_004_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_004_mesh_layer_Opaque_vtx_0[24];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_004_mesh_layer_Opaque_tri_0[];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_005_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_005_mesh_layer_Opaque_vtx_0[24];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_005_mesh_layer_Opaque_tri_0[];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_006_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_006_mesh_layer_Opaque_vtx_0[24];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_006_mesh_layer_Opaque_tri_0[];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_007_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_007_mesh_layer_Opaque_vtx_0[24];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_007_mesh_layer_Opaque_tri_0[];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_008_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_008_mesh_layer_Opaque_vtx_0[24];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_008_mesh_layer_Opaque_tri_0[];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_009_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_009_mesh_layer_Opaque_vtx_0[24];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_009_mesh_layer_Opaque_tri_0[];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_010_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_010_mesh_layer_Opaque_vtx_0[24];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_010_mesh_layer_Opaque_tri_0[];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_011_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_011_mesh_layer_Opaque_vtx_0[24];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_011_mesh_layer_Opaque_tri_0[];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_012_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_012_mesh_layer_Opaque_vtx_0[24];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_012_mesh_layer_Opaque_tri_0[];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_013_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_013_mesh_layer_Opaque_vtx_0[24];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_013_mesh_layer_Opaque_tri_0[];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_014_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_014_mesh_layer_Opaque_vtx_0[24];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_014_mesh_layer_Opaque_tri_0[];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_015_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_015_mesh_layer_Opaque_vtx_0[24];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_015_mesh_layer_Opaque_tri_0[];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_016_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_016_mesh_layer_Opaque_vtx_0[24];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_016_mesh_layer_Opaque_tri_0[];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_017_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_017_mesh_layer_Opaque_vtx_0[24];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_017_mesh_layer_Opaque_tri_0[];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_018_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_018_mesh_layer_Opaque_vtx_0[24];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_018_mesh_layer_Opaque_tri_0[];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_019_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx ice_sokoban_test_room_0_dl_Platform_019_mesh_layer_Opaque_vtx_0[24];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_019_mesh_layer_Opaque_tri_0[];
+extern Vtx ice_sokoban_test_room_0_dl_Wall_East_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx ice_sokoban_test_room_0_dl_Wall_East_mesh_layer_Opaque_vtx_0[24];
+extern Gfx ice_sokoban_test_room_0_dl_Wall_East_mesh_layer_Opaque_tri_0[];
+extern Vtx ice_sokoban_test_room_0_dl_Wall_North_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx ice_sokoban_test_room_0_dl_Wall_North_mesh_layer_Opaque_vtx_0[24];
+extern Gfx ice_sokoban_test_room_0_dl_Wall_North_mesh_layer_Opaque_tri_0[];
+extern Vtx ice_sokoban_test_room_0_dl_Wall_South_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx ice_sokoban_test_room_0_dl_Wall_South_mesh_layer_Opaque_vtx_0[24];
+extern Gfx ice_sokoban_test_room_0_dl_Wall_South_mesh_layer_Opaque_tri_0[];
+extern Vtx ice_sokoban_test_room_0_dl_Wall_West_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx ice_sokoban_test_room_0_dl_Wall_West_mesh_layer_Opaque_vtx_0[24];
+extern Gfx ice_sokoban_test_room_0_dl_Wall_West_mesh_layer_Opaque_tri_0[];
+extern Gfx mat_ice_sokoban_test_room_0_dl_floor_mat_layerOpaque[];
+extern Gfx mat_ice_sokoban_test_room_0_dl_f3dlite_material_001_layerOpaque[];
+extern Gfx mat_ice_sokoban_test_room_0_dl_f3dlite_material_002_layerOpaque[];
+extern Gfx mat_ice_sokoban_test_room_0_dl_f3dlite_material_003_layerOpaque[];
+extern Gfx mat_ice_sokoban_test_room_0_dl_f3dlite_material_layerOpaque[];
+extern Gfx ice_sokoban_test_room_0_dl_Floor_mesh_layer_Opaque[];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_mesh_layer_Opaque[];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_001_mesh_layer_Opaque[];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_002_mesh_layer_Opaque[];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_003_mesh_layer_Opaque[];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_004_mesh_layer_Opaque[];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_005_mesh_layer_Opaque[];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_006_mesh_layer_Opaque[];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_007_mesh_layer_Opaque[];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_008_mesh_layer_Opaque[];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_009_mesh_layer_Opaque[];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_010_mesh_layer_Opaque[];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_011_mesh_layer_Opaque[];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_012_mesh_layer_Opaque[];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_013_mesh_layer_Opaque[];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_014_mesh_layer_Opaque[];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_015_mesh_layer_Opaque[];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_016_mesh_layer_Opaque[];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_017_mesh_layer_Opaque[];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_018_mesh_layer_Opaque[];
+extern Gfx ice_sokoban_test_room_0_dl_Platform_019_mesh_layer_Opaque[];
+extern Gfx ice_sokoban_test_room_0_dl_Wall_East_mesh_layer_Opaque[];
+extern Gfx ice_sokoban_test_room_0_dl_Wall_North_mesh_layer_Opaque[];
+extern Gfx ice_sokoban_test_room_0_dl_Wall_South_mesh_layer_Opaque[];
+extern Gfx ice_sokoban_test_room_0_dl_Wall_West_mesh_layer_Opaque[];
+extern RoomShapeNormal ice_sokoban_test_room_0_shapeHeader;
+extern RoomShapeDListsEntry ice_sokoban_test_room_0_shapeDListsEntry[1];
+
+#endif
