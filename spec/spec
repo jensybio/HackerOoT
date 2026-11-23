@@ -1145,6 +1145,12 @@ endseg
 #endif
 
 beginseg
+    name "ovl_Bg_Ice_Generic"
+    include "$(BUILD_DIR)/src/overlays/actors/ovl_Bg_Ice_Generic/z_bg_ice_generic.o"
+    include "$(BUILD_DIR)/src/overlays/actors/ovl_Bg_Ice_Generic/ovl_Bg_Ice_Generic_reloc.o"
+endseg
+
+beginseg
     name "gameplay_keep"
     compress
     romalign 0x1000
