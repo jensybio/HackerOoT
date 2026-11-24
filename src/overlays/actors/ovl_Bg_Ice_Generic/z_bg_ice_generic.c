@@ -18,6 +18,10 @@
 #include "assets/objects/object_ice_objects/object_ice_objects.h"
 
 #define FLAGS 0
+#define ICE_BLOCK_HALF_WIDTH 60.0f
+#define ICE_BLOCK_RAY_HEIGHT 30.0f
+#define ICE_BLOCK_RAY_OFFSET 50.0f
+#define ICE_BLOCK_MAX_SLIDE_DISTANCE 3000.0f
 
 void BgIceGeneric_Init(Actor* thisx, PlayState* play);
 void BgIceGeneric_Destroy(Actor* thisx, PlayState* play);
@@ -90,31 +94,98 @@ static s16 sXStops[7][2] = {
  * has only one possible wall or pit on each side of it.
  */
 void BgIceGeneric_SetNextTarget(BgIceGeneric* this, PlayState* play) {
-    s16 x16;
-    s16 z16 = 0; // needed to match
+    Actor* thisx = &this->dyna.actor;
+    Vec3f rayStart;
+    Vec3f rayEnd;
+    Vec3f hitPos;
+    CollisionPoly* hitPoly;
+    s32 bgId;
+    f32 dirX = 0.0f;
+    f32 dirZ = 0.0f;
+    f32 sideX;
+    f32 sideZ;
+    f32 nearestHitDistance = ICE_BLOCK_MAX_SLIDE_DISTANCE;
+    f32 hitDistance;
+    f32 stopDistance;
+    f32 offsets[] = {
+        -50.0f,
+        -25.0f,
+        0.0f,
+        25.0f,
+        50.0f,
+    };
     s32 i;
 
-    if ((this->dyna.unk_158 == 0) || (this->dyna.unk_158 == -0x8000)) {
-        x16 = this->dyna.actor.world.pos.x;
-        for (i = 0; i < 7; i++) {
-            if (x16 == sXStarts[i]) {
-                z16 = (this->dyna.unk_158 == 0) ? sZStops[i][0] : sZStops[i][1];
-                this->targetPos.z = z16;
-                return;
-            }
-        }
-        this->targetPos.z = (this->dyna.unk_158 == 0) ? -340 : -1260;
-    } else {
-        z16 = this->dyna.actor.world.pos.z;
-        for (i = 0; i < 7; i++) {
-            if (z16 == sZStarts[i]) {
-                x16 = (this->dyna.unk_158 == 0x4000) ? sXStops[i][0] : sXStops[i][1];
-                this->targetPos.x = x16;
-                return;
-            }
-        }
-        this->targetPos.x = (this->dyna.unk_158 == 0x4000) ? -860 : -1780;
+    // Determine slide direction.
+    switch (this->dyna.unk_158) {
+        case 0:
+            dirZ = 1.0f;
+            break;
+
+        case -0x8000:
+            dirZ = -1.0f;
+            break;
+
+        case 0x4000:
+            dirX = 1.0f;
+            break;
+
+        case -0x4000:
+            dirX = -1.0f;
+            break;
     }
+
+    // Perpendicular direction across the front face of the block.
+    sideX = dirZ;
+    sideZ = -dirX;
+
+    // Cast three rays forward: left edge, center, right edge.
+    for (i = 0; i < (s32)(sizeof(offsets) / sizeof(offsets[0])); i++) {
+        rayStart.x = thisx->world.pos.x + (sideX * offsets[i]);
+        rayStart.y = thisx->world.pos.y + ICE_BLOCK_RAY_HEIGHT;
+        rayStart.z = thisx->world.pos.z + (sideZ * offsets[i]);
+
+        rayEnd.x = rayStart.x + (dirX * ICE_BLOCK_MAX_SLIDE_DISTANCE);
+        rayEnd.y = rayStart.y;
+        rayEnd.z = rayStart.z + (dirZ * ICE_BLOCK_MAX_SLIDE_DISTANCE);
+
+        if (BgCheck_EntityLineTest3(
+                &play->colCtx,
+                &rayStart,
+                &rayEnd,
+                &hitPos,
+                &hitPoly,
+                true,   // check walls
+                false,  // don't check floors
+                false,  // don't check ceilings
+                true,
+                &bgId,
+                thisx,  // ignore this block's own collision
+                0.0f)) {
+
+            // Project the hit position onto the slide direction.
+            hitDistance =
+                ((hitPos.x - thisx->world.pos.x) * dirX) +
+                ((hitPos.z - thisx->world.pos.z) * dirZ);
+
+            if ((hitDistance > 0.0f) &&
+                (hitDistance < nearestHitDistance)) {
+                nearestHitDistance = hitDistance;
+            }
+        }
+    }
+
+    // The collision ray finds the wall surface.
+    // Stop the block's CENTER 60 units before that surface.
+    stopDistance = nearestHitDistance - ICE_BLOCK_HALF_WIDTH;
+
+    if (stopDistance < 0.0f) {
+        stopDistance = 0.0f;
+    }
+
+    this->targetPos.x = thisx->world.pos.x + (dirX * stopDistance);
+    this->targetPos.y = thisx->world.pos.y;
+    this->targetPos.z = thisx->world.pos.z + (dirZ * stopDistance);
 }
 
 /*
@@ -160,7 +231,7 @@ void BgIceGeneric_Idle(BgIceGeneric* this, PlayState* play) {
         this->dyna.unk_150 = 0.0f;
     }
     if (thisx->velocity.y > 0.0f) {
-        BgIceGeneric_CheckPits(this, play);
+        // BgIceGeneric_CheckPits(this, play);
     }
 }
 
@@ -184,11 +255,7 @@ void BgIceGeneric_Slide(BgIceGeneric* this, PlayState* play) {
         thisx->params = 0;
         Player_SetCsActionWithHaltedActors(play, thisx, PLAYER_CSACTION_7);
         Actor_PlaySfx(thisx, NA_SE_EV_BLOCK_BOUND);
-        if ((fabsf(thisx->world.pos.x + 1387.0f) < 1.0f) && (fabsf(thisx->world.pos.z + 260.0f) < 1.0f)) {
-            this->actionFunc = BgIceGeneric_Stuck;
-        } else {
-            this->actionFunc = BgIceGeneric_Idle;
-        }
+        this->actionFunc = BgIceGeneric_Idle;
     } else if ((thisx->speed > 6.0f) && (thisx->world.pos.y >= 0.0f)) {
         spread = Rand_CenteredFloat(120.0f);
         velocity.x = -(1.5f + Rand_ZeroOne()) * Math_SinS(this->dyna.unk_158);
@@ -204,7 +271,7 @@ void BgIceGeneric_Slide(BgIceGeneric* this, PlayState* play) {
         func_8002829C(play, &pos, &velocity, &sZeroVec, &sWhite, &sGray, 250, Rand_S16Offset(40, 15));
         Actor_PlaySfx_Flagged(thisx, NA_SE_PL_SLIP_ICE_LEVEL - SFX_FLAG);
     }
-    BgIceGeneric_CheckPits(this, play);
+    // BgIceGeneric_CheckPits(this, play);
 }
 
 void BgIceGeneric_Reset(BgIceGeneric* this, PlayState* play) {

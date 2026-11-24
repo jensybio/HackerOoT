@@ -139,4 +139,4 @@
 
 
 // Added scenes
-/* 0x70 */ DEFINE_SCENE(ice_sokoban_test_scene, none, SCENE_ICE_SOKOBAN_TEST, SDC_DEFAULT, 0, 0)
+/* 0x70 */ DEFINE_SCENE(ice_sokoban_test_scene, none, SCENE_ICE_SOKOBAN_TEST, SDC_ICE_CAVERN, 0, 0)

@@ -3926,3 +3926,11 @@ beginseg
     number 3
 endseg
 
+beginseg
+    name "ice_sokoban_test_room_1"
+    compress
+    romalign 0x1000
+    include "$(BUILD_DIR)/assets/scenes/dungeons/ice_sokoban_test/ice_sokoban_test_room_1.o"
+    number 3
+endseg
+
