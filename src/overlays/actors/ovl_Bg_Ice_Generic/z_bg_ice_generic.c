@@ -19,7 +19,8 @@
 
 #define FLAGS 0
 #define ICE_BLOCK_HALF_WIDTH 60.0f
-#define ICE_BLOCK_RAY_HEIGHT 30.0f
+#define ICE_BLOCK_LOW_RAY_HEIGHT 5.0f
+#define ICE_BLOCK_HIGH_RAY_HEIGHT 30.0f
 #define ICE_BLOCK_RAY_OFFSET 50.0f
 #define ICE_BLOCK_MAX_SLIDE_DISTANCE 3000.0f
 
@@ -32,6 +33,7 @@ void BgIceGeneric_Idle(BgIceGeneric* this, PlayState* play);
 void BgIceGeneric_Slide(BgIceGeneric* this, PlayState* play);
 void BgIceGeneric_Reset(BgIceGeneric* this, PlayState* play);
 void BgIceGeneric_Stuck(BgIceGeneric* this, PlayState* play);
+void BgIceGeneric_PressSwitchBelow(BgIceGeneric* this, PlayState* play);
 
 static Color_RGBA8 sWhite = { 250, 250, 250, 255 };
 static Color_RGBA8 sGray = { 180, 180, 180, 255 };
@@ -114,7 +116,14 @@ void BgIceGeneric_SetNextTarget(BgIceGeneric* this, PlayState* play) {
         25.0f,
         50.0f,
     };
+
+    f32 rayHeights[] = {
+        ICE_BLOCK_LOW_RAY_HEIGHT,
+        ICE_BLOCK_HIGH_RAY_HEIGHT,
+    };
+
     s32 i;
+    s32 j;
 
     // Determine slide direction.
     switch (this->dyna.unk_158) {
@@ -140,37 +149,38 @@ void BgIceGeneric_SetNextTarget(BgIceGeneric* this, PlayState* play) {
     sideZ = -dirX;
 
     // Cast three rays forward: left edge, center, right edge.
-    for (i = 0; i < (s32)(sizeof(offsets) / sizeof(offsets[0])); i++) {
-        rayStart.x = thisx->world.pos.x + (sideX * offsets[i]);
-        rayStart.y = thisx->world.pos.y + ICE_BLOCK_RAY_HEIGHT;
-        rayStart.z = thisx->world.pos.z + (sideZ * offsets[i]);
+    for (j = 0; j < (s32)(sizeof(rayHeights) / sizeof(rayHeights[0])); j++) {
+        for (i = 0; i < (s32)(sizeof(offsets) / sizeof(offsets[0])); i++) {
+            rayStart.x = thisx->world.pos.x + (sideX * offsets[i]);
+            rayStart.y = thisx->world.pos.y + rayHeights[j];
+            rayStart.z = thisx->world.pos.z + (sideZ * offsets[i]);
 
-        rayEnd.x = rayStart.x + (dirX * ICE_BLOCK_MAX_SLIDE_DISTANCE);
-        rayEnd.y = rayStart.y;
-        rayEnd.z = rayStart.z + (dirZ * ICE_BLOCK_MAX_SLIDE_DISTANCE);
+            rayEnd.x = rayStart.x + (dirX * ICE_BLOCK_MAX_SLIDE_DISTANCE);
+            rayEnd.y = rayStart.y;
+            rayEnd.z = rayStart.z + (dirZ * ICE_BLOCK_MAX_SLIDE_DISTANCE);
 
-        if (BgCheck_EntityLineTest3(
-                &play->colCtx,
-                &rayStart,
-                &rayEnd,
-                &hitPos,
-                &hitPoly,
-                true,   // check walls
-                false,  // don't check floors
-                false,  // don't check ceilings
-                true,
-                &bgId,
-                thisx,  // ignore this block's own collision
-                0.0f)) {
+            if (BgCheck_EntityLineTest3(
+                    &play->colCtx,
+                    &rayStart,
+                    &rayEnd,
+                    &hitPos,
+                    &hitPoly,
+                    true,
+                    false,
+                    false,
+                    true,
+                    &bgId,
+                    thisx,
+                    0.0f)) {
 
-            // Project the hit position onto the slide direction.
-            hitDistance =
-                ((hitPos.x - thisx->world.pos.x) * dirX) +
-                ((hitPos.z - thisx->world.pos.z) * dirZ);
+                hitDistance =
+                    ((hitPos.x - thisx->world.pos.x) * dirX) +
+                    ((hitPos.z - thisx->world.pos.z) * dirZ);
 
-            if ((hitDistance > 0.0f) &&
-                (hitDistance < nearestHitDistance)) {
-                nearestHitDistance = hitDistance;
+                if ((hitDistance > 0.0f) &&
+                    (hitDistance < nearestHitDistance)) {
+                    nearestHitDistance = hitDistance;
+                }
             }
         }
     }
@@ -299,11 +309,42 @@ void BgIceGeneric_Stuck(BgIceGeneric* this, PlayState* play) {
     }
 }
 
+void BgIceGeneric_PressSwitchBelow(BgIceGeneric* this, PlayState* play) {
+    Actor* thisx = &this->dyna.actor;
+    Vec3f rayPos;
+    CollisionPoly* floorPoly;
+    DynaPolyActor* floorActor;
+    s32 bgId;
+
+    rayPos = thisx->world.pos;
+    rayPos.y += 20.0f;
+
+    BgCheck_EntityRaycastDown6(
+        &play->colCtx,
+        &floorPoly,
+        &bgId,
+        thisx,
+        &rayPos,
+        0.0f
+    );
+
+    if (bgId != BGCHECK_SCENE) {
+        floorActor = DynaPoly_GetActor(&play->colCtx, bgId);
+
+        if ((floorActor != NULL) &&
+            (floorActor->actor.id == ACTOR_OBJ_SWITCH)) {
+            DynaPolyActor_SetActorOnTop(floorActor);
+            DynaPolyActor_SetSwitchPressed(floorActor);
+        }
+    }
+}
+
 void BgIceGeneric_Update(Actor* thisx, PlayState* play) {
     s32 pad;
     BgIceGeneric* this = (BgIceGeneric*)thisx;
 
     this->actionFunc(this, play);
+    BgIceGeneric_PressSwitchBelow(this, play);
 }
 
 void BgIceGeneric_Draw(Actor* thisx, PlayState* play) {
@@ -312,3 +353,5 @@ void BgIceGeneric_Draw(Actor* thisx, PlayState* play) {
 
     Gfx_DrawDListOpa(play, object_ice_objects_DL_000190);
 }
+
+
