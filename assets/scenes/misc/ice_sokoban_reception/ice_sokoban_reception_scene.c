@@ -81,7 +81,7 @@ BgCamInfo ice_sokoban_reception_scene_bgCamInfo[] = {
 SurfaceType ice_sokoban_reception_scene_polygonTypes[4] = {
     { SURFACETYPE0(0, 0, 0x00, 0, 0x00, 0x00, 0, 0), SURFACETYPE1(0x00, 0x00, 0, 0, 0, 0, 0, 0) },
     { SURFACETYPE0(0, 0, 0x00, 0, 0x00, 0x00, 0, 0), SURFACETYPE1(0x00, 0x00, 0, 0, 0, 0, 0, 0) },
-    { SURFACETYPE0(0, 0, 0x00, 0, 0x00, 0x00, 0, 0), SURFACETYPE1(0x0C, 0x00, 0, 0, 0, 0, 0, 0) },
+    { SURFACETYPE0(0, 0, 0x00, 0, 0x00, 0x00, 0, 0), SURFACETYPE1(0x08, 0x00, 0, 37, 0, 0, 0, 0) },
     { SURFACETYPE0(0, 1, 0x00, 0, 0x00, 0x00, 0, 0), SURFACETYPE1(0x0C, 0x00, 0, 0, 0, 0, 0, 0) },
 };
 

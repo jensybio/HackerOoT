@@ -3967,6 +3967,38 @@ beginseg
 endseg
 
 beginseg
+    name "ice_sokoban_test_room_6"
+    compress
+    romalign 0x1000
+    include "$(BUILD_DIR)/assets/scenes/dungeons/ice_sokoban_test/ice_sokoban_test_room_6.o"
+    number 3
+endseg
+
+beginseg
+    name "ice_sokoban_test_room_7"
+    compress
+    romalign 0x1000
+    include "$(BUILD_DIR)/assets/scenes/dungeons/ice_sokoban_test/ice_sokoban_test_room_7.o"
+    number 3
+endseg
+
+beginseg
+    name "ice_sokoban_test_room_8"
+    compress
+    romalign 0x1000
+    include "$(BUILD_DIR)/assets/scenes/dungeons/ice_sokoban_test/ice_sokoban_test_room_8.o"
+    number 3
+endseg
+
+beginseg
+    name "ice_sokoban_test_room_9"
+    compress
+    romalign 0x1000
+    include "$(BUILD_DIR)/assets/scenes/dungeons/ice_sokoban_test/ice_sokoban_test_room_9.o"
+    number 3
+endseg
+
+beginseg
     name "ice_sokoban_reception_scene"
     compress
     romalign 0x1000
