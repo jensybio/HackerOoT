@@ -225,18 +225,6 @@ void Sram_InitNewSave(void) {
 static SavePlayerData sDebugSavePlayerData = {
     { 'Z', 'E', 'L', 'D', 'A', 'Z' }, // newf
     0,                                // deaths
-#if OOT_VERSION < PAL_1_0
-    {
-        0x81, // リ
-        0x87, // ン
-        0x61, // ク
-        FILENAME_SPACE,
-        FILENAME_SPACE,
-        FILENAME_SPACE,
-        FILENAME_SPACE,
-        FILENAME_SPACE,
-    }, // playerName
-#else
     {
         FILENAME_UPPERCASE('L'),
         FILENAME_UPPERCASE('I'),
@@ -247,7 +235,6 @@ static SavePlayerData sDebugSavePlayerData = {
         FILENAME_SPACE,
         FILENAME_SPACE,
     }, // playerName
-#endif
     0,                  // n64ddFlag
     0xE0,               // healthCapacity
     0xE0,               // health
