@@ -25,6 +25,62 @@ MSG(/* MISSING */)
 
 #endif
 
+DEFINE_MESSAGE(0x7500, TEXTBOX_TYPE_BLUE, TEXTBOX_POS_VARIABLE,
+MSG(/* MISSING */)
+,
+MSG(
+QUICKTEXT_ENABLE
+COLOR(LIGHTBLUE)
+"Basic Principles of Zoraban\n"
+COLOR(DEFAULT)
+"First Principle - Blocks and Goals"
+QUICKTEXT_DISABLE
+BOX_BREAK
+
+QUICKTEXT_ENABLE
+"In classic "
+COLOR(RED)
+"Sokoban"
+COLOR(DEFAULT)
+", the objective is\n"
+"to push "
+COLOR(RED)
+"blocks"
+COLOR(DEFAULT)
+" onto "
+COLOR(RED)
+"goals"
+COLOR(DEFAULT)
+"."
+QUICKTEXT_DISABLE
+BOX_BREAK
+
+QUICKTEXT_ENABLE
+"In "
+COLOR(RED)
+"Zoraban"
+COLOR(DEFAULT)
+", the goals\n"
+"are "
+COLOR(RED)
+"switches"
+COLOR(DEFAULT)
+"."
+QUICKTEXT_DISABLE
+BOX_BREAK
+
+QUICKTEXT_ENABLE
+"To open the door to the next\n"
+"room, push the block onto\n"
+"the switch."
+QUICKTEXT_DISABLE
+)
+,
+MSG(/* MISSING */)
+,
+MSG(/* MISSING */)
+)
+
 /*
  * The following two messages should be kept last and in this order.
  * Message 0xFFFD must be last to not break the message debugger (see R_MESSAGE_DEBUGGER_TEXTID).
