@@ -14,10 +14,11 @@
 #include "effect.h"
 #include "play_state.h"
 #include "player.h"
+#include "controller.h"
 
 #include "assets/objects/object_ice_objects/object_ice_objects.h"
 
-#define FLAGS 0
+#define FLAGS ACTOR_FLAG_UPDATE_CULLING_DISABLED
 #define ICE_BLOCK_HALF_WIDTH 60.0f
 #define ICE_BLOCK_LOW_RAY_HEIGHT 5.0f
 #define ICE_BLOCK_HIGH_RAY_HEIGHT 30.0f
@@ -204,20 +205,18 @@ void BgIceGeneric_SetNextTarget(BgIceGeneric* this, PlayState* play) {
 void BgIceGeneric_CheckPits(BgIceGeneric* this, PlayState* play) {
     Actor* thisx = &this->dyna.actor;
 
-    if ((thisx->velocity.y > 0.0f) || ((thisx->world.pos.x <= -1660.0f) && (thisx->world.pos.z <= -1060.0f)) ||
-        ((thisx->world.pos.x <= -1580.0f) && (thisx->world.pos.z >= -420.0f)) ||
-        ((thisx->world.pos.x >= -980.0f) && (thisx->world.pos.z <= -1180.0f)) ||
-        ((thisx->world.pos.x >= -860.0f) && (thisx->world.pos.z >= -700.0f))) {
-
+    if (thisx->velocity.y > 0.0f) {
         thisx->velocity.y += 1.0f;
-        if (Math_StepToF(&thisx->world.pos.y, -300.0f, thisx->velocity.y)) {
+
+        if (Math_StepToF(&thisx->world.pos.y,
+                        thisx->home.pos.y - 140.0f,
+                        thisx->velocity.y)) {
+
             thisx->velocity.y = 0.0f;
             thisx->world.pos.x = thisx->home.pos.x;
             thisx->world.pos.y = thisx->home.pos.y - 60.0f;
             thisx->world.pos.z = thisx->home.pos.z;
-            if (thisx->params != 0) {
-                Player_SetCsActionWithHaltedActors(play, thisx, PLAYER_CSACTION_7);
-            }
+
             this->actionFunc = BgIceGeneric_Reset;
         }
     }
@@ -226,7 +225,15 @@ void BgIceGeneric_CheckPits(BgIceGeneric* this, PlayState* play) {
 void BgIceGeneric_Idle(BgIceGeneric* this, PlayState* play) {
     Player* player = GET_PLAYER(play);
     Actor* thisx = &this->dyna.actor;
+    if (thisx->velocity.y > 0.0f) {
+        if (this->dyna.unk_150 != 0.0f) {
+            player->stateFlags2 &= ~PLAYER_STATE2_4;
+            this->dyna.unk_150 = 0.0f;
+        }
 
+        BgIceGeneric_CheckPits(this, play);
+        return;
+    }
     if (this->dyna.unk_150 != 0.0f) {
         player->stateFlags2 &= ~PLAYER_STATE2_4;
         if ((this->dyna.unk_150 > 0.0f) && !Player_InCsMode(play)) {
@@ -240,9 +247,7 @@ void BgIceGeneric_Idle(BgIceGeneric* this, PlayState* play) {
         }
         this->dyna.unk_150 = 0.0f;
     }
-    if (thisx->velocity.y > 0.0f) {
-        // BgIceGeneric_CheckPits(this, play);
-    }
+    
 }
 
 void BgIceGeneric_Slide(BgIceGeneric* this, PlayState* play) {
@@ -259,9 +264,6 @@ void BgIceGeneric_Slide(BgIceGeneric* this, PlayState* play) {
         thisx->speed = 0.0f;
         this->targetPos.x = thisx->world.pos.x;
         this->targetPos.z = thisx->world.pos.z;
-        if (thisx->velocity.y <= 0.0f) {
-            thisx->flags &= ~ACTOR_FLAG_UPDATE_CULLING_DISABLED;
-        }
         thisx->params = 0;
         Player_SetCsActionWithHaltedActors(play, thisx, PLAYER_CSACTION_7);
         Actor_PlaySfx(thisx, NA_SE_EV_BLOCK_BOUND);
@@ -293,7 +295,6 @@ void BgIceGeneric_Reset(BgIceGeneric* this, PlayState* play) {
         this->dyna.unk_150 = 0.0f;
     }
     if (Math_StepToF(&thisx->world.pos.y, thisx->home.pos.y, 1.0f)) {
-        thisx->flags &= ~ACTOR_FLAG_UPDATE_CULLING_DISABLED;
         Math_Vec3f_Copy(&this->targetPos, &thisx->home.pos);
         this->actionFunc = BgIceGeneric_Idle;
         thisx->speed = 0.0f;
@@ -340,11 +341,25 @@ void BgIceGeneric_PressSwitchBelow(BgIceGeneric* this, PlayState* play) {
 }
 
 void BgIceGeneric_Update(Actor* thisx, PlayState* play) {
-    s32 pad;
     BgIceGeneric* this = (BgIceGeneric*)thisx;
 
+    // Trigger puzzle reset.
+    if ((play->state.input[0].press.button & BTN_DRIGHT) &&
+        (thisx->room == play->roomCtx.curRoom.num) &&
+        (this->actionFunc == BgIceGeneric_Idle) &&
+        (thisx->velocity.y == 0.0f) &&
+        !Player_InCsMode(play)) {
+
+        thisx->velocity.y = 1.0f;
+    }
+
     this->actionFunc(this, play);
-    BgIceGeneric_PressSwitchBelow(this, play);
+
+    if ((thisx->velocity.y == 0.0f) &&
+        (this->actionFunc != BgIceGeneric_Reset)) {
+
+        BgIceGeneric_PressSwitchBelow(this, play);
+    }
 }
 
 void BgIceGeneric_Draw(Actor* thisx, PlayState* play) {
