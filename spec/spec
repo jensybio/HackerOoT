@@ -1151,6 +1151,12 @@ beginseg
 endseg
 
 beginseg
+    name "ovl_En_Plaque"
+    include "$(BUILD_DIR)/src/overlays/actors/ovl_En_Plaque/z_en_plaque.o"
+    include "$(BUILD_DIR)/src/overlays/actors/ovl_En_Plaque/ovl_En_Plaque_reloc.o"
+endseg
+
+beginseg
     name "gameplay_keep"
     compress
     romalign 0x1000
@@ -4222,6 +4228,14 @@ beginseg
     compress
     romalign 0x1000
     include "$(BUILD_DIR)/assets/objects/object_zl4/object_zl4.o"
+    number 6
+endseg
+
+beginseg
+    name "object_plaque"
+    compress
+    romalign 0x1000
+    include "$(BUILD_DIR)/assets/objects/object_plaque/object_plaque.o"
     number 6
 endseg
 
