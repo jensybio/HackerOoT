@@ -18,6 +18,7 @@
 #include "player.h"
 #include "room.h"
 #include "scene.h"
+#include "skybox.h"
 #include "event_manager.h"
 #include "animated_materials.h"
 #include "save.h"

@@ -6,7 +6,7 @@
 SceneCmd ice_sokoban_reception_scene_header00[] = {
     SCENE_CMD_COL_HEADER(&ice_sokoban_reception_scene_collisionHeader),
     SCENE_CMD_ROOM_LIST(1, ice_sokoban_reception_scene_roomList),
-    SCENE_CMD_SOUND_SETTINGS(0x00, 0x00, NA_BGM_NO_MUSIC),
+    SCENE_CMD_SOUND_SETTINGS(0x00, 0x13, NA_BGM_ZORA_DOMAIN),
     SCENE_CMD_MISC_SETTINGS(0x00, 0x00),
     SCENE_CMD_SPECIAL_FILES(0x00, OBJECT_GAMEPLAY_DANGEON_KEEP),
     SCENE_CMD_SKYBOX_SETTINGS(0x1D, 0x01, LIGHT_MODE_SETTINGS),

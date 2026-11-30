@@ -10,7 +10,7 @@ SceneCmd ice_sokoban_reception_room_0_header00[] = {
     SCENE_CMD_ECHO_SETTINGS(0x00),
     SCENE_CMD_ROOM_BEHAVIOR(0x00, 0x00, false, false),
     SCENE_CMD_SKYBOX_DISABLES(false, false),
-    SCENE_CMD_TIME_SETTINGS(255, 255, 10),
+    SCENE_CMD_TIME_SETTINGS(255, 255, 0),
     SCENE_CMD_OBJECT_LIST(LENGTH_ICE_SOKOBAN_RECEPTION_ROOM_0_HEADER00_OBJECTLIST, ice_sokoban_reception_room_0_header00_objectList),
     SCENE_CMD_ACTOR_LIST(LENGTH_ICE_SOKOBAN_RECEPTION_ROOM_0_HEADER00_ACTORLIST, ice_sokoban_reception_room_0_header00_actorList),
     SCENE_CMD_END(),
