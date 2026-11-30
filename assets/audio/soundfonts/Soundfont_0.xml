@@ -294,6 +294,10 @@
         <Sample Name="SAMPLE_ZORABAN_GIRL_RELIEF"/>
         <Sample Name="SAMPLE_ZORABAN_GIRL_HAPPY"/>
         <Sample Name="SAMPLE_ZORABAN_GIRL_THINKING"/>
+        <Sample Name="SAMPLE_ZORABAN_GIRL_GREETING"/>
+        <Sample Name="SAMPLE_ZORABAN_GIRL_EXCITED"/>
+        <Sample Name="SAMPLE_ZORABAN_GIRL_ANNOYED"/>
+        <Sample Name="SAMPLE_ZORABAN_GIRL_GIGGLE"/>
     </Samples>
     <Effects>
         <Effect Name="EFFECT_0" Sample="SAMPLE_0_126"/>
@@ -439,6 +443,10 @@
         <Effect Name="EFFECT_ZORABAN_GIRL_RELIEF" Sample="SAMPLE_ZORABAN_GIRL_RELIEF"/>
         <Effect Name="EFFECT_ZORABAN_GIRL_HAPPY" Sample="SAMPLE_ZORABAN_GIRL_HAPPY"/>
         <Effect Name="EFFECT_ZORABAN_GIRL_THINKING" Sample="SAMPLE_ZORABAN_GIRL_THINKING"/>
+        <Effect Name="EFFECT_ZORABAN_GIRL_GREETING" Sample="SAMPLE_ZORABAN_GIRL_GREETING"/>
+        <Effect Name="EFFECT_ZORABAN_GIRL_EXCITED" Sample="SAMPLE_ZORABAN_GIRL_EXCITED"/>
+        <Effect Name="EFFECT_ZORABAN_GIRL_ANNOYED" Sample="SAMPLE_ZORABAN_GIRL_ANNOYED"/>
+        <Effect Name="EFFECT_ZORABAN_GIRL_GIGGLE" Sample="SAMPLE_ZORABAN_GIRL_GIGGLE"/>
     </Effects>
     <Drums>
         <Drum Name="DRUM_0" Envelope="Env6" Pan="64" Note="A0" Sample="SAMPLE_0_120"/>

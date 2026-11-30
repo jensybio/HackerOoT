@@ -439,4 +439,8 @@
     <Sample Name="SAMPLE_ZORABAN_GIRL_RELIEF" Path="$(BUILD_DIR)/assets/audio/samples/SampleBank_0/zoraban_girl_relief.aifc"/>
     <Sample Name="SAMPLE_ZORABAN_GIRL_HAPPY" Path="$(BUILD_DIR)/assets/audio/samples/SampleBank_0/zoraban_girl_happy.aifc"/>
     <Sample Name="SAMPLE_ZORABAN_GIRL_THINKING" Path="$(BUILD_DIR)/assets/audio/samples/SampleBank_0/zoraban_girl_thinking.aifc"/>
+    <Sample Name="SAMPLE_ZORABAN_GIRL_GREETING" Path="$(BUILD_DIR)/assets/audio/samples/SampleBank_0/zoraban_girl_greeting.aifc"/>
+    <Sample Name="SAMPLE_ZORABAN_GIRL_EXCITED" Path="$(BUILD_DIR)/assets/audio/samples/SampleBank_0/zoraban_girl_excited.aifc"/>
+    <Sample Name="SAMPLE_ZORABAN_GIRL_ANNOYED" Path="$(BUILD_DIR)/assets/audio/samples/SampleBank_0/zoraban_girl_annoyed.aifc"/>
+    <Sample Name="SAMPLE_ZORABAN_GIRL_GIGGLE" Path="$(BUILD_DIR)/assets/audio/samples/SampleBank_0/zoraban_girl_giggle.aifc"/>
 </SampleBank>

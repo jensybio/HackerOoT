@@ -3,7 +3,7 @@
 /**
  * Header Child Day (Default)
 */
-#define LENGTH_ICE_SOKOBAN_RECEPTION_ROOM_0_HEADER00_OBJECTLIST 7
+#define LENGTH_ICE_SOKOBAN_RECEPTION_ROOM_0_HEADER00_OBJECTLIST 8
 #define LENGTH_ICE_SOKOBAN_RECEPTION_ROOM_0_HEADER00_ACTORLIST 4
 SceneCmd ice_sokoban_reception_room_0_header00[] = {
     SCENE_CMD_ROOM_SHAPE(&ice_sokoban_reception_room_0_shapeHeader),
@@ -24,6 +24,7 @@ s16 ice_sokoban_reception_room_0_header00_objectList[LENGTH_ICE_SOKOBAN_RECEPTIO
     OBJECT_ZL2_ANIME1,
     OBJECT_RU2,
     OBJECT_MA2,
+    OBJECT_ZORABAN_GIRL,
 };
 
 ActorEntry ice_sokoban_reception_room_0_header00_actorList[LENGTH_ICE_SOKOBAN_RECEPTION_ROOM_0_HEADER00_ACTORLIST] = {
@@ -53,10 +54,10 @@ ActorEntry ice_sokoban_reception_room_0_header00_actorList[LENGTH_ICE_SOKOBAN_RE
 
     // Custom Actor
     {
-        /* Actor ID   */ ACTOR_EN_BOM_BOWL_MAN,
-        /* Position   */ { 200, -140, -300 },
+        /* Actor ID   */ ACTOR_EN_ZORABAN_GIRL,
+        /* Position   */ { 200, -120, -300 },
         /* Rotation   */ { DEG_TO_BINANG(0.000), DEG_TO_BINANG(0.000), DEG_TO_BINANG(0.000) },
-        /* Parameters */ 0x0001
+        /* Parameters */ 0x0000
     },
 };
 

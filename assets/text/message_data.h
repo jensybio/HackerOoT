@@ -138,48 +138,64 @@ MSG(/* MISSING */)
 )
 
 DEFINE_MESSAGE(0x7600, TEXTBOX_TYPE_BLACK, TEXTBOX_POS_VARIABLE,
-    MSG(/* MISSING */),
-    MSG(
-        SFX(NA_SE_VO_ZORABAN_GIRL_HELLO)
-        "Welcome to Zoraban!\n"
-        "How may I help you?"
+MSG(/* MISSING */)
+,
+MSG(
+    SFX(NA_SE_VO_ZORABAN_GIRL_GREETING)
+    "Well, hello there, handsome!"
 
-        BOX_BREAK
+    TEXTID(0x7601)
+)
+,
+MSG(/* MISSING */)
+,
+MSG(/* MISSING */)
+)
 
-        SFX(NA_SE_VO_ZORABAN_GIRL_SURPRISE)
-        "Oh! Aren't you the boy who used\n"
-        "to visit the Bombchu Bowling Alley?"
+DEFINE_MESSAGE(0x7601, TEXTBOX_TYPE_BLACK, TEXTBOX_POS_VARIABLE,
+MSG(/* MISSING */)
+,
+MSG(
+    SFX(NA_SE_VO_ZORABAN_GIRL_EXCITED)
+    "Are you here to play Zoraban?\n"
+    "How wonderful!"
 
-        BOX_BREAK
+    TEXTID(0x7602)
+)
+,
+MSG(/* MISSING */)
+,
+MSG(/* MISSING */)
+)
 
-        SFX(NA_SE_VO_ZORABAN_GIRL_THINKING)
-        "Hmm... How long has it been?\n"
-        "Seven years?"
+DEFINE_MESSAGE(0x7602, TEXTBOX_TYPE_BLACK, TEXTBOX_POS_VARIABLE,
+MSG(/* MISSING */)
+,
+MSG(
+    SFX(NA_SE_VO_ZORABAN_GIRL_ANNOYED)
+    "Oh, but please don't break\n"
+    "anything. I'm tired of cleaning."
 
-        BOX_BREAK
+    TEXTID(0x7603)
+)
+,
+MSG(/* MISSING */)
+,
+MSG(/* MISSING */)
+)
 
-        SFX(NA_SE_VO_ZORABAN_GIRL_HELLO)
-        "That's right. I work here now."
-
-        BOX_BREAK
-
-        "Much better pay.\n"
-        "And considerably fewer explosions."
-
-        BOX_BREAK
-
-        SFX(NA_SE_VO_ZORABAN_GIRL_THINKING)
-        "Although everyone just calls me\n"
-        "the Zoraban Girl now..."
-
-        BOX_BREAK
-
-        SFX(NA_SE_VO_ZORABAN_GIRL_HELLO)
-        "Anyway! Enjoy your stay!"
-        EVENT
-    ),
-    MSG(/* MISSING */),
-    MSG(/* MISSING */)
+DEFINE_MESSAGE(0x7603, TEXTBOX_TYPE_BLACK, TEXTBOX_POS_VARIABLE,
+MSG(/* MISSING */)
+,
+MSG(
+    SFX(NA_SE_VO_ZORABAN_GIRL_GIGGLE)
+    "Unless you're planning to\n"
+    "help me clean up, of course."
+)
+,
+MSG(/* MISSING */)
+,
+MSG(/* MISSING */)
 )
 
 /*

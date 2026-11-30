@@ -15456,6 +15456,54 @@ ENVELOPE_6A6C:
     instr FONTANY_INSTR_SFX
     notedv (SF0_EFFECT_ZORABAN_GIRL_THINKING - 128), 0, 100
     end
+    
+// Zoraban Girl - MM Greeting
+
+.channel CHAN_ZORABAN_GIRL_GREETING
+    ldlayer 0, LAYER_ZORABAN_GIRL_GREETING
+    end
+
+.layer LAYER_ZORABAN_GIRL_GREETING
+    transpose 2
+    instr FONTANY_INSTR_SFX
+    notedv (SF0_EFFECT_ZORABAN_GIRL_GREETING - 128), 0, 100
+    end
+
+// Zoraban Girl - MM Excited
+
+.channel CHAN_ZORABAN_GIRL_EXCITED
+    ldlayer 0, LAYER_ZORABAN_GIRL_EXCITED
+    end
+
+.layer LAYER_ZORABAN_GIRL_EXCITED
+    transpose 2
+    instr FONTANY_INSTR_SFX
+    notedv (SF0_EFFECT_ZORABAN_GIRL_EXCITED - 128), 0, 100
+    end
+
+// Zoraban Girl - MM Annoyed
+
+.channel CHAN_ZORABAN_GIRL_ANNOYED
+    ldlayer 0, LAYER_ZORABAN_GIRL_ANNOYED
+    end
+
+.layer LAYER_ZORABAN_GIRL_ANNOYED
+    transpose 2
+    instr FONTANY_INSTR_SFX
+    notedv (SF0_EFFECT_ZORABAN_GIRL_ANNOYED - 128), 0, 100
+    end
+
+// Zoraban Girl - MM Giggle
+
+.channel CHAN_ZORABAN_GIRL_GIGGLE
+    ldlayer 0, LAYER_ZORABAN_GIRL_GIGGLE
+    end
+
+.layer LAYER_ZORABAN_GIRL_GIGGLE
+    transpose 2
+    instr FONTANY_INSTR_SFX
+    notedv (SF0_EFFECT_ZORABAN_GIRL_GIGGLE - 128), 0, 100
+    end
 
 SEQ_0_END:
 

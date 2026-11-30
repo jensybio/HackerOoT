@@ -1157,6 +1157,13 @@ beginseg
 endseg
 
 beginseg
+    name "ovl_En_Zoraban_Girl"
+    compress
+    include "$(BUILD_DIR)/src/overlays/actors/ovl_En_Zoraban_Girl/z_en_zoraban_girl.o"
+    include "$(BUILD_DIR)/src/overlays/actors/ovl_En_Zoraban_Girl/ovl_En_Zoraban_Girl_reloc.o"
+endseg
+
+beginseg
     name "gameplay_keep"
     compress
     romalign 0x1000
@@ -4236,6 +4243,15 @@ beginseg
     compress
     romalign 0x1000
     include "$(BUILD_DIR)/assets/objects/object_plaque/object_plaque.o"
+    number 6
+endseg
+
+beginseg
+    name "object_zoraban_girl"
+    compress
+    romalign 0x1000
+    include "$(BUILD_DIR)/assets/objects/object_zoraban_girl/zoraban_girl_model.o"
+    include "$(BUILD_DIR)/assets/objects/object_zoraban_girl/zoraban_girl_idle.o"
     number 6
 endseg
 

@@ -365,8 +365,17 @@ static void EnMa3_HeroOfBlocks_Update(EnMa3* this, PlayState* play) {
     SkelAnime_Update(&this->skelAnime);
     EnMa3_UpdateEyes(this);
 
-    // Head and torso tracking.
-    func_80AA2E54(this, play);
+    // Hero of Blocks: Horizontal and vertical head tracking.
+    this->interactInfo.trackPos = GET_PLAYER(play)->actor.focus.pos;
+    this->interactInfo.yOffset = 60.0f;
+
+    if (this->actor.xzDistToPlayer < 150.0f) {
+        Npc_TrackPoint(&this->actor, &this->interactInfo,
+                       12, NPC_TRACKING_HEAD_AND_TORSO);
+    } else {
+        Npc_TrackPoint(&this->actor, &this->interactInfo,
+                       12, NPC_TRACKING_NONE);
+    }
 
     // Dialogue.
     if (!Actor_TalkOfferAccepted(&this->actor, play) &&

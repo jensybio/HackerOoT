@@ -2913,10 +2913,15 @@ static void EnZl3_HeroOfBlocks_Update(EnZl3* this, PlayState* play) {
     func_80B533FC(this, play);
     Actor_SetFocus(&this->actor, 60.0f);
 
-    // Head Tracking.
+       // Hero of Blocks: Horizontal and vertical head tracking.
+    this->interactInfo.trackPos = GET_PLAYER(play)->actor.focus.pos;
+    this->interactInfo.yOffset = 60.0f;
+
     if (!this->hobAnimationViewer &&
         this->actor.xzDistToPlayer < 150.0f) {
-        func_80B53764(this, play);
+
+        Npc_TrackPoint(&this->actor, &this->interactInfo,
+                       12, NPC_TRACKING_HEAD_AND_TORSO);
     } else {
         func_80B536C4(this);
     }

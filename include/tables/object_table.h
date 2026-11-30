@@ -410,3 +410,4 @@
 /* 0x0190 */ DEFINE_OBJECT(object_timeblock, OBJECT_TIMEBLOCK)
 /* 0x0191 */ DEFINE_OBJECT(object_zl4, OBJECT_ZL4)
 /* 0x0192 */ DEFINE_OBJECT(object_plaque, OBJECT_PLAQUE)
+/* 0x0193 */ DEFINE_OBJECT(object_zoraban_girl, OBJECT_ZORABAN_GIRL)
