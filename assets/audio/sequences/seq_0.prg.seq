@@ -15385,6 +15385,78 @@ ENVELOPE_6A6C:
     notedv (SF0_EFFECT_ZORABAN_GIRL_HELLO - 128), 0, 100
     end
 
+// Zoraban Girl - Sigh
+
+.channel CHAN_ZORABAN_GIRL_SIGH
+    ldlayer 0, LAYER_ZORABAN_GIRL_SIGH
+    end
+
+.layer LAYER_ZORABAN_GIRL_SIGH
+    transpose 2
+    instr FONTANY_INSTR_SFX
+    notedv (SF0_EFFECT_ZORABAN_GIRL_SIGH - 128), 0, 100
+    end
+
+// Zoraban Girl - Confirm
+
+.channel CHAN_ZORABAN_GIRL_CONFIRM
+    ldlayer 0, LAYER_ZORABAN_GIRL_CONFIRM
+    end
+
+.layer LAYER_ZORABAN_GIRL_CONFIRM
+    transpose 2
+    instr FONTANY_INSTR_SFX
+    notedv (SF0_EFFECT_ZORABAN_GIRL_CONFIRM - 128), 0, 100
+    end
+
+// Zoraban Girl - Surprise
+
+.channel CHAN_ZORABAN_GIRL_SURPRISE
+    ldlayer 0, LAYER_ZORABAN_GIRL_SURPRISE
+    end
+
+.layer LAYER_ZORABAN_GIRL_SURPRISE
+    transpose 2
+    instr FONTANY_INSTR_SFX
+    notedv (SF0_EFFECT_ZORABAN_GIRL_SURPRISE - 128), 0, 100
+    end
+
+// Zoraban Girl - Relief
+
+.channel CHAN_ZORABAN_GIRL_RELIEF
+    ldlayer 0, LAYER_ZORABAN_GIRL_RELIEF
+    end
+
+.layer LAYER_ZORABAN_GIRL_RELIEF
+    transpose 2
+    instr FONTANY_INSTR_SFX
+    notedv (SF0_EFFECT_ZORABAN_GIRL_RELIEF - 128), 0, 100
+    end
+
+// Zoraban Girl - Happy
+
+.channel CHAN_ZORABAN_GIRL_HAPPY
+    ldlayer 0, LAYER_ZORABAN_GIRL_HAPPY
+    end
+
+.layer LAYER_ZORABAN_GIRL_HAPPY
+    transpose 2
+    instr FONTANY_INSTR_SFX
+    notedv (SF0_EFFECT_ZORABAN_GIRL_HAPPY - 128), 0, 100
+    end
+
+// Zoraban Girl - Thinking
+
+.channel CHAN_ZORABAN_GIRL_THINKING
+    ldlayer 0, LAYER_ZORABAN_GIRL_THINKING
+    end
+
+.layer LAYER_ZORABAN_GIRL_THINKING
+    transpose 2
+    instr FONTANY_INSTR_SFX
+    notedv (SF0_EFFECT_ZORABAN_GIRL_THINKING - 128), 0, 100
+    end
+
 SEQ_0_END:
 
 .endseq Sequence_0

@@ -288,6 +288,12 @@
         <Sample Name="SAMPLE_0_260"/>
         <Sample Name="SAMPLE_0_261"/>
         <Sample Name="SAMPLE_ZORABAN_GIRL_HELLO"/>
+        <Sample Name="SAMPLE_ZORABAN_GIRL_SIGH"/>
+        <Sample Name="SAMPLE_ZORABAN_GIRL_CONFIRM"/>
+        <Sample Name="SAMPLE_ZORABAN_GIRL_SURPRISE"/>
+        <Sample Name="SAMPLE_ZORABAN_GIRL_RELIEF"/>
+        <Sample Name="SAMPLE_ZORABAN_GIRL_HAPPY"/>
+        <Sample Name="SAMPLE_ZORABAN_GIRL_THINKING"/>
     </Samples>
     <Effects>
         <Effect Name="EFFECT_0" Sample="SAMPLE_0_126"/>
@@ -427,6 +433,12 @@
         <Effect Name="EFFECT_134" Sample="SAMPLE_0_155"/>
         <Effect Name="EFFECT_135" Sample="SAMPLE_0_197"/>
         <Effect Name="EFFECT_ZORABAN_GIRL_HELLO" Sample="SAMPLE_ZORABAN_GIRL_HELLO"/>
+        <Effect Name="EFFECT_ZORABAN_GIRL_SIGH" Sample="SAMPLE_ZORABAN_GIRL_SIGH"/>
+        <Effect Name="EFFECT_ZORABAN_GIRL_CONFIRM" Sample="SAMPLE_ZORABAN_GIRL_CONFIRM"/>
+        <Effect Name="EFFECT_ZORABAN_GIRL_SURPRISE" Sample="SAMPLE_ZORABAN_GIRL_SURPRISE"/>
+        <Effect Name="EFFECT_ZORABAN_GIRL_RELIEF" Sample="SAMPLE_ZORABAN_GIRL_RELIEF"/>
+        <Effect Name="EFFECT_ZORABAN_GIRL_HAPPY" Sample="SAMPLE_ZORABAN_GIRL_HAPPY"/>
+        <Effect Name="EFFECT_ZORABAN_GIRL_THINKING" Sample="SAMPLE_ZORABAN_GIRL_THINKING"/>
     </Effects>
     <Drums>
         <Drum Name="DRUM_0" Envelope="Env6" Pan="64" Note="A0" Sample="SAMPLE_0_120"/>

@@ -433,4 +433,10 @@
     <Sample Name="SAMPLE_0_431" Path="$(BUILD_DIR)/assets/audio/samples/SampleBank_0/Sample431.aifc"/>
     <Sample Name="SAMPLE_0_432" Path="$(BUILD_DIR)/assets/audio/samples/SampleBank_0/Sample432.aifc"/>
     <Sample Name="SAMPLE_ZORABAN_GIRL_HELLO" Path="$(BUILD_DIR)/assets/audio/samples/SampleBank_0/zoraban_girl_hello.aifc"/>
+    <Sample Name="SAMPLE_ZORABAN_GIRL_SIGH" Path="$(BUILD_DIR)/assets/audio/samples/SampleBank_0/zoraban_girl_sigh.aifc"/>
+    <Sample Name="SAMPLE_ZORABAN_GIRL_CONFIRM" Path="$(BUILD_DIR)/assets/audio/samples/SampleBank_0/zoraban_girl_confirmed.aifc"/>
+    <Sample Name="SAMPLE_ZORABAN_GIRL_SURPRISE" Path="$(BUILD_DIR)/assets/audio/samples/SampleBank_0/zoraban_girl_surprise.aifc"/>
+    <Sample Name="SAMPLE_ZORABAN_GIRL_RELIEF" Path="$(BUILD_DIR)/assets/audio/samples/SampleBank_0/zoraban_girl_relief.aifc"/>
+    <Sample Name="SAMPLE_ZORABAN_GIRL_HAPPY" Path="$(BUILD_DIR)/assets/audio/samples/SampleBank_0/zoraban_girl_happy.aifc"/>
+    <Sample Name="SAMPLE_ZORABAN_GIRL_THINKING" Path="$(BUILD_DIR)/assets/audio/samples/SampleBank_0/zoraban_girl_thinking.aifc"/>
 </SampleBank>
