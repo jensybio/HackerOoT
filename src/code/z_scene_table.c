@@ -1304,9 +1304,6 @@ void Scene_DrawConfigZorasDomain(PlayState* play) {
 
     gameplayFrames = play->gameplayFrames;
     var = 127 - (gameplayFrames * 1) % 128;
-    if (LINK_IS_ADULT) {
-        var = 0;
-    }
     gSPSegment(POLY_OPA_DISP++, 0x0C,
                Gfx_TwoTexScroll(play->state.gfxCtx, G_TX_RENDERTILE, 0, 0, 64, 32, 1, 0, var, 64, 32));
 

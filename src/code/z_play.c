@@ -462,6 +462,13 @@ void Play_Init(GameState* thisx) {
         gSaveContext.sceneLayer = GET_EVENTCHKINF(EVENTCHKINF_48) ? 3 : 2;
     }
 
+    // Hero of Blocks: Restore the Zora region.
+if ((gEntranceTable[gSaveContext.save.entranceIndex].sceneId == SCENE_ZORAS_DOMAIN ||
+     gEntranceTable[gSaveContext.save.entranceIndex].sceneId == SCENE_ZORAS_FOUNTAIN) &&
+    !IS_CUTSCENE_LAYER) {
+    gSaveContext.sceneLayer = IS_DAY ? SCENE_LAYER_CHILD_DAY : SCENE_LAYER_CHILD_NIGHT;
+}
+
 #if ENABLE_CUTSCENE_IMPROVEMENTS
     // initialize default values to avoid issues
     CutsceneManager_Init(this, NULL, 0);
