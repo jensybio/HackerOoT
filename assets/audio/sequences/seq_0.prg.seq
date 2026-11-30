@@ -15373,6 +15373,18 @@ ENVELOPE_6A6C:
     point 1, 32700
     hang
 
+// Zoraban Girl - Hello
+
+.channel CHAN_ZORABAN_GIRL_HELLO
+    ldlayer 0, LAYER_ZORABAN_GIRL_HELLO
+    end
+
+.layer LAYER_ZORABAN_GIRL_HELLO
+    transpose 2
+    instr FONTANY_INSTR_SFX
+    notedv (SF0_EFFECT_ZORABAN_GIRL_HELLO - 128), 0, 100
+    end
+
 SEQ_0_END:
 
 .endseq Sequence_0
