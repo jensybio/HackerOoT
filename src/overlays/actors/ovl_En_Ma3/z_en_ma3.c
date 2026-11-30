@@ -270,6 +270,22 @@ void EnMa3_Init(Actor* thisx, PlayState* play) {
     Collider_SetCylinder(play, &this->collider, &this->actor, &sCylinderInit);
     CollisionCheck_SetInfo2(&this->actor.colChkInfo, DamageTable_Get(22), &sColChkInfoInit);
 
+    // NEW: Hero of Blocks NPC mode.
+    if (this->actor.params == 0x0005) {
+        EnMa3_ChangeAnim(this, ENMA3_ANIM_0);
+
+        Actor_SetScale(&this->actor, 0.01f);
+        Actor_UpdateBgCheckInfo(play, &this->actor,
+                                0.0f, 0.0f, 0.0f,
+                                UPDBGCHECKINFO_FLAG_2);
+
+        this->interactInfo.talkState = NPC_TALK_STATE_IDLE;
+        this->eyeIndex = 0;
+        this->mouthIndex = 0;
+
+        return;
+    }
+
     switch (func_80AA2EC8(this, play)) {
         case 0:
             EnMa3_ChangeAnim(this, ENMA3_ANIM_0);
@@ -340,9 +356,36 @@ s32 EnMa3_UpdateTalking(PlayState* play, Actor* actor, s16* talkState, f32 inter
 }
 #endif
 
+// Hero of Blocks: Malon NPC behavior.
+static void EnMa3_HeroOfBlocks_Update(EnMa3* this, PlayState* play) {
+    Collider_UpdateCylinder(&this->actor, &this->collider);
+    CollisionCheck_SetOC(play, &play->colChkCtx,
+                         &this->collider.base);
+
+    SkelAnime_Update(&this->skelAnime);
+    EnMa3_UpdateEyes(this);
+
+    // Head and torso tracking.
+    func_80AA2E54(this, play);
+
+    // Dialogue.
+    if (!Actor_TalkOfferAccepted(&this->actor, play) &&
+        Message_GetState(&play->msgCtx) == TEXT_STATE_NONE) {
+
+        this->actor.textId = 0x7220;
+        Actor_OfferTalk(&this->actor, play, 100.0f);
+    }
+}
+
 void EnMa3_Update(Actor* thisx, PlayState* play) {
     EnMa3* this = (EnMa3*)thisx;
     s32 pad;
+
+    // NEW: Hero of Blocks NPC mode.
+    if (this->actor.params == 0x0005) {
+        EnMa3_HeroOfBlocks_Update(this, play);
+        return;
+    }
 
     Collider_UpdateCylinder(&this->actor, &this->collider);
     CollisionCheck_SetOC(play, &play->colChkCtx, &this->collider.base);
@@ -428,9 +471,13 @@ void EnMa3_Draw(Actor* thisx, PlayState* play) {
 
     OPEN_DISPS(play->state.gfxCtx, "../z_en_ma3.c", 978);
 
-    activeCam = GET_ACTIVE_CAM(play);
-    distFromCamEye = Math_Vec3f_DistXZ(&this->actor.world.pos, &activeCam->eye);
-    Audio_UpdateMalonSinging(distFromCamEye, NA_BGM_LONLON);
+    // Hero of Blocks: Disable automatic singing in NPC mode.
+    if (this->actor.params != 0x0005) {
+        activeCam = GET_ACTIVE_CAM(play);
+        distFromCamEye = Math_Vec3f_DistXZ(&this->actor.world.pos, &activeCam->eye);
+        Audio_UpdateMalonSinging(distFromCamEye, NA_BGM_LONLON);
+    }
+
     Gfx_SetupDL_25Opa(play->state.gfxCtx);
 
     gSPSegment(POLY_OPA_DISP++, 0x09, SEGMENTED_TO_VIRTUAL(sMouthTextures[this->mouthIndex]));

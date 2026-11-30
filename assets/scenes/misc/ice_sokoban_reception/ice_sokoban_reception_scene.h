@@ -18,6 +18,7 @@
 #include "player.h"
 #include "room.h"
 #include "scene.h"
+#include "skybox.h"
 #include "event_manager.h"
 #include "animated_materials.h"
 #include "save.h"
@@ -51,6 +52,7 @@ extern CollisionPoly ice_sokoban_reception_scene_polygons[24];
 extern CollisionHeader ice_sokoban_reception_scene_collisionHeader;
 extern SceneCmd ice_sokoban_reception_room_0_header00[];
 extern s16 ice_sokoban_reception_room_0_header00_objectList[];
+extern ActorEntry ice_sokoban_reception_room_0_header00_actorList[];
 extern Gfx ice_sokoban_reception_room_0_shapeHeader_entry_0_opaque[];
 extern u64 ice_sokoban_reception_room_0_dl_ice_doukutu_room_1_00007120_Tex_rgba16_ci8[];
 extern u64 ice_sokoban_reception_room_0_dl_ice_doukutu_room_1_00007120_Tex_rgba16_pal_rgba16[];

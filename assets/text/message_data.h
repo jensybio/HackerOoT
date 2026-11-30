@@ -25,6 +25,62 @@ MSG(/* MISSING */)
 
 #endif
 
+DEFINE_MESSAGE(0x7200, TEXTBOX_TYPE_BLACK, TEXTBOX_POS_VARIABLE,
+MSG(/* MISSING */)
+,
+MSG(
+    "Link? What a coincidence."
+
+    BOX_BREAK
+
+    "I am here on official business\n"
+    "on behalf of the Royal Family."
+
+    BOX_BREAK
+
+    "I trust everything here is\n"
+    "in accordance with Hyrulean law."
+)
+,
+MSG(/* MISSING */)
+,
+MSG(/* MISSING */)
+)
+
+DEFINE_MESSAGE(0x7210, TEXTBOX_TYPE_BLACK, TEXTBOX_POS_VARIABLE,
+MSG(/* MISSING */)
+,
+MSG(
+    "Well, well. Look who it is."
+
+    BOX_BREAK
+
+    "Have you come to impress me\n"
+    "with your puzzle-solving skills?"
+)
+,
+MSG(/* MISSING */)
+,
+MSG(/* MISSING */)
+)
+
+DEFINE_MESSAGE(0x7220, TEXTBOX_TYPE_BLACK, TEXTBOX_POS_VARIABLE,
+MSG(/* MISSING */)
+,
+MSG(
+    "Hey, fairy boy!"
+
+    BOX_BREAK
+
+    "I thought I'd take a little\n"
+    "break from the ranch."
+)
+,
+MSG(/* MISSING */)
+,
+MSG(/* MISSING */)
+)
+
 DEFINE_MESSAGE(0x7500, TEXTBOX_TYPE_BLUE, TEXTBOX_POS_VARIABLE,
 MSG(/* MISSING */)
 ,
@@ -79,6 +135,51 @@ QUICKTEXT_DISABLE
 MSG(/* MISSING */)
 ,
 MSG(/* MISSING */)
+)
+
+DEFINE_MESSAGE(0x7600, TEXTBOX_TYPE_BLACK, TEXTBOX_POS_VARIABLE,
+    MSG(/* MISSING */),
+    MSG(
+        SFX(NA_SE_VO_ZORABAN_GIRL_HELLO)
+        "Welcome to Zoraban!\n"
+        "How may I help you?"
+
+        BOX_BREAK
+
+        SFX(NA_SE_VO_ZORABAN_GIRL_SURPRISE)
+        "Oh! Aren't you the boy who used\n"
+        "to visit the Bombchu Bowling Alley?"
+
+        BOX_BREAK
+
+        SFX(NA_SE_VO_ZORABAN_GIRL_THINKING)
+        "Hmm... How long has it been?\n"
+        "Seven years?"
+
+        BOX_BREAK
+
+        SFX(NA_SE_VO_ZORABAN_GIRL_HELLO)
+        "That's right. I work here now."
+
+        BOX_BREAK
+
+        "Much better pay.\n"
+        "And considerably fewer explosions."
+
+        BOX_BREAK
+
+        SFX(NA_SE_VO_ZORABAN_GIRL_THINKING)
+        "Although everyone just calls me\n"
+        "the Zoraban Girl now..."
+
+        BOX_BREAK
+
+        SFX(NA_SE_VO_ZORABAN_GIRL_HELLO)
+        "Anyway! Enjoy your stay!"
+        EVENT
+    ),
+    MSG(/* MISSING */),
+    MSG(/* MISSING */)
 )
 
 /*

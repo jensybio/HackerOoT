@@ -82,6 +82,32 @@ void EnBomBowlMan_Init(Actor* thisx, PlayState* play2) {
     this->actor.shape.yOffset = -60.0f;
     Actor_SetScale(&this->actor, 0.013f);
 
+    if (this->actor.params == 0x0001) {
+        // Hero of Blocks: Enable standard NPC targeting.
+        this->actor.flags &= ~ACTOR_FLAG_LOCK_ON_DISABLED;
+        this->actor.flags |= ACTOR_FLAG_ATTENTION_ENABLED |
+                             ACTOR_FLAG_FRIENDLY;
+
+        this->frameCount = Animation_GetLastFrame(
+            &gChuGirlLeanOverCounterAnim);
+
+        Animation_Change(
+            &this->skelAnime,
+            &gChuGirlLeanOverCounterAnim,
+            1.0f, 0.0f, this->frameCount,
+            ANIMMODE_LOOP, -10.0f);
+
+        this->eyeMode = CHU_GIRL_EYES_AWAKE;
+        this->blinkTimer = 20;
+
+        this->actor.attentionRangeType = ATTENTION_RANGE_1;
+        this->actor.textId = 0x7600;
+        this->dialogState = TEXT_STATE_EVENT;
+        this->actionFunc = EnBomBowlMan_WaitNotBeatenDC;
+
+        return;
+    }
+
     for (i = 0; i < 2; i++) {
         cucco = (EnSyatekiNiw*)Actor_Spawn(&play->actorCtx, play, ACTOR_EN_SYATEKI_NIW, cuccoSpawnPos[i].x,
                                            cuccoSpawnPos[i].y, cuccoSpawnPos[i].z, 0, 0, 0, SYATEKI_MINIGAME_ALLEY);

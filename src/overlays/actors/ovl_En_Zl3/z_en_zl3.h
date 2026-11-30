@@ -4,6 +4,8 @@
 #include "ultra64.h"
 #include "actor.h"
 #include "scene.h"
+#include "controller.h"
+#include "libu64/gfxprint.h"
 
 #include "overlays/actors/ovl_Boss_Ganon2/z_boss_ganon2.h"
 
@@ -67,6 +69,9 @@ typedef struct EnZl3 {
     /* 0x03F0 */ f32 unk_3F0;
     /* 0x03F4 */ f32 unk_3F4;
     /* 0x03F8 */ NpcInteractInfo interactInfo;
+        // Hero of Blocks: Animation Viewer
+    s16 hobAnimationIndex;
+    u8 hobAnimationViewer;
 } EnZl3; // size = 0x0420
 
 #endif

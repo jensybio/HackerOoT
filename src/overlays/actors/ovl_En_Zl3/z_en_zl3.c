@@ -33,6 +33,7 @@
 #include "overlays/actors/ovl_En_Encount2/z_en_encount2.h"
 #include "overlays/actors/ovl_Door_Warp1/z_door_warp1.h"
 #include "assets/objects/object_zl2/object_zl2.h"
+#include "assets/objects/object_zl2_anime1/object_zl2_anime1.h"
 #include "assets/objects/object_zl2_anime2/object_zl2_anime2.h"
 
 #define FLAGS ACTOR_FLAG_UPDATE_CULLING_DISABLED
@@ -2713,8 +2714,231 @@ static EnZl3ActionFunc sActionFuncs[] = {
     func_80B591BC, func_80B5922C, func_80B592A8, func_80B59340, func_80B593D0,
 };
 
+static AnimationHeader* sHobZeldaAnimations[] = {
+    &gZelda2Anime2Anim_0001D8,
+    &gZelda2Anime2Anim_0004F4,
+    &gZelda2Anime2Anim_001110,
+    &gZelda2Anime2Anim_0014DC,
+    &gZelda2Anime2Anim_001D8C,
+    &gZelda2Anime2Anim_00210C,
+    &gZelda2Anime2Anim_002348,
+    &gZelda2Anime2Anim_002710,
+    &gZelda2Anime2Anim_002E54,
+    &gZelda2Anime2Anim_00322C,
+    &gZelda2Anime2Anim_0038C0,
+    &gZelda2Anime2Anim_003D20,
+    &gZelda2Anime2Anim_003FF8,
+    &gZelda2Anime2Anim_004408,
+    &gZelda2Anime2Anim_00499C,
+    &gZelda2Anime2Anim_005248,
+    &gZelda2Anime2Anim_0054E0,
+    &gZelda2Anime2Anim_005A0C,
+    &gZelda2Anime2Anim_0061C4,
+    &gZelda2Anime2Anim_006508,
+    &gZelda2Anime2Anim_006AB0,
+    &gZelda2Anime2Anim_006F04,
+    &gZelda2Anime2Anim_007664,
+    &gZelda2Anime2Anim_007A78,
+    &gZelda2Anime2Anim_007C84,
+    &gZelda2Anime2Anim_008050,
+    &gZelda2Anime2Anim_0082F8,
+    &gZelda2Anime2Anim_008684,
+    &gZelda2Anime2Anim_008AD0,
+    &gZelda2Anime2Anim_0091D8,
+    &gZelda2Anime2Anim_0099A0,
+    &gZelda2Anime2Anim_009BE4,
+    &gZelda2Anime2Anim_009FBC,
+    &gZelda2Anime2Anim_00A334,
+    &gZelda2Anime2Anim_00A598,
+    &gZelda2Anime2Anim_00AACC,
+};
+
+// NEW: Anime1 animation library.
+static AnimationHeader* sHobZeldaAnimations1[] = {
+    &gZelda2Anime1Anim_0003BC,
+    &gZelda2Anime1Anim_000A50,
+    &gZelda2Anime1Anim_000EB0,
+    &gZelda2Anime1Anim_001010,
+    &gZelda2Anime1Anim_0013A0,
+    &gZelda2Anime1Anim_001670,
+    &gZelda2Anime1Anim_001B48,
+    &gZelda2Anime1Anim_0022D0,
+    &gZelda2Anime1Anim_002750,
+    &gZelda2Anime1Anim_002B14,
+    &gZelda2Anime1Anim_002F30,
+    &gZelda2Anime1Anim_00325C,
+    &gZelda2Anime1Anim_003538,
+    &gZelda2Anime1Anim_004900,
+    &gZelda2Anime1Anim_005F40,
+    &gZelda2Anime1Anim_006778,
+    &gZelda2Anime1Anim_007D0C,
+    &gZelda2Anime1Anim_0087B8,
+    &gZelda2Anime1Anim_0090D8,
+    &gZelda2Anime1Anim_009AD4,
+    &gZelda2Anime1Anim_00A15C,
+    &gZelda2Anime1Anim_00A79C,
+    &gZelda2Anime1Anim_00AAD4,
+    &gZelda2Anime1Anim_00AFE0,
+    &gZelda2Anime1Anim_00B224,
+    &gZelda2Anime1Anim_00B5FC,
+};
+
+#define HOB_ZELDA_ANIME2_COUNT ARRAY_COUNT(sHobZeldaAnimations)
+#define HOB_ZELDA_ANIME1_COUNT ARRAY_COUNT(sHobZeldaAnimations1)
+#define HOB_ZELDA_ANIMATION_COUNT \
+    (HOB_ZELDA_ANIME2_COUNT + HOB_ZELDA_ANIME1_COUNT)
+
+// Select animation bank and play animation.
+static s32 EnZl3_HobPlayAnimation(EnZl3* this, PlayState* play,
+                                  s32 index) {
+    AnimationHeader* animation;
+    s32 objectSlot;
+
+    if (index < HOB_ZELDA_ANIME2_COUNT) {
+        objectSlot = Object_GetSlot(&play->objectCtx,
+                                    OBJECT_ZL2_ANIME2);
+        animation = sHobZeldaAnimations[index];
+    } else {
+        objectSlot = Object_GetSlot(&play->objectCtx,
+                                    OBJECT_ZL2_ANIME1);
+        animation = sHobZeldaAnimations1[
+            index - HOB_ZELDA_ANIME2_COUNT
+        ];
+    }
+
+    // Make sure the selected bank is loaded.
+    if (objectSlot < 0 ||
+        !Object_IsLoaded(&play->objectCtx, objectSlot)) {
+        return false;
+    }
+
+    // Use the existing slot field as the active animation bank.
+    this->zl2Anime2ObjectSlot = objectSlot;
+    func_80B54DE0(this, play);
+
+    func_80B54E14(this, animation, ANIMMODE_LOOP, 0.0f, 0);
+
+    this->hobAnimationIndex = index;
+
+    return true;
+}
+
+static void EnZl3_HobAnimationViewer(EnZl3* this,
+                                     PlayState* play) {
+    Input* input = &play->state.input[0];
+    s32 count = HOB_ZELDA_ANIMATION_COUNT;
+    s32 index = this->hobAnimationIndex;
+
+    if (!(input->cur.button & BTN_L)) {
+        return;
+    }
+
+    // Toggle viewer.
+    if (input->press.button & BTN_DUP) {
+        if (this->hobAnimationViewer) {
+
+            // Restore Anime2 idle animation.
+            if (EnZl3_HobPlayAnimation(this, play, 32)) {
+                this->hobAnimationViewer = false;
+            }
+
+        } else {
+
+            // Start viewer.
+            if (EnZl3_HobPlayAnimation(this, play, 0)) {
+                this->hobAnimationViewer = true;
+            }
+        }
+
+        return;
+
+    } else if (!this->hobAnimationViewer) {
+        return;
+
+    // Next animation.
+    } else if (input->press.button & BTN_DDOWN) {
+        index = (index + 1) % count;
+
+    // Previous animation.
+    } else if (input->press.button & BTN_DLEFT) {
+        index = (index + count - 1) % count;
+
+    } else {
+        return;
+    }
+
+    EnZl3_HobPlayAnimation(this, play, index);
+}
+
+// Hero of Blocks: Zelda NPC behavior.
+static void EnZl3_HeroOfBlocks_Update(EnZl3* this, PlayState* play) {
+    s32 objectSlot;
+
+    // Wait for animation bank.
+    if (this->drawConfig == 0) {
+        objectSlot = Object_GetSlot(&play->objectCtx, OBJECT_ZL2_ANIME2);
+
+        if (objectSlot < 0 || !Object_IsLoaded(&play->objectCtx, objectSlot)) {
+            return;
+        }
+
+        this->zl2Anime2ObjectSlot = objectSlot;
+        func_80B54DE0(this, play);
+
+        func_80B54E14(this, &gZelda2Anime2Anim_009FBC, ANIMMODE_LOOP, 0.0f, 0);
+
+        Actor_SetScale(&this->actor, 0.01f);
+        this->actor.shape.shadowAlpha = 255;
+        this->actor.flags |= ACTOR_FLAG_ATTENTION_ENABLED | ACTOR_FLAG_FRIENDLY;
+
+        this->drawConfig = 1;
+        this->mouthTexIndex = 0;
+        this->eyeTexIndex = 0;
+
+        return;
+    }
+
+    // Update animation and collision.
+    func_80B54DE0(this, play);
+
+    // NEW: Animation Viewer.
+    if (this->actor.xzDistToPlayer < 150.0f ||
+        this->hobAnimationViewer) {
+        EnZl3_HobAnimationViewer(this, play);
+    }
+
+    EnZl3_UpdateSkelAnime(this);
+    EnZl3_UpdateEyes(this);
+    func_80B5366C(this, play);
+    func_80B533FC(this, play);
+    Actor_SetFocus(&this->actor, 60.0f);
+
+    // Head Tracking.
+    if (!this->hobAnimationViewer &&
+        this->actor.xzDistToPlayer < 150.0f) {
+        func_80B53764(this, play);
+    } else {
+        func_80B536C4(this);
+    }
+
+    // NEW: Dialogue interaction.
+    if (!this->hobAnimationViewer) {
+        if (!Actor_TalkOfferAccepted(&this->actor, play) &&
+            Message_GetState(&play->msgCtx) == TEXT_STATE_NONE) {
+
+            this->actor.textId = 0x7200;
+            Actor_OfferTalk(&this->actor, play, 100.0f);
+        }
+    }
+}
+
 void EnZl3_Update(Actor* thisx, PlayState* play) {
     EnZl3* this = (EnZl3*)thisx;
+
+    if (this->actor.params == 0x0004) {
+        EnZl3_HeroOfBlocks_Update(this, play);
+        return;
+    }
 
     if (this->action < 0 || this->action >= ARRAY_COUNT(sActionFuncs) || sActionFuncs[this->action] == NULL) {
         PRINTF(VT_FGCOL(RED) T("メインモードがおかしい!!!!!!!!!!!!!!!!!!!!!!!!!\n",
@@ -2834,7 +3058,45 @@ void EnZl3_Draw(Actor* thisx, PlayState* play) {
                                "The drawing mode is wrong!!!!!!!!!!!!!!!!!!!!!!!!!\n") VT_RST);
         return;
     }
-    sDrawFuncs[this->drawConfig](this, play);
+        sDrawFuncs[this->drawConfig](this, play);
+
+    // Hero of Blocks: Animation Viewer display.
+    if (this->actor.params == 0x0004 &&
+        this->hobAnimationViewer) {
+        GfxPrint printer;
+
+        OPEN_DISPS(play->state.gfxCtx, __FILE__, __LINE__);
+
+        GfxPrint_Init(&printer);
+        GfxPrint_Open(&printer, OVERLAY_DISP);
+        GfxPrint_SetColor(&printer, 180, 255, 180, 255);
+
+        GfxPrint_SetPos(&printer, 4, 7);
+        GfxPrint_Printf(&printer, "ZELDA ANIMATION VIEWER");
+
+        GfxPrint_SetPos(&printer, 4, 8);
+
+        if (this->hobAnimationIndex < HOB_ZELDA_ANIME2_COUNT) {
+            GfxPrint_Printf(&printer, "ANIME2: %02d / %02d",
+                this->hobAnimationIndex + 1,
+                (s32)HOB_ZELDA_ANIME2_COUNT);
+        } else {
+            GfxPrint_Printf(&printer, "ANIME1: %02d / %02d",
+                this->hobAnimationIndex -
+                    HOB_ZELDA_ANIME2_COUNT + 1,
+                (s32)HOB_ZELDA_ANIME1_COUNT);
+        }
+
+        GfxPrint_SetPos(&printer, 4, 9);
+        GfxPrint_Printf(&printer, "TOTAL: %02d / %02d",
+            this->hobAnimationIndex + 1,
+            (s32)HOB_ZELDA_ANIMATION_COUNT);
+
+        OVERLAY_DISP = GfxPrint_Close(&printer);
+        GfxPrint_Destroy(&printer);
+
+        CLOSE_DISPS(play->state.gfxCtx, __FILE__, __LINE__);
+    }
 }
 
 ActorProfile En_Zl3_Profile = {

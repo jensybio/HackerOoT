@@ -3,7 +3,8 @@
 /**
  * Header Child Day (Default)
 */
-#define LENGTH_ICE_SOKOBAN_RECEPTION_ROOM_0_HEADER00_OBJECTLIST 1
+#define LENGTH_ICE_SOKOBAN_RECEPTION_ROOM_0_HEADER00_OBJECTLIST 7
+#define LENGTH_ICE_SOKOBAN_RECEPTION_ROOM_0_HEADER00_ACTORLIST 4
 SceneCmd ice_sokoban_reception_room_0_header00[] = {
     SCENE_CMD_ROOM_SHAPE(&ice_sokoban_reception_room_0_shapeHeader),
     SCENE_CMD_ECHO_SETTINGS(0x00),
@@ -11,11 +12,52 @@ SceneCmd ice_sokoban_reception_room_0_header00[] = {
     SCENE_CMD_SKYBOX_DISABLES(false, false),
     SCENE_CMD_TIME_SETTINGS(255, 255, 10),
     SCENE_CMD_OBJECT_LIST(LENGTH_ICE_SOKOBAN_RECEPTION_ROOM_0_HEADER00_OBJECTLIST, ice_sokoban_reception_room_0_header00_objectList),
+    SCENE_CMD_ACTOR_LIST(LENGTH_ICE_SOKOBAN_RECEPTION_ROOM_0_HEADER00_ACTORLIST, ice_sokoban_reception_room_0_header00_actorList),
     SCENE_CMD_END(),
 };
 
 s16 ice_sokoban_reception_room_0_header00_objectList[LENGTH_ICE_SOKOBAN_RECEPTION_ROOM_0_HEADER00_OBJECTLIST] = {
     OBJECT_ICE_OBJECTS,
+    OBJECT_BG,
+    OBJECT_ZL2,
+    OBJECT_ZL2_ANIME2,
+    OBJECT_ZL2_ANIME1,
+    OBJECT_RU2,
+    OBJECT_MA2,
+};
+
+ActorEntry ice_sokoban_reception_room_0_header00_actorList[LENGTH_ICE_SOKOBAN_RECEPTION_ROOM_0_HEADER00_ACTORLIST] = {
+    // Custom Actor
+    {
+        /* Actor ID   */ ACTOR_EN_MA3,
+        /* Position   */ { 400, -120, -300 },
+        /* Rotation   */ { DEG_TO_BINANG(0.000), DEG_TO_BINANG(0.000), DEG_TO_BINANG(0.000) },
+        /* Parameters */ 0x0005
+    },
+
+    // Adult Ruto
+    {
+        /* Actor ID   */ ACTOR_EN_RU2,
+        /* Position   */ { 500, -120, -300 },
+        /* Rotation   */ { DEG_TO_BINANG(0.000), DEG_TO_BINANG(0.000), DEG_TO_BINANG(0.000) },
+        /* Parameters */ (0x0005)
+    },
+
+    // Adult Zelda
+    {
+        /* Actor ID   */ ACTOR_EN_ZL3,
+        /* Position   */ { 300, -120, -300 },
+        /* Rotation   */ { DEG_TO_BINANG(0.000), DEG_TO_BINANG(0.000), DEG_TO_BINANG(0.000) },
+        /* Parameters */ (0x0004)
+    },
+
+    // Custom Actor
+    {
+        /* Actor ID   */ ACTOR_EN_BOM_BOWL_MAN,
+        /* Position   */ { 200, -140, -300 },
+        /* Rotation   */ { DEG_TO_BINANG(0.000), DEG_TO_BINANG(0.000), DEG_TO_BINANG(0.000) },
+        /* Parameters */ 0x0001
+    },
 };
 
 RoomShapeNormal ice_sokoban_reception_room_0_shapeHeader = {
@@ -249,11 +291,11 @@ Gfx ice_sokoban_reception_room_0_dl_Floor_005_mesh_layer_Opaque_tri_0[] = {
 };
 
 Gfx mat_ice_sokoban_reception_room_0_dl_Ledge_layerOpaque[] = {
-	gsSPLoadGeometryMode(G_ZBUFFER | G_CULL_BACK | G_SHADING_SMOOTH | G_LIGHTING | G_FOG | G_SHADE),
+	gsSPLoadGeometryMode(G_CULL_BACK | G_FOG | G_LIGHTING | G_SHADE | G_SHADING_SMOOTH | G_ZBUFFER),
 	gsDPPipeSync(),
 	gsDPSetCombineLERP(TEXEL0, 0, SHADE, 0, 0, 0, 0, 1, COMBINED, 0, PRIMITIVE, 0, 0, 0, 0, COMBINED),
-	gsSPSetOtherMode(G_SETOTHERMODE_H, 4, 20, G_TL_TILE | G_PM_NPRIMITIVE | G_TC_FILT | G_AD_NOISE | G_TT_RGBA16 | G_TF_BILERP | G_CYC_2CYCLE | G_TP_PERSP | G_CK_NONE | G_TD_CLAMP | G_CD_MAGICSQ),
-	gsSPSetOtherMode(G_SETOTHERMODE_L, 0, 32, G_RM_FOG_SHADE_A | G_AC_NONE | G_ZS_PIXEL | G_RM_AA_ZB_OPA_SURF2),
+	gsSPSetOtherMode(G_SETOTHERMODE_H, 4, 20, G_AD_NOISE | G_CD_MAGICSQ | G_CK_NONE | G_CYC_2CYCLE | G_PM_NPRIMITIVE | G_TC_FILT | G_TD_CLAMP | G_TF_BILERP | G_TL_TILE | G_TP_PERSP | G_TT_RGBA16),
+	gsSPSetOtherMode(G_SETOTHERMODE_L, 0, 32, G_AC_NONE | G_RM_AA_ZB_OPA_SURF2 | G_RM_FOG_SHADE_A | G_ZS_PIXEL),
 	gsSPTexture(65535, 65535, 0, 0, 1),
 	gsDPSetPrimColor(0, 0, 255, 255, 255, 255),
 	gsDPSetTextureImage(G_IM_FMT_RGBA, G_IM_SIZ_16b, 1, ice_sokoban_reception_room_0_dl_ice_doukutu_room_1_00007120_Tex_rgba16_pal_rgba16),
@@ -268,11 +310,11 @@ Gfx mat_ice_sokoban_reception_room_0_dl_Ledge_layerOpaque[] = {
 };
 
 Gfx mat_ice_sokoban_reception_room_0_dl_Walking_floor_layerOpaque[] = {
-	gsSPLoadGeometryMode(G_ZBUFFER | G_CULL_BACK | G_SHADING_SMOOTH | G_LIGHTING | G_FOG | G_SHADE),
+	gsSPLoadGeometryMode(G_CULL_BACK | G_FOG | G_LIGHTING | G_SHADE | G_SHADING_SMOOTH | G_ZBUFFER),
 	gsDPPipeSync(),
 	gsDPSetCombineLERP(TEXEL0, 0, SHADE, 0, 0, 0, 0, 1, COMBINED, 0, PRIMITIVE, 0, 0, 0, 0, COMBINED),
-	gsSPSetOtherMode(G_SETOTHERMODE_H, 4, 20, G_TT_NONE | G_TL_TILE | G_PM_NPRIMITIVE | G_TC_FILT | G_AD_NOISE | G_TF_BILERP | G_CYC_2CYCLE | G_TP_PERSP | G_CK_NONE | G_TD_CLAMP | G_CD_MAGICSQ),
-	gsSPSetOtherMode(G_SETOTHERMODE_L, 0, 32, G_RM_FOG_SHADE_A | G_AC_NONE | G_ZS_PIXEL | G_RM_AA_ZB_OPA_SURF2),
+	gsSPSetOtherMode(G_SETOTHERMODE_H, 4, 20, G_AD_NOISE | G_CD_MAGICSQ | G_CK_NONE | G_CYC_2CYCLE | G_PM_NPRIMITIVE | G_TC_FILT | G_TD_CLAMP | G_TF_BILERP | G_TL_TILE | G_TP_PERSP | G_TT_NONE),
+	gsSPSetOtherMode(G_SETOTHERMODE_L, 0, 32, G_AC_NONE | G_RM_AA_ZB_OPA_SURF2 | G_RM_FOG_SHADE_A | G_ZS_PIXEL),
 	gsSPTexture(65535, 65535, 0, 0, 1),
 	gsDPSetPrimColor(0, 0, 255, 255, 255, 255),
 	gsDPSetTextureImage(G_IM_FMT_I, G_IM_SIZ_8b_LOAD_BLOCK, 1, ice_sokoban_reception_room_0_dl_ice_doukutu_scene_0000FC10_Tex_i8_i8),
@@ -284,11 +326,11 @@ Gfx mat_ice_sokoban_reception_room_0_dl_Walking_floor_layerOpaque[] = {
 };
 
 Gfx mat_ice_sokoban_reception_room_0_dl_exit_trials_01_10_layerOpaque[] = {
-	gsSPLoadGeometryMode(G_ZBUFFER | G_CULL_BACK | G_SHADING_SMOOTH | G_LIGHTING | G_FOG | G_SHADE),
+	gsSPLoadGeometryMode(G_CULL_BACK | G_FOG | G_LIGHTING | G_SHADE | G_SHADING_SMOOTH | G_ZBUFFER),
 	gsDPPipeSync(),
 	gsDPSetCombineLERP(0, 0, 0, SHADE, 0, 0, 0, 1, COMBINED, 0, PRIMITIVE, 0, 0, 0, 0, COMBINED),
-	gsSPSetOtherMode(G_SETOTHERMODE_H, 4, 20, G_TT_NONE | G_TL_TILE | G_PM_NPRIMITIVE | G_TC_FILT | G_AD_NOISE | G_TF_BILERP | G_CYC_2CYCLE | G_TP_PERSP | G_CK_NONE | G_TD_CLAMP | G_CD_MAGICSQ),
-	gsSPSetOtherMode(G_SETOTHERMODE_L, 0, 32, G_RM_FOG_SHADE_A | G_AC_NONE | G_ZS_PIXEL | G_RM_AA_ZB_OPA_SURF2),
+	gsSPSetOtherMode(G_SETOTHERMODE_H, 4, 20, G_AD_NOISE | G_CD_MAGICSQ | G_CK_NONE | G_CYC_2CYCLE | G_PM_NPRIMITIVE | G_TC_FILT | G_TD_CLAMP | G_TF_BILERP | G_TL_TILE | G_TP_PERSP | G_TT_NONE),
+	gsSPSetOtherMode(G_SETOTHERMODE_L, 0, 32, G_AC_NONE | G_RM_AA_ZB_OPA_SURF2 | G_RM_FOG_SHADE_A | G_ZS_PIXEL),
 	gsSPTexture(65535, 65535, 0, 0, 1),
 	gsDPSetPrimColor(0, 0, 255, 255, 255, 255),
 	gsSPEndDisplayList(),

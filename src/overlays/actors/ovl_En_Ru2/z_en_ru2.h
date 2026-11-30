@@ -30,6 +30,8 @@ typedef struct EnRu2 {
     /* 0x02C3 */ u8 lastDialogState;
     /* 0x02C4 */ f32 encounterTimer;
     /* 0x02C8 */ ColliderCylinder collider;
+        // Hero of Blocks: NPC tracking.
+    NpcInteractInfo interactInfo;
 } EnRu2; // size = 0x0314
 
 #endif

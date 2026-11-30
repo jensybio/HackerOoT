@@ -925,8 +925,49 @@ void EnRu2_WaterTempleSwimmingUp(EnRu2* this, PlayState* play) {
     EnRu2_EndSwimmingUp(this, play);
 }
 
+// Hero of Blocks: Ruto NPC behavior.
+static void EnRu2_HeroOfBlocks_Update(EnRu2* this, PlayState* play) {
+    Player* player = GET_PLAYER(play);
+
+    EnRu2_UpdateBgCheckInfo(this, play);
+    EnRu2_UpdateSkelAnime(this);
+    EnRu2_UpdateEyes(this);
+
+    Collider_UpdateCylinder(&this->actor, &this->collider);
+    CollisionCheck_SetOC(play, &play->colChkCtx,
+                         &this->collider.base);
+
+    Actor_SetFocus(&this->actor, 60.0f);
+
+    // NEW: Head tracking.
+    this->interactInfo.trackPos = player->actor.focus.pos;
+    this->interactInfo.yOffset = 60.0f;
+
+    if (this->actor.xzDistToPlayer < 150.0f) {
+        Npc_TrackPoint(&this->actor, &this->interactInfo,
+                       12, NPC_TRACKING_HEAD);
+    } else {
+        Npc_TrackPoint(&this->actor, &this->interactInfo,
+                       12, NPC_TRACKING_NONE);
+    }
+
+    // Dialogue.
+    if (!Actor_TalkOfferAccepted(&this->actor, play) &&
+        Message_GetState(&play->msgCtx) == TEXT_STATE_NONE) {
+
+        this->actor.textId = 0x7210;
+        Actor_OfferTalk(&this->actor, play, 100.0f);
+    }
+}
+
 void EnRu2_Update(Actor* thisx, PlayState* play) {
     EnRu2* this = (EnRu2*)thisx;
+
+    // NEW: Hero of Blocks NPC mode.
+    if (this->actor.params == 0x0005) {
+        EnRu2_HeroOfBlocks_Update(this, play);
+        return;
+    }
 
     if ((this->action < 0) || (this->action >= ARRAY_COUNT(sActionFuncs)) || (sActionFuncs[this->action] == NULL)) {
         PRINTF(VT_FGCOL(RED) T("メインモードがおかしい!!!!!!!!!!!!!!!!!!!!!!!!!\n",
@@ -938,10 +979,33 @@ void EnRu2_Update(Actor* thisx, PlayState* play) {
 
 void EnRu2_Init(Actor* thisx, PlayState* play) {
     EnRu2* this = (EnRu2*)thisx;
-
     ActorShape_Init(&this->actor.shape, 0.0f, ActorShadow_DrawCircle, 30.0f);
     EnRu2_InitCollider(thisx, play);
     SkelAnime_InitFlex(play, &this->skelAnime, &gAdultRutoSkel, NULL, this->jointTable, this->morphTable, 23);
+
+    // NEW: Hero of Blocks NPC mode.
+    if (this->actor.params == 0x0005) {
+        Actor_SetScale(&this->actor, 0.01f);
+
+        this->actor.flags |= ACTOR_FLAG_ATTENTION_ENABLED |
+                             ACTOR_FLAG_FRIENDLY;
+
+        this->actor.shape.shadowAlpha = 255;
+        this->actor.colChkInfo.mass = MASS_IMMOVABLE;
+
+        this->drawConfig = ENRU2_DRAW_OPA;
+        this->eyeIndex = 0;
+
+        // Enable ordinary NPC body collision.
+        this->collider.base.acFlags = AC_NONE;
+        this->collider.base.ocFlags1 = OC1_ON | OC1_TYPE_ALL;
+        this->collider.base.ocFlags2 = OC2_TYPE_2;
+        this->collider.elem.ocElemFlags = OCELEM_ON;
+
+        EnRu2_AnimationChange(this, &gAdultRutoIdleAnim,
+                             ANIMMODE_LOOP, 0.0f, 0);
+        return;
+    }
 
     switch (EnRu2_GetType(this)) {
         case 2:
@@ -965,6 +1029,23 @@ void EnRu2_Init(Actor* thisx, PlayState* play) {
 void EnRu2_DrawNothing(EnRu2* this, PlayState* play) {
 }
 
+// Hero of Blocks: Apply head tracking to Ruto's skeleton.
+static s32 EnRu2_HobOverrideLimbDraw(
+    PlayState* play, s32 limbIndex, Gfx** dList,
+    Vec3f* pos, Vec3s* rot, void* thisx
+) {
+    EnRu2* this = (EnRu2*)thisx;
+
+    if (this->actor.params == 0x0005) {
+        if (*dList == gAdultRutoHeadDL) {
+            rot->x += this->interactInfo.headRot.y;
+            rot->z += this->interactInfo.headRot.x;
+        }
+    }
+
+    return false;
+}
+
 void EnRu2_DrawOpa(EnRu2* this, PlayState* play) {
     s32 pad[2];
     s16 eyeIndex = this->eyeIndex;
@@ -974,13 +1055,21 @@ void EnRu2_DrawOpa(EnRu2* this, PlayState* play) {
     OPEN_DISPS(play->state.gfxCtx, "../z_en_ru2.c", 642);
 
     Gfx_SetupDL_25Opa(play->state.gfxCtx);
-
     gSPSegment(POLY_OPA_DISP++, 0x08, SEGMENTED_TO_VIRTUAL(tex));
     gSPSegment(POLY_OPA_DISP++, 0x09, SEGMENTED_TO_VIRTUAL(tex));
     gDPSetEnvColor(POLY_OPA_DISP++, 0, 0, 0, 255);
     gSPSegment(POLY_OPA_DISP++, 0x0C, &D_80116280[2]);
 
-    SkelAnime_DrawFlexOpa(play, skelAnime->skeleton, skelAnime->jointTable, skelAnime->dListCount, NULL, NULL, this);
+    // NEW: Use our limb override callback.
+    SkelAnime_DrawFlexOpa(
+        play,
+        skelAnime->skeleton,
+        skelAnime->jointTable,
+        skelAnime->dListCount,
+        EnRu2_HobOverrideLimbDraw,
+        NULL,
+        this
+    );
 
     CLOSE_DISPS(play->state.gfxCtx, "../z_en_ru2.c", 663);
 }
