@@ -3238,3 +3238,10 @@ beginseg
     include "$(BUILD_DIR)/src/overlays/actors/ovl_Obj_Warp2block/z_obj_warp2block.o"
     include "$(BUILD_DIR)/src/overlays/actors/ovl_Obj_Warp2block/ovl_Obj_Warp2block_reloc.o"
 endseg
+
+beginseg
+    name "ovl_Bg_Ice_Red"
+    compress
+    include "$(BUILD_DIR)/src/overlays/actors/ovl_Bg_Ice_Red/z_bg_ice_red.o"
+    include "$(BUILD_DIR)/src/overlays/actors/ovl_Bg_Ice_Red/ovl_Bg_Ice_Red_reloc.o"
+endseg
