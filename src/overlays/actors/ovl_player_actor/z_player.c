@@ -51,6 +51,7 @@
 #include "save.h"
 #include "skin_matrix.h"
 #include "z_debug.h"
+#include "hob_debug.h"
 
 #include "assets/objects/gameplay_keep/gameplay_keep.h"
 #include "assets/objects/object_link_child/object_link_child.h"
@@ -14605,14 +14606,14 @@ void Player_Action_8084FBF4(Player* this, PlayState* play) {
  */
 s32 Player_UpdateNoclip(Player* this, PlayState* play) {
     static s32 cameraMode = 0;
-
     sControlInput = &play->state.input[0];
 
-    if ((CHECK_BTN_ALL(sControlInput->cur.button, BTN_L | BTN_R | BTN_A) &&
-         CHECK_BTN_ALL(sControlInput->press.button, BTN_B)) ||
-        (CHECK_BTN_ALL(sControlInput->cur.button, BTN_L) && CHECK_BTN_ALL(sControlInput->press.button, BTN_DRIGHT))) {
+    if (sNoclipEnabled !=
+        (gHobDebugMode == HOB_DEBUG_FREE_FLIGHT)) {
 
-        sNoclipEnabled ^= 1;
+        sNoclipEnabled =
+            (gHobDebugMode == HOB_DEBUG_FREE_FLIGHT);
+
         cameraMode = 0;
     }
 
@@ -14740,10 +14741,6 @@ s32 Player_UpdateNoclip(Player* this, PlayState* play) {
         this->actor.velocity.z = 0.0f;
         this->actor.velocity.y = 0.0f;
         this->actor.velocity.x = 0.0f;
-
-        if (CHECK_BTN_ALL(sControlInput->cur.button, BTN_L) && CHECK_BTN_ALL(sControlInput->press.button, BTN_DLEFT)) {
-            Flags_SetTempClear(play, play->roomCtx.curRoom.num);
-        }
 
         Math_Vec3f_Copy(&this->actor.home.pos, &this->actor.world.pos);
 

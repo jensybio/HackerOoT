@@ -34,6 +34,7 @@
 #include "debug/profiler_inline.h"
 #include "idle.h"
 #include "debug.h"
+#include "hob_debug.h"
 
 #pragma increment_block_number "gc-eu:0 gc-eu-mq:0 gc-jp:0 gc-jp-ce:0 gc-jp-mq:0 gc-us:0 gc-us-mq:0"
 
@@ -233,6 +234,16 @@ void GameState_Draw(GameState* gameState, GraphicsContext* gfxCtx) {
     }
 
 #endif
+
+    if (gHobDebugMode != HOB_DEBUG_NONE) {
+        GfxPrint printer;
+
+        GfxPrint_Init(&printer);
+        GfxPrint_Open(&printer, newDList);
+        HobDebug_Draw(&printer);
+        newDList = GfxPrint_Close(&printer);
+        GfxPrint_Destroy(&printer);
+    }
 
     if (R_ENABLE_ARENA_DBG < 0) {
 #if PLATFORM_GC && DEBUG_FEATURES

@@ -51,6 +51,8 @@
 #include "libu64/gfxprint.h"
 #include "debug.h"
 #include "animated_materials.h"
+#include "hob_debug.h"
+#include "seqcmd.h"
 
 #if CAN_INCLUDE_EXAMPLE_SCENE
 #include "assets/scenes/example/example_scene.h"
@@ -630,10 +632,195 @@ if ((gEntranceTable[gSaveContext.save.entranceIndex].sceneId == SCENE_ZORAS_DOMA
     this->gameplayFrames = 0;
 }
 
+HobDebugMode gHobDebugMode = HOB_DEBUG_NONE;
+
+static s32 sHobDebugSelection = 0;
+static s32 sHobMusicIndex = 0;
+
+static const char* sHobDebugNames[] = {
+    "Free Flight",
+    "Animation Viewer",
+    "Music Viewer",
+};
+
+static const char* sHobMusicNames[] = {
+    "Snowhead Temple",
+    "Indi-Go-Gos Concert",
+};
+
+static const u16 sHobMusicIds[] = {
+    NA_BGM_SNOWHEAD_TEMPLE,
+    NA_BGM_INDIGO_GO_CONCERT,
+};
+
+#define HOB_DEBUG_MENU_COUNT 3
+#define HOB_DEBUG_MUSIC_COUNT 2
+
+static void HobDebug_PlayMusic(void) {
+    SEQCMD_PLAY_SEQUENCE(
+        SEQ_PLAYER_BGM_MAIN,
+        0,
+        0,
+        sHobMusicIds[sHobMusicIndex]
+    );
+}
+
+static void HobDebug_Update(PlayState* play) {
+    Input* input = &play->state.input[0];
+    u16 consumedButtons = 0;
+
+    // Open the menu or exit the active debug mode.
+    if ((input->cur.button & BTN_L) &&
+        (input->press.button & BTN_DUP)) {
+
+        if (gHobDebugMode == HOB_DEBUG_NONE) {
+            gHobDebugMode = HOB_DEBUG_MENU;
+        } else {
+            gHobDebugMode = HOB_DEBUG_NONE;
+        }
+
+        input->press.button &= ~BTN_DUP;
+        input->cur.button &= ~BTN_DUP;
+        return;
+    }
+
+    switch (gHobDebugMode) {
+        case HOB_DEBUG_MENU:
+            if (input->press.button & BTN_DUP) {
+                sHobDebugSelection =
+                    (sHobDebugSelection + HOB_DEBUG_MENU_COUNT - 1)
+                    % HOB_DEBUG_MENU_COUNT;
+            }
+
+            if (input->press.button & BTN_DDOWN) {
+                sHobDebugSelection =
+                    (sHobDebugSelection + 1)
+                    % HOB_DEBUG_MENU_COUNT;
+            }
+
+            if (input->press.button & BTN_A) {
+                gHobDebugMode =
+                    HOB_DEBUG_FREE_FLIGHT + sHobDebugSelection;
+
+                if (gHobDebugMode == HOB_DEBUG_MUSIC) {
+                    HobDebug_PlayMusic();
+                }
+            }
+
+            if (input->press.button & BTN_B) {
+                gHobDebugMode = HOB_DEBUG_NONE;
+            }
+
+            consumedButtons = BTN_DUP | BTN_DDOWN |
+                              BTN_DLEFT | BTN_DRIGHT |
+                              BTN_A | BTN_B;
+            break;
+
+        case HOB_DEBUG_MUSIC:
+            if (input->press.button & BTN_DLEFT) {
+                sHobMusicIndex =
+                    (sHobMusicIndex + HOB_DEBUG_MUSIC_COUNT - 1)
+                    % HOB_DEBUG_MUSIC_COUNT;
+
+                HobDebug_PlayMusic();
+            }
+
+            if (input->press.button & BTN_DRIGHT) {
+                sHobMusicIndex =
+                    (sHobMusicIndex + 1)
+                    % HOB_DEBUG_MUSIC_COUNT;
+
+                HobDebug_PlayMusic();
+            }
+
+            if (input->press.button & BTN_A) {
+                HobDebug_PlayMusic();
+            }
+
+            if (input->press.button & BTN_B) {
+                SEQCMD_STOP_SEQUENCE(SEQ_PLAYER_BGM_MAIN, 0);
+            }
+
+            consumedButtons = BTN_DUP | BTN_DDOWN |
+                              BTN_DLEFT | BTN_DRIGHT |
+                              BTN_A | BTN_B;
+            break;
+
+        default:
+            break;
+    }
+
+    // Prevent menu inputs from also controlling gameplay.
+    input->press.button &= ~consumedButtons;
+    input->cur.button &= ~consumedButtons;
+}
+
+void HobDebug_Draw(GfxPrint* printer) {
+    s32 i;
+
+    if (gHobDebugMode == HOB_DEBUG_NONE) {
+        return;
+    }
+
+    GfxPrint_SetPos(printer, 3, 8);
+    GfxPrint_SetColor(printer, 100, 220, 255, 255);
+    GfxPrint_Printf(printer, "HOB DEBUG");
+
+    switch (gHobDebugMode) {
+        case HOB_DEBUG_MENU:
+            for (i = 0; i < HOB_DEBUG_MENU_COUNT; i++) {
+                GfxPrint_SetPos(printer, 3, 10 + i);
+
+                if (i == sHobDebugSelection) {
+                    GfxPrint_SetColor(printer, 255, 220, 80, 255);
+                } else {
+                    GfxPrint_SetColor(printer, 255, 255, 255, 255);
+                }
+
+                GfxPrint_Printf(
+                    printer,
+                    "%s %s",
+                    i == sHobDebugSelection ? ">" : " ",
+                    sHobDebugNames[i]
+                );
+            }
+            break;
+
+        case HOB_DEBUG_FREE_FLIGHT:
+            GfxPrint_SetPos(printer, 3, 10);
+            GfxPrint_Printf(printer, "Free Flight");
+            break;
+
+        case HOB_DEBUG_ANIMATION:
+            GfxPrint_SetPos(printer, 3, 10);
+            GfxPrint_Printf(printer, "Animation Viewer");
+            break;
+
+        case HOB_DEBUG_MUSIC:
+            GfxPrint_SetPos(printer, 3, 10);
+            GfxPrint_Printf(printer, "Music Viewer");
+
+            GfxPrint_SetPos(printer, 3, 12);
+            GfxPrint_SetColor(printer, 255, 255, 255, 255);
+            GfxPrint_Printf(
+                printer,
+                "%02X: %s",
+                sHobMusicIds[sHobMusicIndex],
+                sHobMusicNames[sHobMusicIndex]
+            );
+            break;
+
+        default:
+            break;
+    }
+}
+
 void Play_Update(PlayState* this) {
     Input* input = this->state.input;
     s32 isPaused = IS_PAUSED(&this->pauseCtx);
     s32 pad1;
+
+    HobDebug_Update(this);
 
 #if DEBUG_FEATURES
     if ((SREG(1) < 0) || (DREG(0) != 0)) {

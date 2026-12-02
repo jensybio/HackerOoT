@@ -95,7 +95,7 @@
 
 /**** [AUDIO DEBUGGER] ****/
 // ``IS_AUDIO_DEBUG_ENABLED``
-#define ENABLE_AUDIO_DEBUGGER false
+#define ENABLE_AUDIO_DEBUGGER true
 
 /**** [ACTOR DEBUGGER] ****/
 // ``IS_ACTOR_DEBUG_ENABLED``

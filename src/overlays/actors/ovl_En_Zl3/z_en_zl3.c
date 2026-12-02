@@ -29,6 +29,7 @@
 #include "play_state.h"
 #include "player.h"
 #include "save.h"
+#include "hob_debug.h"
 
 #include "overlays/actors/ovl_En_Encount2/z_en_encount2.h"
 #include "overlays/actors/ovl_Door_Warp1/z_door_warp1.h"
@@ -2829,34 +2830,28 @@ static void EnZl3_HobAnimationViewer(EnZl3* this,
     s32 count = HOB_ZELDA_ANIMATION_COUNT;
     s32 index = this->hobAnimationIndex;
 
-    if (!(input->cur.button & BTN_L)) {
-        return;
-    }
-
-    // Toggle viewer.
-    if (input->press.button & BTN_DUP) {
+    // Exit viewer and restore idle animation.
+    if (gHobDebugMode != HOB_DEBUG_ANIMATION) {
         if (this->hobAnimationViewer) {
-
-            // Restore Anime2 idle animation.
             if (EnZl3_HobPlayAnimation(this, play, 32)) {
                 this->hobAnimationViewer = false;
-            }
-
-        } else {
-
-            // Start viewer.
-            if (EnZl3_HobPlayAnimation(this, play, 0)) {
-                this->hobAnimationViewer = true;
             }
         }
 
         return;
+    }
 
-    } else if (!this->hobAnimationViewer) {
+    // Enter viewer.
+    if (!this->hobAnimationViewer) {
+        if (EnZl3_HobPlayAnimation(this, play, 0)) {
+            this->hobAnimationViewer = true;
+        }
+
         return;
+    }
 
     // Next animation.
-    } else if (input->press.button & BTN_DDOWN) {
+    if (input->press.button & BTN_DRIGHT) {
         index = (index + 1) % count;
 
     // Previous animation.
