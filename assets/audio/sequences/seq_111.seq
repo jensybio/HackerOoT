@@ -1,0 +1,3121 @@
+#include "aseq.h"
+#include "Soundfont_39.h"
+
+// Hero of Blocks: concert section of MM Sequence_116.
+// Original ticks 1536..9792. Original address labels retained; offsets are relocated.
+.startseq Sequence_111
+
+.sequence SEQ_0000
+    mutebhv     0x20
+    mutescale   50
+    initchan    0b0110011001101110
+    vol         90
+    tempo       98
+CONCERT_LOOP:
+    ldchan      1, CHAN_0084
+    ldchan      2, CHAN_009C
+    ldchan      3, CHAN_0382
+    ldchan      5, CHAN_03E1
+    ldchan      6, CHAN_04B7
+    ldchan      9, CHAN_0503
+    ldchan      10, CHAN_0537
+    ldchan      13, CHAN_09BB
+    ldchan      14, CHAN_0A57
+    delay       8064
+    jump        CONCERT_LOOP
+
+.channel CHAN_0084
+    noshort
+    ldlayer     0, LAYER_0BAC
+    ldlayer     1, LAYER_0D56
+    vol         127
+    notepri     0, 6
+    pan         64
+    reverb      15
+    instr       SF39_INST_1
+    bend        0
+    vibdepth    0
+    delay       8044
+    end
+
+.channel CHAN_009C
+    noshort
+    ldlayer     0, LAYER_0D72
+    ldlayer     1, LAYER_0EF0
+    vol         127
+    notepri     0, 2
+    pan         48
+    reverb      20
+    instr       SF39_INST_2
+    bend        0
+    vibdepth    0
+    delay       2352
+    call        CHAN_1E7D
+    call        CHAN_1EB0
+    call        CHAN_1ED8
+    bend        -7
+    cdelay      2
+    bend        -5
+    cdelay      2
+    bend        -3
+    cdelay      4
+    bend        0
+    delay       40
+    vibdepth    2
+    delay       16
+    vibdepth    3
+    delay       80
+    vol         127
+    cdelay      6
+    vol         118
+    cdelay      6
+    vol         108
+    cdelay      6
+    vol         98
+    cdelay      6
+    vol         88
+    cdelay      6
+    vol         78
+    cdelay      6
+    vol         66
+    cdelay      6
+    vol         56
+    delay       54
+    bend        -21
+    vibdepth    0
+    vol         127
+    cdelay      4
+    bend        -19
+    cdelay      1
+    bend        -15
+    cdelay      1
+    bend        -11
+    cdelay      1
+    bend        -7
+    cdelay      1
+    bend        -3
+    cdelay      1
+    bend        0
+    delay       95
+    bend        -21
+    cdelay      4
+    bend        -19
+    cdelay      1
+    bend        -15
+    cdelay      1
+    bend        -11
+    cdelay      1
+    bend        -7
+    cdelay      1
+    bend        -3
+    cdelay      1
+    bend        0
+    delay       63
+    vibdepth    2
+    delay       16
+    vibdepth    3
+    delay       42
+    vol         127
+    cdelay      6
+    vol         119
+    cdelay      6
+    vol         109
+    cdelay      6
+    vol         99
+    delay       20
+    vibdepth    0
+    vol         127
+    cdelay      1
+    bend        -21
+    cdelay      4
+    bend        -19
+    cdelay      1
+    bend        -15
+    cdelay      1
+    bend        -11
+    cdelay      1
+    bend        -7
+    cdelay      1
+    bend        -3
+    cdelay      1
+    bend        0
+    delay       102
+    bend        -9
+    cdelay      1
+    bend        -5
+    cdelay      1
+    bend        -3
+    cdelay      2
+    bend        0
+    delay       28
+    vibdepth    2
+    delay       16
+    vibdepth    3
+    delay       32
+    bend        -9
+    vibdepth    0
+    cdelay      1
+    bend        -5
+    cdelay      1
+    bend        -3
+    cdelay      2
+    bend        0
+    delay       44
+    bend        -9
+    cdelay      1
+    bend        -7
+    cdelay      1
+    bend        -5
+    cdelay      1
+    bend        -3
+    cdelay      1
+    bend        0
+    delay       60
+    vibdepth    2
+    delay       16
+    vibdepth    3
+    delay       80
+    vol         127
+    cdelay      6
+    vol         118
+    cdelay      6
+    vol         108
+    cdelay      6
+    vol         98
+    cdelay      6
+    vol         88
+    cdelay      6
+    vol         78
+    cdelay      6
+    vol         66
+    cdelay      6
+    vol         56
+    delay       54
+    call        CHAN_1E7D
+    call        CHAN_1EB0
+    call        CHAN_1ED8
+    bend        -7
+    cdelay      2
+    bend        -5
+    cdelay      2
+    bend        -3
+    cdelay      4
+    bend        0
+    delay       40
+    vibdepth    2
+    delay       16
+    vibdepth    3
+    delay       80
+    vol         127
+    cdelay      6
+    vol         118
+    cdelay      6
+    vol         108
+    cdelay      6
+    vol         98
+    cdelay      6
+    vol         88
+    cdelay      6
+    vol         78
+    cdelay      6
+    vol         66
+    cdelay      6
+    vol         56
+    delay       38
+    call        CHAN_1F07
+    bend        -21
+    cdelay      4
+    bend        -19
+    cdelay      1
+    bend        -15
+    cdelay      1
+    bend        -11
+    cdelay      1
+    bend        -7
+    cdelay      1
+    bend        -3
+    cdelay      1
+    bend        0
+    delay       71
+    bend        -7
+    cdelay      2
+    bend        -5
+    cdelay      2
+    bend        -3
+    cdelay      4
+    bend        0
+    delay       40
+    vibdepth    2
+    delay       16
+    vibdepth    3
+    vol         125
+    cdelay      6
+    vol         116
+    cdelay      6
+    vol         106
+    cdelay      6
+    vol         96
+    delay       62
+    call        CHAN_1F07
+    bend        -21
+    cdelay      4
+    bend        -19
+    cdelay      1
+    bend        -15
+    cdelay      1
+    bend        -11
+    cdelay      1
+    bend        -7
+    cdelay      1
+    bend        -3
+    cdelay      1
+    bend        0
+    delay       39
+    vibdepth    2
+    delay       16
+    vibdepth    3
+    delay       48
+    vol         127
+    cdelay      6
+    vol         118
+    cdelay      6
+    vol         108
+    cdelay      6
+    vol         98
+    cdelay      6
+    vol         88
+    cdelay      6
+    vol         78
+    cdelay      6
+    vol         66
+    cdelay      6
+    vol         56
+    delay       70
+    bend        -21
+    vibdepth    0
+    vol         127
+    cdelay      4
+    bend        -19
+    cdelay      1
+    bend        -15
+    cdelay      1
+    bend        -11
+    cdelay      1
+    bend        -7
+    cdelay      1
+    bend        -3
+    cdelay      1
+    bend        0
+    delay       151
+    bend        -21
+    cdelay      4
+    bend        -19
+    cdelay      1
+    bend        -15
+    cdelay      1
+    bend        -11
+    cdelay      1
+    bend        -7
+    cdelay      1
+    bend        -3
+    cdelay      1
+    bend        0
+    delay       183
+    bend        -7
+    cdelay      2
+    bend        -5
+    cdelay      2
+    bend        -3
+    cdelay      4
+    bend        0
+    delay       24
+    vibdepth    2
+    delay       16
+    vibdepth    3
+    delay       32
+    vibdepth    0
+    delay       48
+    vibdepth    2
+    vol         125
+    cdelay      6
+    vol         116
+    cdelay      6
+    vol         106
+    cdelay      4
+    vibdepth    3
+    cdelay      2
+    vol         96
+    delay       46
+    bend        -7
+    vibdepth    0
+    vol         127
+    cdelay      2
+    bend        -5
+    cdelay      2
+    bend        -3
+    cdelay      4
+    bend        0
+    delay       24
+    vibdepth    2
+    delay       16
+    vibdepth    3
+    delay       32
+    vibdepth    0
+    delay       48
+    vibdepth    2
+    vol         125
+    cdelay      6
+    vol         116
+    cdelay      6
+    vol         106
+    cdelay      4
+    vibdepth    3
+    cdelay      2
+    vol         96
+    delay       78
+    bend        -21
+    vibdepth    0
+    vol         127
+    cdelay      4
+    bend        -19
+    cdelay      1
+    bend        -15
+    cdelay      1
+    bend        -11
+    cdelay      1
+    bend        -7
+    cdelay      1
+    bend        -3
+    cdelay      1
+    bend        0
+    delay       231
+    bend        -7
+    vibdepth    0
+    cdelay      2
+    bend        -5
+    cdelay      2
+    bend        -3
+    cdelay      4
+    bend        0
+    delay       24
+    vibdepth    2
+    delay       16
+    vibdepth    3
+    vol         125
+    cdelay      6
+    vol         116
+    cdelay      6
+    vol         106
+    cdelay      6
+    vol         96
+    delay       78
+    call        CHAN_1F1A
+    bend        -7
+    vibdepth    0
+    cdelay      2
+    bend        -5
+    cdelay      2
+    bend        -3
+    cdelay      4
+    bend        0
+    delay       24
+    vibdepth    2
+    vol         125
+    cdelay      6
+    vol         116
+    cdelay      6
+    vol         106
+    cdelay      4
+    vibdepth    3
+    cdelay      2
+    vol         96
+    delay       94
+    call        CHAN_1F1A
+    bend        -7
+    vibdepth    0
+    cdelay      2
+    bend        -5
+    cdelay      2
+    bend        -3
+    cdelay      4
+    bend        0
+    delay       24
+    vibdepth    2
+    delay       16
+    vibdepth    3
+    delay       16
+    vol         127
+    cdelay      6
+    vol         118
+    cdelay      6
+    vol         108
+    cdelay      6
+    vol         98
+    delay       62
+    bend        -7
+    vibdepth    0
+    vol         127
+    cdelay      2
+    bend        -5
+    cdelay      2
+    bend        -3
+    cdelay      4
+    bend        0
+    delay       376
+    bend        -7
+    vibdepth    0
+    vol         127
+    cdelay      2
+    bend        -5
+    cdelay      2
+    bend        -3
+    cdelay      4
+    bend        0
+    delay       324
+    end
+
+.channel CHAN_0382
+    noshort
+    ldlayer     0, LAYER_0FF1
+    ldlayer     1, LAYER_125A
+    vol         127
+    notepri     0, 8
+    pan         96
+    reverb      30
+    instr       SF39_INST_3
+    bend        0
+    vibdepth    0
+    delay       7872
+    vol         127
+    notepri     0, 2
+    pan         64
+    reverb      0
+    instr       SF39_INST_3
+    delay       172
+    end
+
+.channel CHAN_03E1
+    noshort
+    ldlayer     0, LAYER_14E7
+    ldlayer     1, LAYER_15C0
+    ldlayer     2, LAYER_164D
+    vol         127
+    notepri     0, 2
+    pan         80
+    reverb      15
+    instr       SF39_INST_5
+    bend        0
+    vibdepth    0
+    delay       4640
+    vibdepth    0
+    vol         127
+    delay       32
+    vibdepth    2
+    delay       16
+    vibdepth    3
+    delay       16
+    vibdepth    0
+    delay       224
+    vibdepth    2
+    delay       16
+    vibdepth    3
+    delay       16
+    vol         125
+    cdelay      6
+    vol         116
+    cdelay      6
+    vol         106
+    cdelay      6
+    vol         96
+    delay       46
+    vibdepth    0
+    vol         127
+    delay       224
+    vibdepth    2
+    delay       16
+    vibdepth    3
+    delay       48
+    vol         127
+    cdelay      6
+    vol         119
+    cdelay      6
+    vol         109
+    cdelay      6
+    vol         99
+    cdelay      6
+    vol         89
+    cdelay      6
+    vol         79
+    cdelay      6
+    vol         67
+    cdelay      6
+    vol         57
+    delay       54
+    vibdepth    0
+    vol         127
+    delay       352
+    vibdepth    0
+    delay       32
+    vibdepth    2
+    delay       16
+    vibdepth    3
+    delay       32
+    vibdepth    0
+    delay       48
+    vibdepth    2
+    delay       16
+    vibdepth    3
+    delay       48
+    vibdepth    0
+    delay       32
+    vibdepth    2
+    delay       16
+    vibdepth    3
+    delay       32
+    vibdepth    0
+    delay       48
+    vibdepth    2
+    vol         127
+    cdelay      6
+    vol         118
+    cdelay      6
+    vol         108
+    cdelay      4
+    vibdepth    3
+    cdelay      2
+    vol         98
+    cdelay      6
+    vol         88
+    cdelay      6
+    vol         78
+    cdelay      6
+    vol         66
+    cdelay      6
+    vol         56
+    cdelay      6
+    vibdepth    0
+    vol         127
+    delay       288
+    call        CHAN_1F39
+    vibdepth    0
+    delay       240
+    call        CHAN_1F39
+    vibdepth    0
+    delay       240
+    call        CHAN_1F39
+    vibdepth    0
+    delay       716
+    end
+
+.channel CHAN_04B7
+    noshort
+    ldlayer     0, LAYER_1673
+    ldlayer     1, LAYER_17DD
+    ldlayer     2, LAYER_18DE
+    vibdepth    0
+    vol         127
+    notepri     0, 10
+    pan         40
+    reverb      15
+    instr       SF39_INST_6
+    bend        0
+    vibdepth    0
+    delay       8060
+    end
+
+.channel CHAN_0503
+    noshort
+    ldlayer     0, LAYER_1A0C
+    ldlayer     1, LAYER_1B46
+    ldlayer     2, LAYER_1C28
+    ldlayer     3, LAYER_1C9D
+    vol         100
+    notepri     0, 4
+    pan         64
+    reverb      0
+    instr       FONTANY_INSTR_DRUM
+    bend        0
+    vibdepth    0
+    panweight   0
+    delay       2304
+    vol         127
+    delay       768
+    vol         127
+    delay       2304
+    vol         127
+    delay       1536
+    vol         127
+    delay       1152
+    end
+
+.channel CHAN_0537
+    noshort
+    ldlayer     0, LAYER_1CB7
+    ldlayer     1, LAYER_1D5A
+    vol         100
+    notepri     0, 2
+    pan         0
+    reverb      0
+    instr       SF39_INST_10
+    bend        0
+    vibdepth    0
+    call        CHAN_1F46
+    call        CHAN_1F7B
+    call        CHAN_1F46
+    call        CHAN_1F7B
+    call        CHAN_1F46
+    call        CHAN_1F7B
+    call        CHAN_1F46
+    call        CHAN_1F7B
+    vol         60
+    cdelay      12
+    vol         90
+    cdelay      6
+    vol         94
+    cdelay      6
+    vol         96
+    cdelay      6
+    vol         99
+    cdelay      6
+    vol         102
+    cdelay      6
+    vol         106
+    cdelay      6
+    vol         108
+    cdelay      6
+    vol         110
+    cdelay      6
+    vol         112
+    cdelay      6
+    vol         116
+    cdelay      6
+    vol         117
+    cdelay      6
+    vol         118
+    cdelay      6
+    vol         120
+    cdelay      12
+    vol         122
+    cdelay      6
+    vol         124
+    cdelay      12
+    vol         126
+    cdelay      12
+    vol         127
+    delay       78
+    vol         126
+    cdelay      12
+    vol         124
+    cdelay      12
+    vol         122
+    cdelay      6
+    vol         120
+    cdelay      12
+    vol         118
+    cdelay      6
+    vol         117
+    cdelay      6
+    vol         116
+    cdelay      6
+    vol         114
+    cdelay      6
+    vol         112
+    cdelay      6
+    vol         110
+    cdelay      6
+    vol         106
+    cdelay      6
+    vol         104
+    cdelay      6
+    vol         102
+    cdelay      6
+    vol         99
+    cdelay      6
+    vol         98
+    cdelay      6
+    vol         96
+    cdelay      6
+    vol         92
+    cdelay      6
+    vol         90
+    cdelay      6
+    vol         88
+    cdelay      6
+    vol         84
+    cdelay      6
+    vol         80
+    cdelay      6
+    vol         79
+    cdelay      6
+    vol         76
+    cdelay      6
+    vol         72
+    cdelay      6
+    vol         70
+    cdelay      6
+    vol         66
+    cdelay      6
+    vol         62
+    cdelay      6
+    vol         60
+    cdelay      6
+    vol         58
+    cdelay      6
+    vol         90
+    cdelay      6
+    vol         94
+    cdelay      6
+    vol         96
+    cdelay      6
+    vol         99
+    cdelay      6
+    vol         102
+    cdelay      6
+    vol         106
+    cdelay      6
+    vol         108
+    cdelay      6
+    vol         110
+    cdelay      6
+    vol         112
+    cdelay      6
+    vol         116
+    cdelay      6
+    vol         117
+    cdelay      6
+    vol         118
+    cdelay      6
+    vol         120
+    cdelay      12
+    vol         122
+    cdelay      6
+    vol         124
+    cdelay      12
+    vol         126
+    cdelay      12
+    vol         127
+    delay       78
+    vol         126
+    cdelay      12
+    vol         124
+    cdelay      12
+    vol         122
+    cdelay      6
+    vol         120
+    cdelay      12
+    vol         118
+    cdelay      6
+    vol         117
+    cdelay      6
+    vol         116
+    cdelay      6
+    vol         114
+    cdelay      6
+    vol         112
+    cdelay      6
+    vol         110
+    cdelay      6
+    vol         106
+    cdelay      6
+    vol         104
+    cdelay      6
+    vol         102
+    cdelay      6
+    vol         99
+    cdelay      6
+    vol         98
+    cdelay      6
+    vol         96
+    cdelay      6
+    vol         92
+    cdelay      2
+    vol         90
+    cdelay      6
+    vol         94
+    cdelay      6
+    vol         98
+    cdelay      6
+    vol         100
+    cdelay      6
+    vol         102
+    cdelay      6
+    vol         106
+    cdelay      6
+    vol         108
+    cdelay      6
+    vol         110
+    cdelay      6
+    vol         112
+    cdelay      6
+    vol         116
+    cdelay      6
+    vol         117
+    cdelay      6
+    call        CHAN_1FD3
+    vol         118
+    cdelay      12
+    vol         117
+    cdelay      12
+    vol         116
+    cdelay      6
+    vol         114
+    cdelay      12
+    vol         112
+    cdelay      6
+    vol         110
+    cdelay      6
+    vol         108
+    cdelay      12
+    vol         106
+    cdelay      6
+    vol         104
+    cdelay      12
+    vol         102
+    cdelay      6
+    vol         100
+    cdelay      6
+    vol         99
+    cdelay      6
+    vol         98
+    cdelay      6
+    vol         96
+    cdelay      6
+    vol         94
+    cdelay      6
+    vol         92
+    cdelay      6
+    vol         90
+    cdelay      12
+    vol         88
+    cdelay      6
+    vol         86
+    cdelay      6
+    vol         84
+    cdelay      6
+    vol         82
+    cdelay      6
+    vol         80
+    cdelay      6
+    vol         90
+    cdelay      6
+    vol         94
+    cdelay      6
+    vol         98
+    cdelay      6
+    vol         100
+    cdelay      6
+    vol         102
+    cdelay      6
+    vol         106
+    cdelay      6
+    vol         108
+    cdelay      6
+    vol         110
+    cdelay      6
+    vol         112
+    cdelay      6
+    vol         116
+    cdelay      6
+    vol         117
+    cdelay      6
+    vol         118
+    cdelay      6
+    vol         120
+    cdelay      12
+    vol         122
+    cdelay      12
+    vol         124
+    cdelay      6
+    vol         126
+    cdelay      12
+    vol         127
+    delay       96
+    vol         126
+    delay       18
+    vol         124
+    cdelay      12
+    vol         122
+    cdelay      12
+    vol         120
+    cdelay      12
+    vol         118
+    cdelay      12
+    vol         117
+    cdelay      12
+    vol         116
+    cdelay      6
+    vol         114
+    cdelay      12
+    vol         112
+    cdelay      6
+    vol         110
+    cdelay      6
+    vol         108
+    delay       18
+    vol         90
+    cdelay      6
+    vol         94
+    cdelay      6
+    vol         98
+    cdelay      6
+    vol         100
+    cdelay      6
+    vol         102
+    cdelay      6
+    vol         106
+    cdelay      6
+    vol         108
+    cdelay      6
+    vol         110
+    cdelay      6
+    vol         112
+    cdelay      6
+    vol         116
+    cdelay      6
+    vol         117
+    cdelay      6
+    call        CHAN_1FD3
+    vol         118
+    cdelay      12
+    vol         117
+    cdelay      12
+    vol         116
+    cdelay      6
+    vol         114
+    cdelay      12
+    vol         112
+    cdelay      6
+    vol         110
+    cdelay      6
+    vol         108
+    cdelay      12
+    vol         106
+    cdelay      6
+    vol         104
+    cdelay      12
+    vol         102
+    cdelay      6
+    vol         100
+    cdelay      6
+    vol         99
+    cdelay      6
+    vol         98
+    cdelay      6
+    vol         96
+    cdelay      6
+    vol         94
+    cdelay      6
+    vol         92
+    cdelay      6
+    vol         90
+    cdelay      12
+    vol         88
+    cdelay      6
+    vol         86
+    cdelay      6
+    vol         84
+    cdelay      6
+    vol         82
+    cdelay      6
+    vol         80
+    delay       22
+    call        CHAN_1FF4
+    call        CHAN_2029
+    call        CHAN_1FF4
+    call        CHAN_2029
+    call        CHAN_1FF4
+    vol         126
+    cdelay      12
+    vol         124
+    cdelay      12
+    vol         122
+    cdelay      6
+    vol         120
+    cdelay      12
+    vol         118
+    cdelay      12
+    vol         117
+    cdelay      6
+    vol         116
+    cdelay      6
+    vol         114
+    cdelay      6
+    vol         112
+    cdelay      6
+    vol         110
+    cdelay      6
+    vol         108
+    cdelay      6
+    vol         106
+    cdelay      6
+    vol         104
+    cdelay      6
+    vol         102
+    cdelay      6
+    vol         100
+    cdelay      6
+    vol         99
+    cdelay      6
+    vol         98
+    cdelay      6
+    vol         96
+    cdelay      6
+    vol         94
+    cdelay      6
+    vol         92
+    cdelay      6
+    vol         88
+    cdelay      6
+    vol         86
+    cdelay      6
+    vol         84
+    cdelay      6
+    vol         82
+    delay       1560
+    call        CHAN_1FF4
+    call        CHAN_2029
+    call        CHAN_1FF4
+    call        CHAN_2029
+    call        CHAN_1FF4
+    vol         126
+    cdelay      12
+    vol         124
+    cdelay      12
+    vol         122
+    cdelay      6
+    vol         120
+    cdelay      12
+    vol         118
+    cdelay      12
+    vol         117
+    cdelay      6
+    vol         116
+    cdelay      6
+    vol         114
+    cdelay      6
+    vol         112
+    cdelay      6
+    vol         110
+    cdelay      6
+    vol         108
+    cdelay      6
+    vol         106
+    cdelay      6
+    vol         104
+    cdelay      6
+    vol         102
+    cdelay      6
+    vol         100
+    cdelay      6
+    vol         99
+    cdelay      6
+    vol         98
+    cdelay      6
+    vol         96
+    cdelay      6
+    vol         94
+    cdelay      6
+    vol         92
+    cdelay      6
+    vol         88
+    cdelay      6
+    vol         86
+    cdelay      6
+    vol         84
+    cdelay      6
+    vol         82
+    cdelay      8
+    vol         90
+    cdelay      6
+    vol         94
+    cdelay      6
+    vol         98
+    cdelay      6
+    vol         99
+    cdelay      6
+    vol         102
+    cdelay      6
+    vol         106
+    cdelay      6
+    vol         108
+    cdelay      6
+    vol         110
+    cdelay      6
+    vol         114
+    cdelay      6
+    vol         116
+    cdelay      6
+    vol         117
+    cdelay      6
+    vol         118
+    cdelay      6
+    vol         120
+    cdelay      12
+    vol         122
+    cdelay      6
+    vol         124
+    cdelay      12
+    vol         126
+    cdelay      6
+    vol         127
+    delay       90
+    vol         126
+    cdelay      12
+    vol         124
+    cdelay      12
+    vol         122
+    cdelay      6
+    vol         120
+    cdelay      12
+    vol         118
+    cdelay      12
+    vol         117
+    cdelay      6
+    vol         116
+    cdelay      6
+    vol         114
+    cdelay      6
+    vol         112
+    cdelay      6
+    vol         110
+    cdelay      6
+    vol         108
+    cdelay      6
+    vol         106
+    cdelay      6
+    vol         104
+    cdelay      6
+    vol         102
+    cdelay      6
+    vol         100
+    cdelay      6
+    vol         99
+    cdelay      6
+    vol         98
+    cdelay      6
+    vol         96
+    cdelay      6
+    vol         94
+    cdelay      6
+    vol         92
+    cdelay      6
+    vol         88
+    cdelay      6
+    vol         86
+    cdelay      6
+    vol         84
+    cdelay      6
+    vol         82
+    delay       72
+    call        CHAN_1FF4
+    vol         126
+    cdelay      12
+    vol         124
+    cdelay      12
+    vol         122
+    cdelay      6
+    vol         120
+    cdelay      12
+    vol         118
+    cdelay      12
+    vol         117
+    cdelay      6
+    vol         116
+    cdelay      6
+    vol         114
+    cdelay      6
+    vol         112
+    cdelay      6
+    vol         110
+    cdelay      6
+    vol         108
+    cdelay      6
+    vol         106
+    cdelay      6
+    vol         104
+    cdelay      6
+    vol         102
+    cdelay      6
+    vol         100
+    cdelay      6
+    vol         99
+    cdelay      6
+    vol         98
+    cdelay      6
+    vol         96
+    cdelay      6
+    vol         94
+    cdelay      6
+    vol         92
+    cdelay      6
+    vol         88
+    cdelay      6
+    vol         86
+    cdelay      4
+    end
+
+.channel CHAN_09BB
+    noshort
+    ldlayer     0, LAYER_1DB7
+    ldlayer     1, LAYER_1E04
+    vibdepth    0
+    vol         127
+    notepri     0, 10
+    pan         74
+    reverb      20
+    instr       SF39_INST_13
+    bend        0
+    vibdepth    0
+    delay       1440
+    call        CHAN_2073
+    vol         127
+    delay       168
+    call        CHAN_20A5
+    vol         127
+    cdelay      6
+    vol         126
+    cdelay      6
+    vol         124
+    cdelay      6
+    vol         123
+    cdelay      6
+    vol         122
+    cdelay      6
+    vol         118
+    cdelay      6
+    vol         116
+    cdelay      6
+    vol         113
+    cdelay      6
+    vol         110
+    cdelay      6
+    vol         104
+    cdelay      6
+    vol         100
+    cdelay      6
+    vol         92
+    cdelay      6
+    vol         82
+    cdelay      6
+    vol         71
+    cdelay      6
+    vol         58
+    cdelay      6
+    vol         44
+    delay       20
+    vol         127
+    delay       688
+    call        CHAN_2073
+    vol         127
+    delay       168
+    call        CHAN_20A5
+    vol         127
+    cdelay      6
+    vol         126
+    cdelay      6
+    vol         124
+    cdelay      6
+    vol         123
+    cdelay      6
+    vol         122
+    cdelay      6
+    vol         118
+    cdelay      6
+    vol         116
+    cdelay      6
+    vol         113
+    cdelay      6
+    vol         110
+    cdelay      6
+    vol         104
+    cdelay      6
+    vol         100
+    cdelay      6
+    vol         92
+    cdelay      6
+    vol         82
+    cdelay      6
+    vol         71
+    cdelay      6
+    vol         58
+    cdelay      6
+    vol         44
+    delay       20
+    vol         127
+    delay       4240
+    end
+
+.channel CHAN_0A57
+    noshort
+    ldlayer     0, LAYER_1E38
+    ldlayer     1, LAYER_1E71
+    vibdepth    0
+    vol         127
+    notepri     0, 9
+    pan         10
+    reverb      30
+    instr       SF39_INST_14
+    bend        0
+    vibdepth    0
+    delay       832
+    vol         127
+    delay       624
+    call        CHAN_20DB
+    call        CHAN_2106
+    call        CHAN_20A5
+    vol         127
+    cdelay      6
+    vol         126
+    cdelay      6
+    vol         124
+    cdelay      6
+    vol         123
+    cdelay      6
+    vol         122
+    cdelay      6
+    vol         118
+    cdelay      6
+    vol         116
+    cdelay      6
+    vol         113
+    cdelay      6
+    vol         110
+    cdelay      6
+    vol         104
+    cdelay      6
+    vol         100
+    cdelay      6
+    vol         92
+    cdelay      6
+    vol         82
+    cdelay      6
+    vol         71
+    cdelay      6
+    vol         58
+    cdelay      6
+    vol         44
+    delay       84
+    vol         127
+    delay       624
+    call        CHAN_20DB
+    call        CHAN_2106
+    call        CHAN_20A5
+    vol         127
+    cdelay      6
+    vol         126
+    cdelay      6
+    vol         124
+    cdelay      6
+    vol         123
+    cdelay      6
+    vol         122
+    cdelay      6
+    vol         118
+    cdelay      6
+    vol         116
+    cdelay      6
+    vol         113
+    cdelay      6
+    vol         110
+    cdelay      6
+    vol         104
+    cdelay      6
+    vol         100
+    cdelay      6
+    vol         92
+    cdelay      6
+    vol         82
+    cdelay      6
+    vol         71
+    cdelay      6
+    vol         58
+    cdelay      6
+    vol         44
+    delay       4244
+    end
+
+.layer LAYER_0BAC
+    call        LAYER_2113
+    notedvg     PITCH_D2, 16, 78, 112
+    call        LAYER_2129
+    notedvg     PITCH_F2, 16, 78, 112
+    call        LAYER_2113
+    notedvg     PITCH_D2, 16, 78, 112
+    call        LAYER_2129
+    notedvg     PITCH_F2, 16, 78, 112
+    notedvg     PITCH_B2, 32, 120, 56
+    notedvg     PITCH_B1, 16, 62, 112
+    notedvg     PITCH_B2, 48, 124, 112
+    notedvg     PITCH_G2, 32, 120, 24
+    notedvg     PITCH_E2, 240, 117, 83
+    notedvg     PITCH_E2, 16, 78, 112
+    notedvg     PITCH_DF3, 32, 127, 56
+    notedvg     PITCH_B1, 16, 62, 112
+    notedvg     PITCH_DF3, 48, 124, 91
+    notedvg     PITCH_B2, 32, 117, 40
+    notedvg     PITCH_G2, 240, 124, 10
+    notedvg     PITCH_G2, 16, 78, 112
+    notedv      PITCH_D2, 48, 98
+    notevg      PITCH_E2, 96, 59
+    notevg      PITCH_F2, 92, 6
+    notevg      PITCH_GF2, 82, 27
+    notevg      PITCH_G2, 98, 0
+    notevg      PITCH_A2, 96, 59
+    notevg      PITCH_B2, 92, 6
+    notevg      PITCH_G2, 82, 27
+    notevg      PITCH_C2, 90, 16
+    notevg      PITCH_DF2, 85, 22
+    notevg      PITCH_D2, 78, 22
+    notevg      PITCH_E2, 88, 0
+    notevg      PITCH_G2, 90, 11
+    notevg      PITCH_C3, 88, 43
+    notevg      PITCH_B2, 96, 0
+    notevg      PITCH_G2, 90, 43
+    notevg      PITCH_E2, 84, 0
+    notevg      PITCH_GF2, 89, 0
+    notevg      PITCH_G2, 96, 0
+    notevg      PITCH_E2, 98, 0
+    notevg      PITCH_A2, 98, 0
+    notevg      PITCH_B2, 98, 0
+    notevg      PITCH_DF3, 93, 0
+    notevg      PITCH_G2, 96, 0
+    notevg      PITCH_E2, 92, 0
+    notevg      PITCH_G2, 98, 0
+    notevg      PITCH_DF3, 97, 0
+    notevg      PITCH_B2, 102, 0
+    notevg      PITCH_A2, 102, 0
+    notevg      PITCH_G2, 96, 0
+    notevg      PITCH_DF3, 99, 0
+    notevg      PITCH_A2, 100, 0
+    notevg      PITCH_G2, 84, 0
+    notevg      PITCH_A2, 89, 0
+    notevg      PITCH_BF2, 96, 0
+    notevg      PITCH_B2, 98, 0
+    notevg      PITCH_C3, 98, 0
+    notevg      PITCH_C2, 98, 0
+    notevg      PITCH_D2, 93, 0
+    notevg      PITCH_E2, 96, 0
+    notevg      PITCH_F2, 92, 0
+    notevg      PITCH_A2, 98, 0
+    notevg      PITCH_D3, 97, 0
+    notevg      PITCH_A2, 102, 0
+    notevg      PITCH_BF2, 102, 0
+    notevg      PITCH_D3, 96, 0
+    notevg      PITCH_F3, 99, 0
+    notevg      PITCH_A2, 100, 0
+    notevg      PITCH_B2, 102, 27
+    notevg      PITCH_B2, 102, 54
+    notevg      PITCH_F2, 90, 38
+    notevg      PITCH_B2, 92, 27
+    notevg      PITCH_BF2, 87, 38
+    notevg      PITCH_BF2, 89, 0
+    notevg      PITCH_A2, 86, 0
+    notevg      PITCH_G2, 85, 32
+    notevg      PITCH_A2, 88, 0
+    notevg      PITCH_G2, 92, 0
+    notevg      PITCH_F2, 86, 22
+    notevg      PITCH_E2, 86, 0
+    notevg      PITCH_D2, 94, 0
+    notevg      PITCH_E2, 90, 22
+    notevg      PITCH_F2, 84, 6
+    notevg      PITCH_A2, 96, 0
+    notevg      PITCH_G2, 102, 22
+    notevg      PITCH_A2, 90, 43
+    notevg      PITCH_BF2, 83, 0
+    notevg      PITCH_B2, 94, 6
+    notevg      PITCH_GF2, 89, 0
+    notevg      PITCH_BF2, 89, 27
+    notevg      PITCH_DF3, 91, 43
+    notevg      PITCH_F2, 93, 22
+    notevg      PITCH_E2, 94, 16
+    notevg      PITCH_G2, 92, 0
+    notevg      PITCH_EF2, 94, 38
+    notevg      PITCH_G2, 95, 38
+    notevg      PITCH_D2, 94, 6
+    notevg      PITCH_E2, 94, 6
+    notevg      PITCH_F2, 94, 0
+    notevg      PITCH_GF2, 93, 54
+    notevg      PITCH_C2, 80, 11
+    notevg      PITCH_C2, 80, 11
+    notedvg     PITCH_E2, 96, 94, 115
+    notedvg     PITCH_C3, 48, 92, 27
+    notevg      PITCH_C3, 82, 6
+    notevg      PITCH_B2, 94, 43
+    notevg      PITCH_G2, 82, 22
+    notedvg     PITCH_D2, 96, 84, 128
+    notevg      PITCH_F2, 90, 117
+    notedvg     PITCH_D3, 48, 86, 22
+    notevg      PITCH_C3, 86, 48
+    notevg      PITCH_A2, 86, 11
+    notevg      PITCH_F2, 92, 22
+    notevg      PITCH_E2, 92, 43
+    notedvg     PITCH_E2, 96, 88, 104
+    notedvg     PITCH_E2, 48, 88, 22
+    notevg      PITCH_EF2, 87, 6
+    notedvg     PITCH_G2, 96, 92, 115
+    notedvg     PITCH_EF2, 48, 89, 38
+    notedvg     PITCH_D2, 80, 102, 125
+    notedvg     PITCH_D2, 64, 96, 84
+    notedvg     PITCH_D2, 96, 98, 133
+    notedvg     PITCH_D2, 80, 102, 90
+    notedvg     PITCH_D2, 64, 94, 80
+    notedvg     PITCH_G2, 80, 102, 125
+    notedvg     PITCH_G2, 64, 96, 84
+    notedvg     PITCH_G2, 96, 98, 133
+    notedvg     PITCH_G2, 80, 102, 90
+    notedv      PITCH_G2, 44, 94
+    end
+
+.layer LAYER_0D56
+    ldelay      6288
+    notedvg     PITCH_G2, 288, 82, 219
+    notedvg     PITCH_E2, 96, 88, 133
+    notedvg     PITCH_A2, 336, 92, 225
+    notedvg     PITCH_B2, 192, 102, 197
+    notedv      PITCH_BF2, 41, 95
+    ldelay      1
+    end
+
+.layer LAYER_0D72
+    ldelay      2352
+    notedvg     PITCH_A3, 32, 74, 72
+    notedv      PITCH_EF4, 8, 62
+    notedvg     PITCH_E4, 32, 78, 128
+    notedv      PITCH_E4, 16, 84
+    notevg      PITCH_F4, 94, 80
+    notedvg     PITCH_D4, 120, 84, 7
+    notedv      PITCH_A3, 16, 74
+    notedvg     PITCH_C4, 64, 80, 8
+    notedvg     PITCH_DF4, 16, 74, 48
+    notevg      PITCH_D4, 82, 0
+    notedv      PITCH_B3, 32, 91
+    notedvg     PITCH_G3, 128, 74, 20
+    notedv      PITCH_D3, 16, 64
+    notevg      PITCH_G3, 60, 0
+    notedvg     PITCH_E3, 240, 60, 51
+    notedvg     PITCH_B3, 32, 74, 72
+    notedv      PITCH_F4, 8, 62
+    notedvg     PITCH_GF4, 32, 78, 128
+    notedv      PITCH_GF4, 16, 84
+    notevg      PITCH_G4, 94, 80
+    notedvg     PITCH_E4, 168, 84, 5
+    notedvg     PITCH_A4, 32, 109, 32
+    notedvg     PITCH_G4, 16, 54, 16
+    notevg      PITCH_GF4, 67, 0
+    notedvg     PITCH_E4, 48, 92, 59
+    notedvg     PITCH_D4, 80, 86, 23
+    notedv      PITCH_F4, 16, 74
+    notedv      PITCH_GF4, 32, 82
+    notedvg     PITCH_DF4, 256, 90, 48
+    notedvg     PITCH_BF2, 32, 74, 72
+    notedv      PITCH_E3, 8, 62
+    notedvg     PITCH_F3, 32, 78, 128
+    notedv      PITCH_F3, 16, 84
+    notevg      PITCH_F3, 94, 80
+    notedvg     PITCH_E3, 120, 84, 7
+    notedv      PITCH_BF2, 16, 74
+    notedvg     PITCH_D3, 64, 80, 8
+    notedvg     PITCH_D3, 16, 74, 48
+    notevg      PITCH_E3, 82, 0
+    notedv      PITCH_C3, 32, 91
+    notedvg     PITCH_A2, 24, 74, 22
+    notedvg     PITCH_F3, 104, 74, 25
+    notedv      PITCH_F3, 16, 76
+    notevg      PITCH_F3, 72, 0
+    notedvg     PITCH_D3, 224, 72, 37
+    notedvg     PITCH_F3, 64, 122, 12
+    notedvg     PITCH_F3, 32, 118, 48
+    notedvg     PITCH_F3, 16, 104, 128
+    notedvg     PITCH_E3, 32, 114, 64
+    notedvg     PITCH_D3, 16, 111, 192
+    notedvg     PITCH_E3, 32, 118, 32
+    notedvg     PITCH_DF3, 48, 114, 144
+    notedvg     PITCH_E3, 144, 123, 71
+    notedvg     PITCH_E3, 64, 112, 32
+    notedvg     PITCH_G3, 32, 108, 72
+    notevg      PITCH_E3, 110, 72
+    notevg      PITCH_C3, 102, 0
+    notedvg     PITCH_D3, 224, 112, 63
+    notedvg     PITCH_BF3, 64, 111, 92
+    notedvg     PITCH_G3, 32, 115, 88
+    notedvg     PITCH_F3, 16, 105, 80
+    notedvg     PITCH_F3, 32, 104, 24
+    notedvg     PITCH_G3, 16, 112, 128
+    notedvg     PITCH_AF3, 80, 114, 153
+    notevg      PITCH_DF3, 96, 36
+    notedvg     PITCH_DF3, 16, 90, 16
+    notevg      PITCH_EF3, 90, 16
+    notedvg     PITCH_B2, 80, 96, 16
+    notedvg     PITCH_BF2, 112, 91, 55
+    notedvg     PITCH_A2, 80, 92, 23
+    notedvg     PITCH_AF2, 144, 90, 109
+    notedvg     PITCH_G2, 64, 87, 16
+    notedvg     PITCH_G2, 96, 87, 197
+    notedvg     PITCH_G2, 32, 89, 48
+    notedvg     PITCH_G2, 16, 89, 112
+    notedvg     PITCH_G2, 32, 89, 64
+    notedvg     PITCH_G2, 144, 89, 123
+    notedvg     PITCH_C4, 64, 100, 44
+    notedvg     PITCH_B3, 96, 106, 176
+    notedvg     PITCH_A2, 32, 108, 72
+    notedvg     PITCH_A2, 16, 106, 96
+    notedvg     PITCH_A2, 32, 118, 88
+    notedvg     PITCH_A2, 144, 110, 139
+    notedvg     PITCH_D4, 64, 116, 32
+    notedvg     PITCH_G2, 48, 125, 155
+    notevg      PITCH_G4, 108, 144
+    notedvg     PITCH_G4, 32, 116, 72
+    notedvg     PITCH_F4, 16, 122, 64
+    notedvg     PITCH_G4, 32, 126, 96
+    notedvg     PITCH_C4, 144, 116, 96
+    notedvg     PITCH_A3, 64, 100, 124
+    notedvg     PITCH_C4, 96, 100, 155
+    notedvg     PITCH_E4, 80, 106, 157
+    notedvg     PITCH_G4, 144, 114, 181
+    notedvg     PITCH_EF3, 64, 98, 172
+    notedvg     PITCH_G3, 96, 106, 168
+    notedvg     PITCH_A3, 80, 103, 125
+    notedv      PITCH_B3, 41, 103
+    ldelay      1
+    end
+
+.layer LAYER_0EF0
+    ldelay      3888
+    notedvg     PITCH_D4, 32, 104, 72
+    notedv      PITCH_AF4, 8, 92
+    notedvg     PITCH_A4, 32, 108, 128
+    notedv      PITCH_A4, 16, 114
+    notevg      PITCH_BF4, 124, 80
+    notedvg     PITCH_G4, 120, 114, 7
+    notedv      PITCH_D4, 16, 104
+    notedvg     PITCH_F4, 64, 110, 8
+    notedvg     PITCH_GF4, 16, 104, 48
+    notevg      PITCH_G4, 112, 0
+    notedv      PITCH_E4, 32, 121
+    notedvg     PITCH_C4, 24, 104, 22
+    notedvg     PITCH_C5, 104, 104, 25
+    notedv      PITCH_G4, 16, 94
+    notevg      PITCH_C5, 90, 0
+    notedvg     PITCH_A4, 224, 90, 37
+    notedvg     PITCH_A3, 64, 102, 36
+    notedvg     PITCH_D3, 32, 106, 48
+    notedvg     PITCH_E3, 16, 96, 32
+    notedvg     PITCH_F3, 32, 100, 80
+    notedvg     PITCH_G3, 16, 107, 128
+    notedvg     PITCH_A3, 32, 106, 88
+    notedvg     PITCH_E3, 48, 102, 144
+    notedvg     PITCH_G3, 144, 105, 84
+    notedvg     PITCH_A3, 64, 100, 52
+    notedvg     PITCH_C3, 32, 102, 64
+    notevg      PITCH_E3, 98, 72
+    notevg      PITCH_G3, 103, 0
+    notedvg     PITCH_F3, 224, 92, 65
+    notedvg     PITCH_F3, 64, 104, 76
+    notedvg     PITCH_D3, 32, 102, 72
+    notedvg     PITCH_E3, 16, 98, 48
+    notedvg     PITCH_F3, 32, 114, 8
+    notedvg     PITCH_E3, 16, 104, 144
+    notedvg     PITCH_BF2, 80, 95, 138
+    notevg      PITCH_BF3, 108, 48
+    notedvg     PITCH_AF3, 16, 99, 48
+    notevg      PITCH_BF3, 107, 144
+    notedvg     PITCH_G3, 80, 103, 32
+    notedvg     PITCH_G3, 112, 103, 60
+    notedvg     PITCH_G3, 80, 104, 29
+    notedvg     PITCH_G3, 144, 95, 112
+    notedvg     PITCH_B3, 64, 100, 28
+    notedvg     PITCH_A3, 96, 120, 197
+    notedvg     PITCH_B3, 32, 108, 48
+    notedvg     PITCH_C4, 16, 120, 64
+    notedvg     PITCH_B3, 32, 108, 64
+    notedvg     PITCH_A3, 144, 106, 123
+    notedvg     PITCH_A2, 64, 93, 12
+    notedvg     PITCH_A2, 96, 116, 168
+    notedvg     PITCH_C4, 32, 110, 72
+    notedvg     PITCH_D4, 16, 118, 96
+    notedvg     PITCH_C4, 32, 112, 88
+    notedvg     PITCH_B3, 144, 108, 144
+    notedvg     PITCH_G2, 64, 105, 32
+    notedvg     PITCH_C4, 48, 114, 139
+    notevg      PITCH_D3, 112, 149
+    notedvg     PITCH_BF2, 32, 116, 48
+    notedvg     PITCH_BF2, 16, 109, 176
+    notedvg     PITCH_BF2, 32, 95, 160
+    notedvg     PITCH_BF2, 528, 109, 211
+    notedvg     PITCH_EF4, 64, 115, 172
+    notedvg     PITCH_G4, 96, 121, 168
+    notedvg     PITCH_A4, 80, 118, 125
+    notedv      PITCH_B4, 41, 118
+    end
+
+.layer LAYER_0FF1
+    transpose   24
+    ldelay      224
+    notedvg     PITCH_D2, 16, 93, 48
+    notevg      PITCH_F2, 100, 32
+    notevg      PITCH_A2, 62, 80
+    notedvg     PITCH_D2, 336, 91, 174
+    notedvg     PITCH_F2, 32, 90, 128
+    notedvg     PITCH_B2, 16, 81, 96
+    notedvg     PITCH_F2, 336, 66, 134
+    notedvg     PITCH_D2, 16, 67, 64
+    notevg      PITCH_F2, 65, 48
+    notevg      PITCH_A2, 54, 80
+    notedvg     PITCH_D2, 336, 77, 176
+    notedvg     PITCH_F2, 16, 84, 80
+    notedvg     PITCH_A2, 32, 70, 128
+    notedvg     PITCH_F2, 336, 67, 169
+    notedvg     PITCH_E2, 16, 67, 64
+    notevg      PITCH_G2, 65, 48
+    notevg      PITCH_B2, 54, 80
+    notedvg     PITCH_E2, 336, 77, 176
+    notedvg     PITCH_G2, 16, 84, 80
+    notedvg     PITCH_B2, 32, 70, 128
+    notedv      PITCH_G2, 114, 67
+    ldelay      6
+    end
+
+.layer LAYER_125A
+    transpose   24
+    ldelay      624
+    notedvg     PITCH_A2, 784, 96, 250
+    notedvg     PITCH_B2, 768, 74, 252
+    notedv      PITCH_DF3, 10, 74
+    ldelay      4
+    end
+
+.layer LAYER_14E7
+    ldelay      4640
+    notedvg     PITCH_A5, 64, 124, 36
+    notedvg     PITCH_D4, 32, 118, 48
+    notedvg     PITCH_E5, 16, 108, 32
+    notedvg     PITCH_F5, 32, 112, 80
+    notedvg     PITCH_G5, 16, 119, 128
+    notedvg     PITCH_A5, 32, 118, 88
+    notedvg     PITCH_E5, 48, 114, 144
+    notedvg     PITCH_G5, 144, 117, 84
+    notedvg     PITCH_A5, 64, 112, 52
+    notedvg     PITCH_C5, 32, 114, 64
+    notevg      PITCH_E5, 110, 72
+    notevg      PITCH_G5, 115, 0
+    notedvg     PITCH_F5, 224, 104, 65
+    notedvg     PITCH_BF5, 64, 111, 92
+    notedvg     PITCH_BF3, 32, 103, 88
+    notedvg     PITCH_E5, 16, 110, 48
+    notedvg     PITCH_F5, 32, 104, 8
+    notedvg     PITCH_G5, 16, 112, 128
+    notedvg     PITCH_AF5, 80, 114, 153
+    notevg      PITCH_BF5, 120, 48
+    notedvg     PITCH_AF5, 16, 111, 48
+    notevg      PITCH_BF5, 115, 144
+    notedvg     PITCH_G5, 80, 115, 32
+    notedvg     PITCH_G5, 112, 115, 60
+    notedvg     PITCH_G5, 80, 116, 29
+    notedvg     PITCH_G5, 144, 107, 112
+    notedvg     PITCH_E4, 64, 106, 16
+    notedvg     PITCH_E4, 96, 102, 192
+    notedvg     PITCH_E4, 32, 108, 48
+    notedvg     PITCH_F4, 16, 106, 112
+    notedvg     PITCH_E4, 32, 110, 56
+    notedvg     PITCH_E4, 144, 102, 185
+    notedvg     PITCH_F4, 64, 96, 28
+    notedvg     PITCH_F4, 96, 108, 176
+    notedvg     PITCH_F4, 32, 108, 56
+    notedvg     PITCH_F4, 16, 110, 80
+    notedvg     PITCH_F4, 32, 108, 72
+    notedvg     PITCH_F4, 144, 106, 132
+    notedvg     PITCH_E4, 64, 110, 40
+    notedvg     PITCH_E4, 48, 108, 155
+    notevg      PITCH_C5, 106, 160
+    notedvg     PITCH_C5, 32, 116, 48
+    notedvg     PITCH_C5, 16, 96, 112
+    notedvg     PITCH_C5, 32, 95, 160
+    notedvg     PITCH_G4, 144, 109, 93
+    notedvg     PITCH_C4, 64, 114, 136
+    notedvg     PITCH_F4, 96, 104, 155
+    notedvg     PITCH_F4, 80, 110, 160
+    notedvg     PITCH_G5, 144, 114, 181
+    notedvg     PITCH_EF5, 64, 127, 172
+    notedvg     PITCH_G5, 96, 106, 168
+    notedvg     PITCH_A5, 80, 127, 125
+    notedv      PITCH_B5, 41, 127
+    end
+
+.layer LAYER_15C0
+    ldelay      4640
+    notedvg     PITCH_D4, 64, 122, 12
+    notedvg     PITCH_D5, 32, 118, 48
+    notedvg     PITCH_DF4, 16, 104, 128
+    notedvg     PITCH_C4, 32, 114, 64
+    notedvg     PITCH_B3, 16, 111, 192
+    notedvg     PITCH_DF4, 32, 118, 32
+    notedvg     PITCH_BF3, 48, 114, 144
+    notedvg     PITCH_DF4, 144, 123, 71
+    notedvg     PITCH_C4, 64, 112, 32
+    notedvg     PITCH_E4, 32, 114, 64
+    notevg      PITCH_C4, 110, 72
+    notevg      PITCH_A3, 108, 0
+    notedvg     PITCH_C4, 224, 112, 63
+    notedvg     PITCH_D4, 64, 114, 76
+    notedvg     PITCH_D5, 32, 114, 72
+    notedvg     PITCH_C4, 16, 93, 80
+    notedvg     PITCH_D4, 32, 114, 24
+    notedvg     PITCH_D4, 16, 104, 144
+    notedvg     PITCH_F4, 80, 117, 138
+    notevg      PITCH_F4, 110, 36
+    notedvg     PITCH_BF3, 16, 103, 16
+    notevg      PITCH_DF4, 108, 16
+    notedvg     PITCH_D4, 80, 114, 16
+    notedvg     PITCH_DF4, 112, 109, 55
+    notedvg     PITCH_C4, 80, 110, 23
+    notedvg     PITCH_B3, 1296, 108, 239
+    notedvg     PITCH_A4, 64, 100, 124
+    notedvg     PITCH_C5, 96, 100, 155
+    notedvg     PITCH_E5, 80, 106, 157
+    notedvg     PITCH_D4, 144, 116, 186
+    notedvg     PITCH_G4, 64, 122, 176
+    notedvg     PITCH_B4, 96, 108, 170
+    notedvg     PITCH_B4, 80, 112, 134
+    notedv      PITCH_EF5, 38, 112
+    ldelay      1
+    end
+
+.layer LAYER_164D
+    ldelay      7328
+    notedvg     PITCH_F3, 64, 108, 136
+    notedvg     PITCH_A3, 96, 106, 152
+    notedvg     PITCH_A3, 80, 110, 153
+    notedvg     PITCH_C5, 144, 98, 183
+    notedvg     PITCH_B3, 64, 110, 176
+    notedvg     PITCH_EF4, 96, 113, 170
+    notedvg     PITCH_EF4, 80, 114, 131
+    notedv      PITCH_G4, 39, 114
+    ldelay      1
+    end
+
+.layer LAYER_1673
+    ldelay      32
+    notedvg     PITCH_D3, 64, 69, 64
+    notedvg     PITCH_F3, 80, 57, 102
+    notedvg     PITCH_F3, 240, 64, 60
+    notedvg     PITCH_F3, 64, 84, 64
+    notedvg     PITCH_B3, 80, 74, 102
+    notedvg     PITCH_B3, 240, 76, 60
+    notedvg     PITCH_D3, 64, 76, 64
+    notedvg     PITCH_D3, 80, 74, 102
+    notedvg     PITCH_D3, 240, 69, 60
+    notedvg     PITCH_B3, 64, 78, 64
+    notedvg     PITCH_B3, 80, 74, 102
+    notedvg     PITCH_B3, 240, 76, 60
+    notedvg     PITCH_E3, 64, 76, 64
+    notedvg     PITCH_E3, 80, 74, 102
+    notedvg     PITCH_E3, 240, 69, 60
+    notedvg     PITCH_DF4, 64, 78, 64
+    notedvg     PITCH_DF4, 80, 74, 102
+    notedvg     PITCH_DF4, 240, 76, 60
+    notedv      PITCH_F3, 48, 88
+    notedvg     PITCH_F3, 96, 82, 91
+    notedvg     PITCH_F3, 144, 40, 36
+    notedvg     PITCH_G3, 96, 74, 200
+    notedvg     PITCH_E3, 144, 88, 93
+    notedvg     PITCH_E3, 240, 67, 143
+    notedvg     PITCH_G3, 96, 88, 128
+    notedv      PITCH_G3, 48, 82
+    notedvg     PITCH_G3, 144, 40, 36
+    notedvg     PITCH_DF4, 96, 71, 202
+    notedvg     PITCH_B3, 144, 88, 54
+    notedvg     PITCH_B3, 240, 67, 143
+    notedvg     PITCH_D4, 96, 88, 128
+    notedv      PITCH_D4, 48, 84
+    notedvg     PITCH_BF3, 144, 80, 38
+    notedvg     PITCH_BF3, 96, 74, 200
+    notedvg     PITCH_E4, 144, 86, 64
+    notedvg     PITCH_D4, 304, 67, 163
+    notedvg     PITCH_B3, 32, 82, 32
+    notedvg     PITCH_D4, 112, 98, 240
+    notedvg     PITCH_DF4, 48, 83, 240
+    notedvg     PITCH_DF4, 32, 91, 64
+    notedvg     PITCH_DF4, 96, 91, 237
+    notedvg     PITCH_E3, 64, 67, 28
+    notedvg     PITCH_E3, 32, 68, 40
+    notedvg     PITCH_E3, 112, 84, 244
+    notedvg     PITCH_F3, 48, 86, 133
+    notedvg     PITCH_B3, 32, 88, 192
+    notevg      PITCH_F3, 88, 160
+    notevg      PITCH_C4, 82, 96
+    notedvg     PITCH_D4, 128, 96, 112
+    notedvg     PITCH_F4, 48, 88, 186
+    notedvg     PITCH_BF3, 16, 92, 48
+    notedvg     PITCH_F4, 80, 88, 39
+    notedvg     PITCH_F4, 144, 88, 78
+    notedvg     PITCH_G4, 16, 95, 32
+    notedvg     PITCH_G4, 32, 95, 80
+    notedvg     PITCH_G4, 16, 95, 96
+    notedvg     PITCH_G4, 32, 84, 104
+    transpose   12
+    notedvg     PITCH_G4, 48, 90, 197
+    notevg      PITCH_G3, 95, 170
+    notedvg     PITCH_G3, 16, 95, 144
+    notedvg     PITCH_G4, 32, 86, 144
+    notedvg     PITCH_G5, 112, 113, 249
+    notedvg     PITCH_C1, 144, 94, 201
+    notedvg     PITCH_G1, 48, 94, 91
+    notedvg     PITCH_C1, 128, 86, 100
+    notedvg     PITCH_C2, 48, 90, 133
+    notedvg     PITCH_G1, 16, 98, 128
+    notedvg     PITCH_D1, 144, 100, 121
+    notedvg     PITCH_A1, 48, 82, 43
+    notedvg     PITCH_D2, 128, 84, 74
+    notedvg     PITCH_A1, 16, 84, 32
+    notedvg     PITCH_D1, 48, 88, 80
+    notedvg     PITCH_E1, 144, 98, 137
+    notedvg     PITCH_B1, 48, 84, 107
+    notedvg     PITCH_EF1, 128, 91, 74
+    notedvg     PITCH_BF1, 64, 93, 192
+    notedvg     PITCH_D1, 80, 96, 112
+    notedvg     PITCH_D1, 160, 102, 152
+    notedvg     PITCH_D1, 80, 102, 115
+    notedvg     PITCH_D1, 144, 104, 167
+    notedvg     PITCH_G1, 64, 102, 24
+    notedvg     PITCH_G2, 96, 98, 115
+    notedvg     PITCH_G1, 80, 100, 32
+    notedv      PITCH_G2, 16, 94
+    ldelay      1
+    end
+
+.layer LAYER_17DD
+    ldelay      32
+    notedvg     PITCH_F3, 64, 49, 64
+    notedvg     PITCH_D3, 80, 69, 102
+    notedvg     PITCH_D3, 240, 69, 60
+    notedvg     PITCH_D4, 64, 76, 64
+    notedvg     PITCH_F3, 80, 67, 102
+    notedvg     PITCH_F3, 240, 63, 60
+    notedvg     PITCH_A3, 64, 69, 64
+    notedvg     PITCH_F3, 80, 60, 102
+    notedvg     PITCH_F3, 240, 64, 60
+    notedvg     PITCH_F3, 64, 84, 64
+    notedvg     PITCH_F3, 80, 67, 102
+    notedvg     PITCH_F3, 240, 63, 60
+    notedvg     PITCH_B3, 64, 69, 64
+    notedvg     PITCH_G3, 80, 60, 102
+    notedvg     PITCH_G3, 240, 64, 60
+    notedvg     PITCH_G3, 64, 84, 64
+    notedvg     PITCH_G3, 80, 67, 102
+    notedvg     PITCH_G3, 240, 63, 60
+    notedv      PITCH_A3, 48, 80
+    notedvg     PITCH_A3, 96, 68, 91
+    notedvg     PITCH_G3, 144, 80, 38
+    notedvg     PITCH_B3, 96, 71, 202
+    notedvg     PITCH_G3, 144, 88, 54
+    notedvg     PITCH_G3, 240, 67, 143
+    notedvg     PITCH_B3, 96, 80, 128
+    notedv      PITCH_B3, 48, 68
+    notedvg     PITCH_DF4, 144, 82, 29
+    notedvg     PITCH_G3, 96, 73, 208
+    notedvg     PITCH_G3, 144, 88, 93
+    notedvg     PITCH_DF4, 240, 67, 139
+    notedvg     PITCH_F3, 96, 88, 128
+    notedv      PITCH_BF3, 48, 68
+    notedvg     PITCH_E3, 144, 40, 36
+    notedvg     PITCH_E3, 96, 73, 208
+    notedvg     PITCH_F3, 144, 88, 93
+    notedvg     PITCH_BF3, 304, 67, 167
+    notedvg     PITCH_F3, 32, 82, 40
+    notedvg     PITCH_F3, 112, 96, 244
+    notedvg     PITCH_E3, 48, 73, 218
+    notedvg     PITCH_E3, 32, 90, 64
+    notedvg     PITCH_G3, 96, 97, 234
+    notedvg     PITCH_G3, 64, 90, 56
+    notedvg     PITCH_C4, 32, 74, 72
+    notedvg     PITCH_G3, 112, 98, 249
+    notedvg     PITCH_D3, 48, 92, 123
+    notedvg     PITCH_F3, 32, 65, 208
+    notevg      PITCH_A3, 88, 144
+    notevg      PITCH_A3, 67, 120
+    notedvg     PITCH_F4, 128, 102, 112
+    notedvg     PITCH_D4, 48, 92, 192
+    notedvg     PITCH_F4, 16, 88, 48
+    notedvg     PITCH_DF4, 80, 83, 36
+    notedvg     PITCH_DF4, 304, 83, 171
+    transpose   12
+    notedvg     PITCH_G4, 1200, 90, 249
+    notedvg     PITCH_EF2, 96, 85, 149
+    notedvg     PITCH_EF1, 192, 87, 201
+    notevg      PITCH_D2, 98, 181
+    notedvg     PITCH_D2, 384, 98, 225
+    notedv      PITCH_G1, 41, 86
+    ldelay      3
+    end
+
+.layer LAYER_18DE
+    ldelay      32
+    notedvg     PITCH_A3, 64, 64, 64
+    notedvg     PITCH_C4, 80, 76, 102
+    notedvg     PITCH_B3, 240, 69, 60
+    notedvg     PITCH_B3, 64, 78, 64
+    notedvg     PITCH_F4, 80, 74, 102
+    notedvg     PITCH_E4, 240, 67, 60
+    notedvg     PITCH_F3, 64, 67, 64
+    notedvg     PITCH_C4, 80, 76, 102
+    notedvg     PITCH_B3, 240, 74, 60
+    notedvg     PITCH_D4, 64, 76, 64
+    notedvg     PITCH_F4, 80, 74, 102
+    notedvg     PITCH_E4, 240, 67, 60
+    notedvg     PITCH_G3, 64, 67, 64
+    notedvg     PITCH_D4, 80, 76, 102
+    notedvg     PITCH_DF4, 240, 74, 60
+    notedvg     PITCH_E4, 64, 76, 64
+    notedvg     PITCH_G4, 80, 74, 102
+    notedvg     PITCH_GF4, 240, 67, 60
+    notedv      PITCH_C4, 48, 88
+    notedvg     PITCH_C4, 96, 84, 131
+    notedvg     PITCH_B3, 144, 82, 29
+    notedvg     PITCH_F3, 96, 73, 208
+    notedvg     PITCH_B3, 144, 86, 64
+    notedvg     PITCH_A3, 240, 67, 139
+    notedvg     PITCH_D4, 96, 88, 128
+    notedv      PITCH_D4, 48, 84
+    notedvg     PITCH_B3, 144, 80, 38
+    notedvg     PITCH_B3, 96, 74, 200
+    notedvg     PITCH_D4, 144, 86, 64
+    notedvg     PITCH_G3, 240, 67, 143
+    notedvg     PITCH_BF3, 96, 80, 128
+    notedv      PITCH_F3, 48, 82
+    notedvg     PITCH_D4, 144, 82, 29
+    notedvg     PITCH_D4, 96, 71, 202
+    notedvg     PITCH_A3, 144, 88, 54
+    notedvg     PITCH_F3, 304, 67, 167
+    notedvg     PITCH_D4, 32, 88, 40
+    notedvg     PITCH_B3, 112, 90, 244
+    notedvg     PITCH_G3, 48, 92, 234
+    notedvg     PITCH_G3, 32, 97, 56
+    notedvg     PITCH_E3, 96, 86, 237
+    notedvg     PITCH_C4, 64, 86, 52
+    notedvg     PITCH_G3, 32, 83, 64
+    notedvg     PITCH_C4, 112, 92, 242
+    notedvg     PITCH_A3, 48, 90, 117
+    notedvg     PITCH_A3, 32, 47, 216
+    notevg      PITCH_C4, 90, 136
+    notevg      PITCH_E4, 84, 72
+    notedvg     PITCH_BF3, 128, 97, 138
+    notedvg     PITCH_BF3, 48, 92, 186
+    notedvg     PITCH_D4, 16, 92, 64
+    notedvg     PITCH_BF3, 80, 70, 36
+    notedvg     PITCH_BF3, 1600, 70, 239
+    notedv      PITCH_EF3, 26, 93
+    end
+
+.layer LAYER_1A0C
+    notedvg     PITCH_B3, 47, 119, 218
+    notedvg     PITCH_D2, 33, 84, 178
+    notedvg     PITCH_B3, 16, 98, 176
+    notedvg     PITCH_B3, 47, 98, 218
+    notedvg     PITCH_D2, 33, 84, 186
+    notedvg     PITCH_B3, 16, 103, 192
+    notedvg     PITCH_B3, 47, 98, 218
+    notedvg     PITCH_D2, 33, 80, 194
+    notedvg     PITCH_B3, 16, 98, 192
+    notedvg     PITCH_B3, 47, 98, 218
+    notedvg     PITCH_D2, 33, 84, 194
+    notedvg     PITCH_B3, 16, 93, 176
+    notedvg     PITCH_B3, 47, 103, 223
+    notedvg     PITCH_D2, 33, 84, 194
+    notedvg     PITCH_B3, 16, 98, 176
+    notedvg     PITCH_B3, 47, 98, 228
+    notedvg     PITCH_D2, 33, 84, 194
+    notedvg     PITCH_B3, 16, 98, 176
+    notedvg     PITCH_B3, 47, 103, 223
+    notedvg     PITCH_D2, 33, 80, 186
+    notedvg     PITCH_B3, 16, 98, 176
+    notevg      PITCH_B3, 103, 144
+    notedvg     PITCH_EF2, 15, 86, 136
+    notedvg     PITCH_D2, 17, 73, 135
+    notedvg     PITCH_EF2, 16, 101, 128
+    notedvg     PITCH_EF2, 15, 114, 102
+    notedvg     PITCH_D2, 17, 108, 150
+    call        LAYER_218A
+    call        LAYER_21A3
+    call        LAYER_21BC
+    notedvg     PITCH_B3, 47, 103, 228
+    notedvg     PITCH_D2, 33, 84, 194
+    notedvg     PITCH_B3, 16, 98, 176
+    notedvg     PITCH_B3, 47, 93, 228
+    notedvg     PITCH_D2, 33, 80, 201
+    notedvg     PITCH_B3, 16, 89, 176
+    call        LAYER_218A
+    call        LAYER_21A3
+    call        LAYER_21BC
+    notedvg     PITCH_B3, 47, 93, 228
+    notedvg     PITCH_D2, 33, 84, 194
+    notedvg     PITCH_B3, 16, 93, 176
+    notedvg     PITCH_B3, 24, 109, 245
+    notedvg     PITCH_E2, 8, 60, 64
+    notevg      PITCH_E2, 62, 64
+    notevg      PITCH_E2, 76, 64
+    notedvg     PITCH_E2, 48, 95, 16
+    notevg      PITCH_E2, 109, 250
+    notevg      PITCH_C2, 109, 250
+    notevg      PITCH_E2, 18, 250
+    notedvg     PITCH_B3, 32, 95, 248
+    notedvg     PITCH_B3, 16, 81, 240
+    call        LAYER_21D5
+    call        LAYER_21D5
+    call        LAYER_21D5
+    call        LAYER_21D5
+    call        LAYER_21D5
+    call        LAYER_21D5
+    call        LAYER_21EE
+    call        LAYER_220D
+    call        LAYER_21D5
+    call        LAYER_21D5
+    call        LAYER_21EE
+    call        LAYER_220D
+    call        LAYER_21D5
+    call        LAYER_21D5
+    call        LAYER_21D5
+    call        LAYER_21D5
+    call        LAYER_21D5
+    call        LAYER_21D5
+    call        LAYER_21EE
+    call        LAYER_220D
+    call        LAYER_21D5
+    call        LAYER_21D5
+    call        LAYER_21D5
+    call        LAYER_21D5
+    call        LAYER_21EE
+    call        LAYER_2220
+    notedvg     PITCH_E2, 48, 95, 16
+    notedvg     PITCH_A2, 72, 102, 71
+    notedvg     PITCH_E2, 8, 60, 96
+    notedvg     PITCH_A2, 64, 94, 80
+    call        LAYER_2220
+    notedvg     PITCH_E2, 48, 95, 16
+    notedvg     PITCH_A2, 72, 102, 71
+    notedvg     PITCH_E2, 8, 60, 96
+    notedv      PITCH_A2, 44, 94
+    ldelay      4
+    end
+
+.layer LAYER_1B46
+    ldelay      48
+    notedvg     PITCH_AF2, 96, 66, 229
+    notevg      PITCH_AF2, 66, 232
+    notevg      PITCH_AF2, 66, 229
+    notevg      PITCH_AF2, 61, 232
+    notevg      PITCH_AF2, 66, 232
+    notevg      PITCH_AF2, 66, 232
+    notedvg     PITCH_AF2, 192, 66, 245
+    call        LAYER_2230
+    call        LAYER_2238
+    call        LAYER_2240
+    notedvg     PITCH_AF2, 96, 66, 234
+    notevg      PITCH_AF2, 66, 234
+    call        LAYER_2230
+    call        LAYER_2238
+    call        LAYER_2240
+    notedvg     PITCH_AF2, 96, 61, 234
+    notedvg     PITCH_C2, 48, 123, 250
+    notevg      PITCH_C2, 95, 250
+    notevg      PITCH_B3, 127, 250
+    notevg      PITCH_B3, 109, 250
+    notevg      PITCH_C2, 81, 250
+    call        LAYER_2248
+    call        LAYER_2248
+    call        LAYER_2248
+    call        LAYER_2248
+    call        LAYER_2256
+    call        LAYER_2264
+    call        LAYER_2256
+    notedvg     PITCH_B3, 96, 109, 253
+    notedvg     PITCH_C2, 48, 81, 250
+    notevg      PITCH_C2, 81, 250
+    call        LAYER_2256
+    call        LAYER_2264
+    call        LAYER_2256
+    notedvg     PITCH_B3, 48, 109, 250
+    notedvg     PITCH_F2, 96, 127, 125
+    notedvg     PITCH_C2, 48, 81, 250
+    call        LAYER_2248
+    call        LAYER_2248
+    call        LAYER_2248
+    call        LAYER_2248
+    call        LAYER_2256
+    call        LAYER_2264
+    call        LAYER_2256
+    notedvg     PITCH_F2, 96, 109, 253
+    notedvg     PITCH_C2, 48, 81, 250
+    notevg      PITCH_C2, 81, 250
+    call        LAYER_2248
+    call        LAYER_2248
+    call        LAYER_2248
+    call        LAYER_2248
+    call        LAYER_2256
+    call        LAYER_2272
+    notedvg     PITCH_B3, 48, 95, 80
+    notedvg     PITCH_C2, 32, 121, 248
+    notedvg     PITCH_E2, 48, 95, 11
+    notedvg     PITCH_E2, 8, 62, 64
+    notevg      PITCH_E2, 76, 64
+    notedvg     PITCH_E2, 48, 95, 16
+    call        LAYER_2272
+    notedvg     PITCH_B3, 48, 95, 80
+    notedvg     PITCH_C2, 32, 121, 248
+    notedvg     PITCH_E2, 48, 95, 11
+    notedvg     PITCH_E2, 8, 62, 64
+    notevg      PITCH_E2, 76, 64
+    notedv      PITCH_E2, 45, 95
+    ldelay      3
+    end
+
+.layer LAYER_1C28
+    ldelay      48
+    notedvg     PITCH_B3, 96, 110, 237
+    notevg      PITCH_B3, 110, 237
+    notevg      PITCH_B3, 110, 240
+    notevg      PITCH_B3, 119, 237
+    notevg      PITCH_B3, 110, 237
+    notevg      PITCH_B3, 119, 237
+    notedvg     PITCH_B3, 192, 110, 248
+    call        LAYER_2283
+    call        LAYER_228B
+    call        LAYER_2293
+    notedvg     PITCH_B3, 96, 110, 242
+    notevg      PITCH_B3, 110, 242
+    call        LAYER_2283
+    call        LAYER_228B
+    call        LAYER_2293
+    notedvg     PITCH_B3, 144, 110, 243
+    notedvg     PITCH_B3, 96, 109, 253
+    notedv      PITCH_C2, 1, 81
+    ldelay      1439
+    notedvg     PITCH_F2, 96, 127, 125
+    notedv      PITCH_EF2, 1, 18
+    ldelay      671
+    notedvg     PITCH_AF2, 96, 109, 125
+    notedv      PITCH_C2, 1, 81
+    ldelay      1439
+    notevg      PITCH_AF2, 109, 0
+    ldelay      1183
+    call        LAYER_229B
+    notedvg     PITCH_B3, 48, 109, 80
+    notedvg     PITCH_C2, 80, 123, 252
+    call        LAYER_229B
+    notedvg     PITCH_B3, 48, 109, 80
+    notedv      PITCH_C2, 1, 123
+    ldelay      1
+    end
+
+.layer LAYER_1C9D
+    ldelay      3840
+    notedvg     PITCH_G3, 864, 109, 241
+    notedv      PITCH_EF2, 1, 18
+    ldelay      2911
+    notevg      PITCH_C2, 123, 0
+    ldelay      383
+    notevg      PITCH_C2, 123, 0
+    ldelay      5
+    end
+
+.layer LAYER_1CB7
+    notedvg     PITCH_F4, 384, 33, 10
+    notevg      PITCH_F4, 60, 11
+    notevg      PITCH_F3, 75, 10
+    notevg      PITCH_F3, 74, 11
+    notevg      PITCH_B3, 59, 10
+    notedvg     PITCH_G3, 336, 60, 13
+    notedv      PITCH_BF4, 16, 80
+    notevg      PITCH_B4, 80, 0
+    notevg      PITCH_C5, 80, 0
+    notedv      PITCH_E5, 176, 80
+    notedv      PITCH_E5, 192, 86
+    notevg      PITCH_D5, 80, 0
+    notedv      PITCH_C5, 144, 80
+    notedv      PITCH_A4, 28, 46
+    notedv      PITCH_C5, 12, 78
+    notevg      PITCH_D5, 90, 0
+    notevg      PITCH_E5, 63, 0
+    notedv      PITCH_GF5, 194, 91
+    notedv      PITCH_G5, 190, 82
+    notedv      PITCH_GF5, 176, 80
+    notedvg     PITCH_E5, 208, 80, 24
+    notedv      PITCH_F5, 176, 91
+    notedv      PITCH_E5, 96, 76
+    notedv      PITCH_E5, 112, 72
+    notedv      PITCH_E5, 176, 80
+    notedvg     PITCH_D5, 1744, 80, 228
+    notedv      PITCH_E4, 304, 96
+    notedv      PITCH_C4, 48, 90
+    notedvg     PITCH_D4, 32, 96, 96
+    notedv      PITCH_F4, 320, 94
+    notedv      PITCH_D4, 32, 100
+    notedv      PITCH_E4, 16, 82
+    notevg      PITCH_F4, 92, 0
+    notedv      PITCH_G4, 144, 105
+    notedv      PITCH_C5, 32, 84
+    notedv      PITCH_G4, 160, 98
+    notedv      PITCH_F4, 32, 88
+    notedv      PITCH_E4, 112, 92
+    notedv      PITCH_F4, 96, 90
+    notedv      PITCH_A4, 80, 82
+    notedv      PITCH_C5, 144, 76
+    notedv      PITCH_A4, 96, 86
+    notedv      PITCH_B4, 64, 80
+    notedv      PITCH_D5, 80, 80
+    notedv      PITCH_G5, 102, 67
+    ldelay      3
+    end
+
+.layer LAYER_1D5A
+    notedvg     PITCH_A4, 384, 41, 10
+    notevg      PITCH_B4, 60, 12
+    notevg      PITCH_A3, 83, 10
+    notevg      PITCH_B3, 74, 12
+    notedvg     PITCH_GF3, 192, 51, 3
+    notevg      PITCH_E3, 51, 19
+    notedvg     PITCH_DF4, 320, 60, 1
+    notedvg     PITCH_A4, 784, 71, 250
+    notedv      PITCH_B4, 12, 82
+    ldelay      3476
+    notedv      PITCH_E4, 16, 96
+    end
+
+.layer LAYER_1DB7
+    ldelay      816
+    call        LAYER_22A5
+    call        LAYER_22B8
+    call        LAYER_22C4
+    notedvg     PITCH_E4, 240, 72, 51
+    call        LAYER_22D1
+    call        LAYER_22E8
+    notedvg     PITCH_E5, 48, 110, 59
+    notedvg     PITCH_D5, 88, 103, 44
+    notedvg     PITCH_F5, 40, 88, 153
+    notedvg     PITCH_DF5, 256, 108, 66
+    call        LAYER_22A5
+    call        LAYER_22B8
+    call        LAYER_22C4
+    notedvg     PITCH_E4, 240, 72, 51
+    call        LAYER_22D1
+    call        LAYER_22E8
+    notedvg     PITCH_E5, 48, 110, 59
+    notedvg     PITCH_D5, 88, 103, 44
+    notedvg     PITCH_F5, 40, 88, 153
+    notedv      PITCH_DF5, 190, 108
+    end
+
+.layer LAYER_1E04
+    ldelay      856
+    notedvg     PITCH_E5, 280, 93, 241
+    notedvg     PITCH_D5, 192, 98, 234
+    notedvg     PITCH_G4, 576, 72, 248
+    notedvg     PITCH_GF5, 160, 80, 230
+    notedvg     PITCH_GF5, 328, 98, 231
+    notedvg     PITCH_E5, 280, 93, 241
+    notedvg     PITCH_D5, 192, 98, 234
+    notedvg     PITCH_G4, 576, 72, 248
+    notedvg     PITCH_GF5, 160, 80, 230
+    notedv      PITCH_GF5, 32, 98
+    end
+
+.layer LAYER_1E38
+    ldelay      832
+    call        LAYER_22F0
+    call        LAYER_2306
+    call        LAYER_2312
+    call        LAYER_2321
+    call        LAYER_232A
+    call        LAYER_2341
+    call        LAYER_234A
+    notedvg     PITCH_DF5, 256, 75, 66
+    call        LAYER_22F0
+    call        LAYER_2306
+    call        LAYER_2312
+    call        LAYER_2321
+    call        LAYER_232A
+    call        LAYER_2341
+    call        LAYER_234A
+    notedv      PITCH_DF5, 190, 75
+    ldelay      2
+    end
+
+.layer LAYER_1E71
+    ldelay      2080
+    notedvg     PITCH_GF5, 1536, 68, 250
+    notedv      PITCH_GF5, 32, 68
+    end
+
+.channel CHAN_1E7D
+    bend        -21
+    vibdepth    0
+    vol         127
+    cdelay      4
+    bend        -19
+    cdelay      1
+    bend        -15
+    cdelay      1
+    bend        -11
+    cdelay      1
+    bend        -7
+    cdelay      1
+    bend        -3
+    cdelay      1
+    bend        0
+    delay       95
+    bend        -21
+    vibdepth    0
+    cdelay      4
+    bend        -19
+    cdelay      1
+    bend        -15
+    cdelay      1
+    bend        -11
+    cdelay      1
+    bend        -7
+    cdelay      1
+    bend        -3
+    cdelay      1
+    bend        0
+    delay       31
+    end
+
+.channel CHAN_1EB0
+    vibdepth    3
+    delay       16
+    vibdepth    5
+    delay       64
+    vibdepth    0
+    vol         127
+    delay       16
+    bend        -7
+    cdelay      2
+    bend        -5
+    cdelay      2
+    bend        -3
+    cdelay      4
+    bend        0
+    delay       24
+    vibdepth    2
+    delay       16
+    vibdepth    3
+    delay       16
+    vibdepth    0
+    delay       50
+    end
+
+.channel CHAN_1ED8
+    bend        1
+    cdelay      1
+    bend        0
+    cdelay      2
+    bend        -5
+    cdelay      1
+    bend        -6
+    cdelay      5
+    bend        -17
+    cdelay      5
+    bend        0
+    delay       32
+    vibdepth    3
+    delay       16
+    vibdepth    5
+    delay       34
+    vol         125
+    cdelay      6
+    vol         116
+    cdelay      6
+    vol         106
+    cdelay      6
+    vol         96
+    delay       28
+    vibdepth    0
+    vol         127
+    delay       32
+    end
+
+.channel CHAN_1F07
+    bend        -7
+    vibdepth    0
+    vol         127
+    cdelay      2
+    bend        -5
+    cdelay      2
+    bend        -3
+    cdelay      4
+    bend        0
+    delay       152
+    end
+
+.channel CHAN_1F1A
+    bend        -7
+    vibdepth    0
+    vol         127
+    cdelay      2
+    bend        -5
+    cdelay      2
+    bend        -3
+    cdelay      4
+    bend        0
+    delay       24
+    vibdepth    2
+    delay       16
+    vibdepth    3
+    delay       16
+    vibdepth    0
+    delay       176
+    end
+
+.channel CHAN_1F39
+    vibdepth    0
+    delay       32
+    vibdepth    2
+    delay       16
+    vibdepth    3
+    delay       96
+    end
+
+.channel CHAN_1F46
+    vol         90
+    cdelay      6
+    vol         94
+    cdelay      6
+    vol         96
+    cdelay      6
+    vol         99
+    cdelay      6
+    vol         102
+    cdelay      6
+    vol         106
+    cdelay      6
+    vol         108
+    cdelay      6
+    vol         110
+    cdelay      6
+    vol         112
+    cdelay      6
+    vol         116
+    cdelay      6
+    vol         117
+    cdelay      6
+    vol         118
+    cdelay      6
+    vol         120
+    cdelay      12
+    vol         122
+    cdelay      6
+    vol         124
+    cdelay      12
+    vol         126
+    cdelay      12
+    vol         127
+    delay       78
+    end
+
+.channel CHAN_1F7B
+    vol         126
+    cdelay      12
+    vol         124
+    cdelay      12
+    vol         122
+    cdelay      6
+    vol         120
+    cdelay      12
+    vol         118
+    cdelay      6
+    vol         117
+    cdelay      6
+    vol         116
+    cdelay      6
+    vol         114
+    cdelay      6
+    vol         112
+    cdelay      6
+    vol         110
+    cdelay      6
+    vol         106
+    cdelay      6
+    vol         104
+    cdelay      6
+    vol         102
+    cdelay      6
+    vol         99
+    cdelay      6
+    vol         98
+    cdelay      6
+    vol         96
+    cdelay      6
+    vol         92
+    cdelay      6
+    vol         90
+    cdelay      6
+    vol         88
+    cdelay      6
+    vol         84
+    cdelay      6
+    vol         80
+    cdelay      6
+    vol         79
+    cdelay      6
+    vol         76
+    cdelay      6
+    vol         72
+    cdelay      6
+    vol         70
+    cdelay      6
+    vol         66
+    cdelay      6
+    vol         62
+    cdelay      6
+    vol         60
+    cdelay      6
+    vol         58
+    cdelay      6
+    end
+
+.channel CHAN_1FD3
+    vol         118
+    cdelay      6
+    vol         120
+    cdelay      12
+    vol         122
+    cdelay      12
+    vol         124
+    cdelay      6
+    vol         126
+    cdelay      12
+    vol         127
+    delay       96
+    vol         126
+    delay       18
+    vol         124
+    cdelay      12
+    vol         122
+    cdelay      12
+    vol         120
+    cdelay      12
+    end
+
+.channel CHAN_1FF4
+    vol         90
+    cdelay      6
+    vol         94
+    cdelay      6
+    vol         98
+    cdelay      6
+    vol         99
+    cdelay      6
+    vol         102
+    cdelay      6
+    vol         106
+    cdelay      6
+    vol         108
+    cdelay      6
+    vol         110
+    cdelay      6
+    vol         114
+    cdelay      6
+    vol         116
+    cdelay      6
+    vol         117
+    cdelay      6
+    vol         118
+    cdelay      6
+    vol         120
+    cdelay      12
+    vol         122
+    cdelay      6
+    vol         124
+    cdelay      12
+    vol         126
+    cdelay      6
+    vol         127
+    delay       90
+    end
+
+.channel CHAN_2029
+    vol         126
+    cdelay      12
+    vol         124
+    cdelay      12
+    vol         122
+    cdelay      6
+    vol         120
+    cdelay      12
+    vol         118
+    cdelay      12
+    vol         117
+    cdelay      6
+    vol         116
+    cdelay      6
+    vol         114
+    cdelay      6
+    vol         112
+    cdelay      6
+    vol         110
+    cdelay      6
+    vol         108
+    cdelay      6
+    vol         106
+    cdelay      6
+    vol         104
+    cdelay      6
+    vol         102
+    cdelay      6
+    vol         100
+    cdelay      6
+    vol         99
+    cdelay      6
+    vol         98
+    cdelay      6
+    vol         96
+    cdelay      6
+    vol         94
+    cdelay      6
+    vol         92
+    cdelay      6
+    vol         88
+    cdelay      6
+    vol         86
+    cdelay      6
+    vol         84
+    cdelay      6
+    vol         82
+    delay       24
+    end
+
+.channel CHAN_2073
+    vol         127
+    cdelay      6
+    vol         126
+    cdelay      6
+    vol         124
+    cdelay      6
+    vol         123
+    cdelay      6
+    vol         122
+    cdelay      6
+    vol         118
+    cdelay      6
+    vol         116
+    cdelay      6
+    vol         113
+    cdelay      6
+    vol         110
+    cdelay      6
+    vol         104
+    cdelay      6
+    vol         100
+    cdelay      6
+    vol         92
+    cdelay      6
+    vol         82
+    cdelay      6
+    vol         71
+    cdelay      6
+    vol         58
+    cdelay      6
+    vol         44
+    delay       54
+    end
+
+.channel CHAN_20A5
+    vol         127
+    cdelay      6
+    vol         126
+    cdelay      6
+    vol         124
+    cdelay      6
+    vol         123
+    cdelay      6
+    vol         122
+    cdelay      6
+    vol         118
+    cdelay      6
+    vol         116
+    cdelay      6
+    vol         113
+    cdelay      6
+    vol         110
+    cdelay      6
+    vol         104
+    cdelay      6
+    vol         100
+    cdelay      6
+    vol         92
+    cdelay      6
+    vol         82
+    cdelay      6
+    vol         71
+    cdelay      6
+    vol         58
+    cdelay      6
+    vol         44
+    cdelay      14
+    vol         127
+    delay       322
+    end
+
+.channel CHAN_20DB
+    vol         127
+    cdelay      6
+    vol         126
+    cdelay      6
+    vol         124
+    cdelay      6
+    vol         123
+    cdelay      6
+    vol         122
+    cdelay      6
+    vol         118
+    cdelay      6
+    vol         116
+    cdelay      6
+    vol         113
+    cdelay      6
+    vol         110
+    cdelay      6
+    vol         104
+    cdelay      6
+    vol         100
+    cdelay      6
+    vol         92
+    cdelay      6
+    vol         82
+    cdelay      6
+    vol         71
+    cdelay      6
+    end
+
+.channel CHAN_2106
+    vol         58
+    cdelay      6
+    vol         44
+    delay       54
+    vol         127
+    delay       168
+    end
+
+.layer LAYER_2113
+    notedvg     PITCH_A2, 32, 120, 56
+    notedvg     PITCH_A1, 16, 62, 112
+    notedvg     PITCH_A2, 48, 124, 112
+    notedvg     PITCH_F2, 32, 120, 24
+    notedvg     PITCH_D2, 240, 117, 83
+    end
+
+.layer LAYER_2129
+    notedvg     PITCH_B2, 32, 127, 56
+    notedvg     PITCH_A1, 16, 62, 112
+    notedvg     PITCH_B2, 48, 124, 91
+    notedvg     PITCH_A2, 32, 117, 40
+    notedvg     PITCH_F2, 240, 124, 118
+    end
+
+.layer LAYER_218A
+    notedvg     PITCH_B3, 47, 98, 223
+    notedvg     PITCH_D2, 33, 84, 194
+    notedvg     PITCH_B3, 16, 98, 192
+    notedvg     PITCH_B3, 47, 89, 223
+    notedvg     PITCH_D2, 33, 84, 201
+    notedvg     PITCH_B3, 16, 98, 176
+    end
+
+.layer LAYER_21A3
+    notedvg     PITCH_B3, 47, 93, 228
+    notedvg     PITCH_D2, 33, 84, 194
+    notedvg     PITCH_B3, 16, 98, 176
+    notedvg     PITCH_B3, 47, 98, 223
+    notedvg     PITCH_D2, 33, 84, 194
+    notedvg     PITCH_B3, 16, 93, 192
+    end
+
+.layer LAYER_21BC
+    notedvg     PITCH_B3, 47, 93, 228
+    notedvg     PITCH_D2, 33, 84, 194
+    notedvg     PITCH_B3, 16, 93, 176
+    notedvg     PITCH_B3, 47, 93, 223
+    notedvg     PITCH_D2, 33, 80, 217
+    notedvg     PITCH_B3, 16, 93, 192
+    end
+
+.layer LAYER_21D5
+    notedvg     PITCH_B3, 48, 123, 250
+    notedvg     PITCH_B3, 32, 95, 248
+    notedvg     PITCH_B3, 16, 81, 240
+    notedvg     PITCH_B3, 48, 109, 250
+    notedvg     PITCH_B3, 32, 95, 248
+    notedvg     PITCH_B3, 16, 81, 240
+    end
+
+.layer LAYER_21EE
+    notedvg     PITCH_B3, 48, 123, 250
+    notedvg     PITCH_B3, 32, 95, 248
+    notedvg     PITCH_B3, 16, 81, 240
+    notedvg     PITCH_B3, 24, 109, 245
+    notedvg     PITCH_E2, 8, 60, 64
+    notevg      PITCH_E2, 62, 64
+    notevg      PITCH_E2, 76, 64
+    notedvg     PITCH_E2, 48, 95, 16
+    end
+
+.layer LAYER_220D
+    notedvg     PITCH_C2, 48, 95, 250
+    notevg      PITCH_C2, 109, 250
+    notevg      PITCH_B3, 109, 250
+    notedvg     PITCH_B3, 32, 95, 248
+    notedvg     PITCH_B3, 16, 81, 240
+    end
+
+.layer LAYER_2220
+    notedvg     PITCH_A2, 80, 102, 125
+    notedvg     PITCH_C2, 16, 81, 240
+    notedvg     PITCH_E2, 48, 95, 16
+    notevg      PITCH_A2, 98, 11
+    end
+
+.layer LAYER_2230
+    notedvg     PITCH_AF2, 96, 57, 234
+    notevg      PITCH_AF2, 61, 234
+    end
+
+.layer LAYER_2238
+    notedvg     PITCH_AF2, 96, 61, 232
+    notevg      PITCH_AF2, 61, 234
+    end
+
+.layer LAYER_2240
+    notedvg     PITCH_AF2, 96, 61, 234
+    notevg      PITCH_AF2, 61, 234
+    end
+
+.layer LAYER_2248
+    notedvg     PITCH_C2, 48, 81, 250
+    notevg      PITCH_C2, 81, 250
+    notevg      PITCH_C2, 81, 250
+    notevg      PITCH_C2, 81, 250
+    end
+
+.layer LAYER_2256
+    notedvg     PITCH_C2, 48, 81, 250
+    notevg      PITCH_C2, 81, 250
+    notevg      PITCH_C2, 81, 250
+    notevg      PITCH_C2, 123, 250
+    end
+
+.layer LAYER_2264
+    notedvg     PITCH_C2, 48, 123, 250
+    notevg      PITCH_C2, 81, 250
+    notevg      PITCH_C2, 81, 250
+    notevg      PITCH_C2, 81, 250
+    end
+
+.layer LAYER_2272
+    notedvg     PITCH_C2, 32, 123, 248
+    notedvg     PITCH_E2, 48, 95, 16
+    notedvg     PITCH_A2, 64, 120, 84
+    notedvg     PITCH_C2, 48, 120, 250
+    end
+
+.layer LAYER_2283
+    notedvg     PITCH_B3, 96, 103, 240
+    notevg      PITCH_B3, 110, 240
+    end
+
+.layer LAYER_228B
+    notedvg     PITCH_B3, 96, 110, 240
+    notevg      PITCH_B3, 110, 240
+    end
+
+.layer LAYER_2293
+    notedvg     PITCH_B3, 96, 110, 237
+    notevg      PITCH_B3, 110, 240
+    end
+
+.layer LAYER_229B
+    notedvg     PITCH_B3, 64, 123, 124
+    notedvg     PITCH_B3, 192, 81, 212
+    end
+
+.layer LAYER_22A5
+    notedvg     PITCH_A4, 32, 88, 72
+    notedvg     PITCH_EF5, 40, 74, 166
+    notedv      PITCH_E5, 16, 100
+    notevg      PITCH_F5, 112, 80
+    notedvg     PITCH_D5, 120, 100, 7
+    end
+
+.layer LAYER_22B8
+    notedv      PITCH_A4, 16, 88
+    notedvg     PITCH_C5, 64, 96, 8
+    notedvg     PITCH_DF5, 32, 88, 104
+    end
+
+.layer LAYER_22C4
+    notedv      PITCH_B4, 32, 109
+    notedvg     PITCH_G4, 128, 88, 20
+    notedvg     PITCH_D4, 32, 76, 80
+    end
+
+.layer LAYER_22D1
+    notedvg     PITCH_B4, 32, 88, 72
+    notedv      PITCH_F5, 8, 74
+    notedvg     PITCH_GF5, 32, 93, 128
+    notedv      PITCH_GF5, 16, 100
+    notevg      PITCH_G5, 112, 80
+    notedvg     PITCH_E5, 168, 100, 5
+    end
+
+.layer LAYER_22E8
+    notedvg     PITCH_A5, 32, 127, 32
+    notevg      PITCH_G5, 64, 88
+    end
+
+.layer LAYER_22F0
+    notedvg     PITCH_A4, 32, 61, 72
+    notedv      PITCH_EF5, 8, 51
+    notedvg     PITCH_E5, 32, 65, 128
+    notedv      PITCH_E5, 16, 70
+    notevg      PITCH_F5, 78, 80
+    notedvg     PITCH_D5, 120, 70, 7
+    end
+
+.layer LAYER_2306
+    notedv      PITCH_A4, 16, 61
+    notedvg     PITCH_C5, 64, 67, 8
+    notedvg     PITCH_DF5, 16, 61, 48
+    end
+
+.layer LAYER_2312
+    notedv      PITCH_D5, 16, 68
+    notedv      PITCH_B4, 32, 76
+    notedvg     PITCH_G4, 128, 61, 20
+    notedv      PITCH_D4, 16, 53
+    end
+
+.layer LAYER_2321
+    notedv      PITCH_G4, 16, 50
+    notedvg     PITCH_E4, 240, 50, 51
+    end
+
+.layer LAYER_232A
+    notedvg     PITCH_B4, 32, 61, 72
+    notedv      PITCH_F5, 8, 51
+    notedvg     PITCH_GF5, 32, 65, 128
+    notedv      PITCH_GF5, 16, 70
+    notevg      PITCH_G5, 78, 80
+    notedvg     PITCH_E5, 168, 70, 5
+    end
+
+.layer LAYER_2341
+    notedvg     PITCH_A5, 32, 88, 32
+    notedvg     PITCH_G5, 16, 44, 16
+    end
+
+.layer LAYER_234A
+    notedv      PITCH_GF5, 16, 56
+    notedvg     PITCH_E5, 48, 77, 59
+    notedvg     PITCH_D5, 88, 72, 44
+    notedvg     PITCH_F5, 40, 61, 153
+    end
+
+.endseq Sequence_111

@@ -1,0 +1,81 @@
+<Soundfont Name="Soundfont_39" Index="39" Medium="MEDIUM_CART" CachePolicy="CACHE_LOAD_TEMPORARY" SampleBank="$(BUILD_DIR)/assets/audio/samplebanks/SampleBank_7.xml">
+    <Envelopes>
+        <Envelope Name="Env0" Release="239">
+            <Point Delay="2" Arg="32700" />
+            <Point Delay="1" Arg="32700" />
+            <Point Delay="32700" Arg="29430" />
+        </Envelope>
+        <Envelope Name="Env1" Release="238">
+            <Point Delay="2" Arg="32700" />
+            <Point Delay="1" Arg="32700" />
+            <Point Delay="409" Arg="0" />
+        </Envelope>
+        <Envelope Name="Env2" Release="234">
+            <Point Delay="2" Arg="32700" />
+            <Point Delay="1" Arg="32700" />
+            <Point Delay="421" Arg="0" />
+        </Envelope>
+        <Envelope Name="Env4" Release="234">
+            <Point Delay="2" Arg="32700" />
+            <Point Delay="298" Arg="0" />
+            <Point Delay="1" Arg="0" />
+        </Envelope>
+        <Envelope Name="Env7" Release="180">
+            <Point Delay="2" Arg="32700" />
+            <Point Delay="1" Arg="32700" />
+            <Point Delay="289" Arg="0" />
+        </Envelope>
+        <Envelope Name="Env8" Release="235">
+            <Point Delay="2" Arg="32700" />
+            <Point Delay="1" Arg="32700" />
+            <Point Delay="32700" Arg="29430" />
+        </Envelope>
+        <Envelope Name="Env9" Release="248">
+            <Point Delay="8" Arg="32700" />
+            <Point Delay="1" Arg="32700" />
+            <Point Delay="32700" Arg="29430" />
+        </Envelope>
+        <Envelope Name="Env10" Release="247">
+            <Point Delay="8" Arg="32700" />
+            <Point Delay="1" Arg="32700" />
+            <Point Delay="32700" Arg="29430" />
+        </Envelope>
+    </Envelopes>
+    <Samples>
+        <Sample Name="SAMPLE_0_387" Cached="true" BaseNote="C4" SampleRate="24000"/>
+        <Sample Name="SAMPLE_0_584" Cached="true" BaseNote="EF4" SampleRate="32000"/>
+        <Sample Name="SAMPLE_0_585" Cached="true" BaseNote="AF3" SampleRate="32000"/>
+        <Sample Name="SAMPLE_0_382" Cached="true" BaseNote="BF4" SampleRate="16000"/>
+        <Sample Name="SAMPLE_0_586" Cached="true" BaseNote="BF1" SampleRate="32000"/>
+        <Sample Name="Trombone" Cached="true" BaseNote="F4" SampleRate="16000"/>
+        <Sample Name="Harpsichord" Cached="true" BaseNote="A5" SampleRate="22050"/>
+        <Sample Name="Piano" Cached="true" BaseNote="C4" SampleRate="32000"/>
+        <Sample Name="PianoSoft" Cached="true" BaseNote="C4" SampleRate="16000"/>
+        <Sample Name="SAMPLE_0_592" Cached="true" BaseNote="C4" SampleRate="22050"/>
+        <Sample Name="SAMPLE_0_593" Cached="true" BaseNote="C4" SampleRate="32000"/>
+        <Sample Name="SAMPLE_0_594" Cached="true" BaseNote="C4" SampleRate="32000"/>
+        <Sample Name="SAMPLE_0_595" Cached="true" BaseNote="C4" SampleRate="32000"/>
+        <Sample Name="SAMPLE_0_596" Cached="true" BaseNote="C4" SampleRate="32000"/>
+        <Sample Name="StringsLow" Cached="true" BaseNote="C6" SampleRate="32000"/>
+        <Sample Name="Strings1" Cached="true" BaseNote="E4" SampleRate="32000"/>
+        <Sample Name="Strings2" Cached="true" BaseNote="E3" SampleRate="32000"/>
+        <Sample Name="Malon" Cached="true" BaseNote="E3" SampleRate="22050"/>
+    </Samples>
+    <Drums>
+        <Drum Name="DRUM_0" Envelope="Env7" Pan="64" NoteStart="A0" NoteEnd="C2" Sample="SAMPLE_0_592" BaseNote="A2" />
+        <Drum Name="DRUM_1" Envelope="Env7" Pan="54" NoteStart="DF2" NoteEnd="D2" Sample="SAMPLE_0_593" BaseNote="B3" />
+        <Drum Name="DRUM_2" Envelope="Env7" Pan="53" NoteStart="EF2" NoteEnd="G2" Sample="SAMPLE_0_594" BaseNote="BF3" />
+        <Drum Name="DRUM_3" Envelope="Env7" Pan="123" NoteStart="AF2" NoteEnd="A2" Sample="SAMPLE_0_595" />
+        <Drum Name="DRUM_4" Envelope="Env7" Pan="11" NoteStart="BF2" NoteEnd="C6" Sample="SAMPLE_0_596" BaseNote="B2" />
+    </Drums>
+    <Instruments>
+        <Instrument ProgramNumber="1" Name="INST_1" Envelope="Env1" Sample="SAMPLE_0_387" BaseNote="C6" />
+        <Instrument ProgramNumber="2" Name="INST_2" Envelope="Env0" Sample="SAMPLE_0_585" RangeLo="DF4" SampleLo="SAMPLE_0_584" />
+        <Instrument ProgramNumber="3" Name="INST_3" Envelope="Env2" Sample="SAMPLE_0_382" RangeHi="AF5" SampleHi="SAMPLE_0_586" />
+        <Instrument ProgramNumber="5" Name="INST_5" Envelope="Env0" Sample="Trombone" />
+        <Instrument ProgramNumber="6" Name="INST_6" Envelope="Env4" Sample="Piano" RangeLo="A2" SampleLo="Harpsichord" RangeHi="F4" SampleHi="PianoSoft" />
+        <Instrument ProgramNumber="10" Name="INST_10" Envelope="Env8" Sample="Strings1" RangeLo="EF3" SampleLo="StringsLow" RangeHi="DF4" SampleHi="Strings2" />
+        <Instrument ProgramNumber="13" Name="INST_13" Envelope="Env9" Sample="Malon" />
+        <Instrument ProgramNumber="14" Name="INST_14" Envelope="Env10" Sample="Malon" />
+    </Instruments>
+</Soundfont>

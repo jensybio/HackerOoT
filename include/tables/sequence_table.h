@@ -130,3 +130,5 @@ DEFINE_SEQUENCE    (Sequence_106,       NA_BGM_STAFF_4,          MEDIUM_CART, CA
 DEFINE_SEQUENCE    (Sequence_107,       NA_BGM_FIRE_BOSS,        MEDIUM_CART, CACHE_LOAD_TEMPORARY,  0                                      ) // fire_boss
 DEFINE_SEQUENCE    (Sequence_108,       NA_BGM_TIMED_MINI_GAME,  MEDIUM_CART, CACHE_LOAD_TEMPORARY,  SEQ_FLAG_RESTORE                       ) // timed_mini_game
 DEFINE_SEQUENCE    (Sequence_109,       NA_BGM_CUTSCENE_EFFECTS, MEDIUM_CART, CACHE_LOAD_TEMPORARY,  0                                      ) // cutscene_effects
+DEFINE_SEQUENCE    (Sequence_110,       NA_BGM_SNOWHEAD_TEMPLE, MEDIUM_CART, CACHE_LOAD_TEMPORARY,  0                                       ) // snowhead_temple
+DEFINE_SEQUENCE    (Sequence_111,       NA_BGM_INDIGO_GO_CONCERT, MEDIUM_CART, CACHE_LOAD_TEMPORARY, 0                                      ) // indigo_go_concert
