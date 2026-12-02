@@ -15,6 +15,7 @@
 #include "play_state.h"
 #include "player.h"
 #include "controller.h"
+#include "hob_debug.h"
 
 #include "assets/objects/object_ice_objects/object_ice_objects.h"
 
@@ -24,6 +25,9 @@
 #define ICE_BLOCK_HIGH_RAY_HEIGHT 30.0f
 #define ICE_BLOCK_RAY_OFFSET 50.0f
 #define ICE_BLOCK_MAX_SLIDE_DISTANCE 3000.0f
+#define ICE_BLOCK_GRID_SIZE 120.0f
+#define ICE_BLOCK_FALL_THRESHOLD 20.0f
+#define ICE_BLOCK_FALL_ACCELERATION 1.0f
 
 void BgIceGeneric_Init(Actor* thisx, PlayState* play);
 void BgIceGeneric_Destroy(Actor* thisx, PlayState* play);
@@ -197,6 +201,41 @@ void BgIceGeneric_SetNextTarget(BgIceGeneric* this, PlayState* play) {
     this->targetPos.x = thisx->world.pos.x + (dirX * stopDistance);
     this->targetPos.y = thisx->world.pos.y;
     this->targetPos.z = thisx->world.pos.z + (dirZ * stopDistance);
+ 
+    // Check for lower floors along the slide path.
+    {
+        Vec3f floorCheckPos;
+        CollisionPoly* floorPoly;
+        f32 floorY;
+        f32 distance;
+
+        for (distance = ICE_BLOCK_GRID_SIZE;
+             distance <= stopDistance + 1.0f;
+             distance += ICE_BLOCK_GRID_SIZE) {
+
+            floorCheckPos.x = thisx->world.pos.x + dirX * distance;
+            floorCheckPos.y = thisx->world.pos.y + 20.0f;
+            floorCheckPos.z = thisx->world.pos.z + dirZ * distance;
+
+            floorY = BgCheck_EntityRaycastDown6(
+                &play->colCtx,
+                &floorPoly,
+                &bgId,
+                thisx,
+                &floorCheckPos,
+                0.0f
+            );
+
+            if ((floorY > BGCHECK_Y_MIN) &&
+                (floorY < thisx->world.pos.y - ICE_BLOCK_FALL_THRESHOLD)) {
+
+                this->targetPos.x = floorCheckPos.x;
+                this->targetPos.y = floorY;
+                this->targetPos.z = floorCheckPos.z;
+                break;
+            }
+        }
+    }
 }
 
 /*
@@ -208,9 +247,9 @@ void BgIceGeneric_CheckPits(BgIceGeneric* this, PlayState* play) {
     if (thisx->velocity.y > 0.0f) {
         thisx->velocity.y += 1.0f;
 
-        if (Math_StepToF(&thisx->world.pos.y,
-                        thisx->home.pos.y - 140.0f,
-                        thisx->velocity.y)) {
+    if (Math_StepToF(&thisx->world.pos.y,
+                    this->targetPos.y - 140.0f,
+                    thisx->velocity.y)) {
 
             thisx->velocity.y = 0.0f;
             thisx->world.pos.x = thisx->home.pos.x;
@@ -250,6 +289,29 @@ void BgIceGeneric_Idle(BgIceGeneric* this, PlayState* play) {
     
 }
 
+void BgIceGeneric_Fall(BgIceGeneric* this, PlayState* play) {
+    Actor* thisx = &this->dyna.actor;
+
+    thisx->velocity.y += ICE_BLOCK_FALL_ACCELERATION;
+
+    if (Math_StepToF(&thisx->world.pos.y,
+                     this->targetPos.y,
+                     thisx->velocity.y)) {
+
+        thisx->velocity.y = 0.0f;
+        thisx->speed = 0.0f;
+        thisx->params = 0;
+
+        Player_SetCsActionWithHaltedActors(
+            play, thisx, PLAYER_CSACTION_7
+        );
+
+        Actor_PlaySfx(thisx, NA_SE_EV_BLOCK_BOUND);
+
+        this->actionFunc = BgIceGeneric_Idle;
+    }
+}
+
 void BgIceGeneric_Slide(BgIceGeneric* this, PlayState* play) {
     s32 atTarget;
     Vec3f pos;
@@ -262,13 +324,23 @@ void BgIceGeneric_Slide(BgIceGeneric* this, PlayState* play) {
     atTarget &= Math_StepToF(&thisx->world.pos.z, this->targetPos.z, thisx->speed);
     if (atTarget) {
         thisx->speed = 0.0f;
+
+        // Start falling if the target floor is below us.
+        if (this->targetPos.y <
+            thisx->world.pos.y - ICE_BLOCK_FALL_THRESHOLD) {
+
+            thisx->velocity.y = 0.0f;
+            this->actionFunc = BgIceGeneric_Fall;
+            return;
+        }
+
         this->targetPos.x = thisx->world.pos.x;
         this->targetPos.z = thisx->world.pos.z;
         thisx->params = 0;
         Player_SetCsActionWithHaltedActors(play, thisx, PLAYER_CSACTION_7);
         Actor_PlaySfx(thisx, NA_SE_EV_BLOCK_BOUND);
         this->actionFunc = BgIceGeneric_Idle;
-    } else if ((thisx->speed > 6.0f) && (thisx->world.pos.y >= 0.0f)) {
+    } else if ((thisx->speed > 6.0f) ) {
         spread = Rand_CenteredFloat(120.0f);
         velocity.x = -(1.5f + Rand_ZeroOne()) * Math_SinS(this->dyna.unk_158);
         velocity.y = Rand_ZeroOne() + 1.0f;
@@ -316,11 +388,12 @@ void BgIceGeneric_PressSwitchBelow(BgIceGeneric* this, PlayState* play) {
     CollisionPoly* floorPoly;
     DynaPolyActor* floorActor;
     s32 bgId;
+    f32 floorY;
 
     rayPos = thisx->world.pos;
     rayPos.y += 20.0f;
 
-    BgCheck_EntityRaycastDown6(
+        floorY = BgCheck_EntityRaycastDown6(
         &play->colCtx,
         &floorPoly,
         &bgId,
@@ -329,7 +402,8 @@ void BgIceGeneric_PressSwitchBelow(BgIceGeneric* this, PlayState* play) {
         0.0f
     );
 
-    if (bgId != BGCHECK_SCENE) {
+     if ((bgId != BGCHECK_SCENE) &&
+        (floorY >= thisx->world.pos.y - 20.0f)) {
         floorActor = DynaPoly_GetActor(&play->colCtx, bgId);
 
         if ((floorActor != NULL) &&
@@ -343,20 +417,27 @@ void BgIceGeneric_PressSwitchBelow(BgIceGeneric* this, PlayState* play) {
 void BgIceGeneric_Update(Actor* thisx, PlayState* play) {
     BgIceGeneric* this = (BgIceGeneric*)thisx;
 
-    // Trigger puzzle reset.
+    // Trigger puzzle reset if the block has moved from home.
     if ((play->state.input[0].press.button & BTN_DRIGHT) &&
+        !(play->state.input[0].cur.button & BTN_L) &&
+        (gHobDebugMode == HOB_DEBUG_NONE) &&
         (thisx->room == play->roomCtx.curRoom.num) &&
         (this->actionFunc == BgIceGeneric_Idle) &&
         (thisx->velocity.y == 0.0f) &&
+        ((Actor_WorldDistXZToPoint(thisx, &thisx->home.pos) > 1.0f) ||
+         (thisx->world.pos.y < thisx->home.pos.y - 1.0f) ||
+         (thisx->world.pos.y > thisx->home.pos.y + 1.0f)) &&
         !Player_InCsMode(play)) {
 
+        this->targetPos.y = thisx->world.pos.y;
         thisx->velocity.y = 1.0f;
     }
 
     this->actionFunc(this, play);
 
     if ((thisx->velocity.y == 0.0f) &&
-        (this->actionFunc != BgIceGeneric_Reset)) {
+        (this->actionFunc != BgIceGeneric_Reset) &&
+        (this->actionFunc != BgIceGeneric_Fall)) {
 
         BgIceGeneric_PressSwitchBelow(this, play);
     }
