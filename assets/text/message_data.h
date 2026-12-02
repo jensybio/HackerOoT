@@ -137,6 +137,229 @@ MSG(/* MISSING */)
 MSG(/* MISSING */)
 )
 
+DEFINE_MESSAGE(0x7501, TEXTBOX_TYPE_BLUE, TEXTBOX_POS_VARIABLE,
+MSG(/* MISSING */)
+,
+MSG(
+QUICKTEXT_ENABLE
+COLOR(LIGHTBLUE)
+"Basic Principles of Zoraban\n"
+COLOR(DEFAULT)
+"Second Principle - Sliding Field"
+QUICKTEXT_DISABLE
+BOX_BREAK
+
+QUICKTEXT_ENABLE
+"The "
+COLOR(RED)
+"sliding field"
+COLOR(DEFAULT)
+" is surrounded by\n"
+COLOR(RED)
+"short ledges"
+COLOR(DEFAULT)
+"."
+QUICKTEXT_DISABLE
+BOX_BREAK
+
+QUICKTEXT_ENABLE
+"Short ledges will\n"
+COLOR(RED)
+"stop"
+COLOR(DEFAULT)
+" blocks."
+QUICKTEXT_DISABLE
+BOX_BREAK
+
+QUICKTEXT_ENABLE
+"Blocks cannot exit\n"
+"the sliding field."
+QUICKTEXT_DISABLE
+)
+,
+MSG(/* MISSING */)
+,
+MSG(/* MISSING */)
+)
+
+DEFINE_MESSAGE(0x7502, TEXTBOX_TYPE_BLUE, TEXTBOX_POS_VARIABLE,
+MSG(/* MISSING */)
+,
+MSG(
+QUICKTEXT_ENABLE
+COLOR(LIGHTBLUE)
+"Basic Principles of Zoraban\n"
+COLOR(DEFAULT)
+"Third Principle - Irreversible States"
+QUICKTEXT_DISABLE
+BOX_BREAK
+
+QUICKTEXT_ENABLE
+"When blocks are pushed\n"
+"toward "
+COLOR(RED)
+"tall ledges"
+COLOR(DEFAULT)
+", the puzzle\n"
+"may enter an "
+COLOR(RED)
+"irreversible state"
+COLOR(DEFAULT)
+"."
+QUICKTEXT_DISABLE
+BOX_BREAK
+
+QUICKTEXT_ENABLE
+"Irreversible states render\n"
+"the puzzle "
+COLOR(RED)
+"unsolvable"
+COLOR(DEFAULT)
+"."
+QUICKTEXT_DISABLE
+BOX_BREAK
+
+QUICKTEXT_ENABLE
+"To reset the puzzle, return\n"
+"to the previous room, solve\n"
+"its puzzle again, and\n"
+"reenter this room..."
+QUICKTEXT_DISABLE
+BOX_BREAK
+
+QUICKTEXT_ENABLE
+"...or purchase a "
+COLOR(RED)
+"Piece of\n"
+"Farore's Wind"
+COLOR(DEFAULT)
+" at the Zoraban\n"
+"Shop to reset puzzles\n"
+"to their "
+COLOR(RED)
+"initial states"
+COLOR(DEFAULT)
+"."
+QUICKTEXT_DISABLE
+)
+,
+MSG(/* MISSING */)
+,
+MSG(/* MISSING */)
+)
+
+DEFINE_MESSAGE(0x7503, TEXTBOX_TYPE_BLUE, TEXTBOX_POS_VARIABLE,
+MSG(/* MISSING */)
+,
+MSG(
+QUICKTEXT_ENABLE
+COLOR(LIGHTBLUE)
+"Basic Principles of Zoraban\n"
+COLOR(DEFAULT)
+"Fourth Principle - Sliding Behaviour"
+QUICKTEXT_DISABLE
+BOX_BREAK
+
+QUICKTEXT_ENABLE
+"In Zoraban, blocks will "
+COLOR(RED)
+"not\n"
+"stop sliding"
+COLOR(DEFAULT)
+" until they\n"
+"encounter an obstacle."
+QUICKTEXT_DISABLE
+BOX_BREAK
+
+QUICKTEXT_ENABLE
+"A single push can send\n"
+"a block sliding over\n"
+"long distances."
+QUICKTEXT_DISABLE
+)
+,
+MSG(/* MISSING */)
+,
+MSG(/* MISSING */)
+)
+
+DEFINE_MESSAGE(0x7504, TEXTBOX_TYPE_BLUE, TEXTBOX_POS_VARIABLE,
+MSG(/* MISSING */)
+,
+MSG(
+QUICKTEXT_ENABLE
+COLOR(LIGHTBLUE)
+"Basic Principles of Zoraban\n"
+COLOR(DEFAULT)
+"Fifth Principle - Other Blocks"
+QUICKTEXT_DISABLE
+BOX_BREAK
+
+QUICKTEXT_ENABLE
+COLOR(RED)
+"Other blocks"
+COLOR(DEFAULT)
+" can also be used to\n"
+COLOR(RED)
+"stop the momentum"
+COLOR(DEFAULT)
+" of sliding blocks."
+QUICKTEXT_DISABLE
+BOX_BREAK
+
+QUICKTEXT_ENABLE
+"In Zoraban, placing blocks\n"
+"to stop sliding blocks is\n"
+"key to solving the puzzles."
+QUICKTEXT_DISABLE
+)
+,
+MSG(/* MISSING */)
+,
+MSG(/* MISSING */)
+)
+
+DEFINE_MESSAGE(0x7505, TEXTBOX_TYPE_BLUE, TEXTBOX_POS_VARIABLE,
+MSG(/* MISSING */)
+,
+MSG(
+QUICKTEXT_ENABLE
+COLOR(LIGHTBLUE)
+"Basic Principles of Zoraban\n"
+COLOR(DEFAULT)
+"Sixth Principle - Winning"
+QUICKTEXT_DISABLE
+BOX_BREAK
+
+QUICKTEXT_ENABLE
+"Congratulations!\n"
+"You have mastered the\n"
+"Basic Principles of Zoraban."
+QUICKTEXT_DISABLE
+BOX_BREAK
+
+QUICKTEXT_ENABLE
+"When you reach the final room,\n"
+"you have "
+COLOR(RED)
+"won"
+COLOR(DEFAULT)
+" the game.\n"
+QUICKTEXT_DISABLE
+BOX_BREAK
+
+QUICKTEXT_ENABLE
+"Step onto the pedestal\n"
+"to claim your prize and\n"
+"return to the reception."
+QUICKTEXT_DISABLE
+)
+,
+MSG(/* MISSING */)
+,
+MSG(/* MISSING */)
+)
+
 DEFINE_MESSAGE(0x7600, TEXTBOX_TYPE_BLACK, TEXTBOX_POS_VARIABLE,
 MSG(/* MISSING */)
 ,

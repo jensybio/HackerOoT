@@ -31,7 +31,7 @@ ActorEntry ice_sokoban_reception_room_0_header00_actorList[LENGTH_ICE_SOKOBAN_RE
     // Custom Actor
     {
         /* Actor ID   */ ACTOR_EN_MA3,
-        /* Position   */ { 400, -120, -300 },
+        /* Position   */ { 200, 0, -300 },
         /* Rotation   */ { DEG_TO_BINANG(0.000), DEG_TO_BINANG(0.000), DEG_TO_BINANG(0.000) },
         /* Parameters */ 0x0005
     },
@@ -39,7 +39,7 @@ ActorEntry ice_sokoban_reception_room_0_header00_actorList[LENGTH_ICE_SOKOBAN_RE
     // Adult Ruto
     {
         /* Actor ID   */ ACTOR_EN_RU2,
-        /* Position   */ { 500, -120, -300 },
+        /* Position   */ { 300, 0, -300 },
         /* Rotation   */ { DEG_TO_BINANG(0.000), DEG_TO_BINANG(0.000), DEG_TO_BINANG(0.000) },
         /* Parameters */ (0x0005)
     },
@@ -47,7 +47,7 @@ ActorEntry ice_sokoban_reception_room_0_header00_actorList[LENGTH_ICE_SOKOBAN_RE
     // Adult Zelda
     {
         /* Actor ID   */ ACTOR_EN_ZL3,
-        /* Position   */ { 300, -120, -300 },
+        /* Position   */ { 100, 0, -300 },
         /* Rotation   */ { DEG_TO_BINANG(0.000), DEG_TO_BINANG(0.000), DEG_TO_BINANG(0.000) },
         /* Parameters */ (0x0004)
     },
@@ -55,7 +55,7 @@ ActorEntry ice_sokoban_reception_room_0_header00_actorList[LENGTH_ICE_SOKOBAN_RE
     // Custom Actor
     {
         /* Actor ID   */ ACTOR_EN_ZORABAN_GIRL,
-        /* Position   */ { 200, -120, -300 },
+        /* Position   */ { 0, 0, -300 },
         /* Rotation   */ { DEG_TO_BINANG(0.000), DEG_TO_BINANG(0.000), DEG_TO_BINANG(0.000) },
         /* Parameters */ 0x0000
     },
@@ -73,13 +73,38 @@ RoomShapeDListsEntry ice_sokoban_reception_room_0_shapeDListsEntry[1] = {
 };
 
 Gfx ice_sokoban_reception_room_0_shapeHeader_entry_0_opaque[] = {
+	gsSPDisplayList(ice_sokoban_reception_room_0_dl_Floor_005_mesh_layer_Opaque),
 	gsSPDisplayList(ice_sokoban_reception_room_0_dl_Corridor_ceiling_011_mesh_layer_Opaque),
 	gsSPDisplayList(ice_sokoban_reception_room_0_dl_Corridor_floor_011_mesh_layer_Opaque),
 	gsSPDisplayList(ice_sokoban_reception_room_0_dl_Corridor_wall_021_mesh_layer_Opaque),
 	gsSPDisplayList(ice_sokoban_reception_room_0_dl_Corridor_wall_022_mesh_layer_Opaque),
-	gsSPDisplayList(ice_sokoban_reception_room_0_dl_Exit_mesh_layer_Opaque),
-	gsSPDisplayList(ice_sokoban_reception_room_0_dl_Floor_005_mesh_layer_Opaque),
+	gsSPDisplayList(ice_sokoban_reception_room_0_dl_Exit_Basic_Principles_mesh_layer_Opaque),
+	gsSPDisplayList(ice_sokoban_reception_room_0_dl_Corridor_ceiling_001_mesh_layer_Opaque),
+	gsSPDisplayList(ice_sokoban_reception_room_0_dl_Corridor_floor_001_mesh_layer_Opaque),
+	gsSPDisplayList(ice_sokoban_reception_room_0_dl_Corridor_wall_001_mesh_layer_Opaque),
+	gsSPDisplayList(ice_sokoban_reception_room_0_dl_Corridor_wall_002_mesh_layer_Opaque),
+	gsSPDisplayList(ice_sokoban_reception_room_0_dl_Exit_Test_Scene_mesh_layer_Opaque),
 	gsSPEndDisplayList(),
+};
+
+u64 ice_sokoban_reception_room_0_dl_ice_doukutu_scene_0000FC10_Tex_i8_i8[] = {
+	0xc7ffcaffddf8eda3, 0xcee2daf5fabac8ee, 0xf2fff6fce1d9e7ff, 0xf5e9ffc4e5ffffe7, 0xdeccc8fcbfe9bbff, 0xf1e7ffccdfceeee9, 0xf0c7c2dae8fcf8dd, 0xf2bff5bce5eedadb, 
+	0xdaf0cbf8dfefe5f0, 0xb0ffffc3e6fffffe, 0xe9fff5e1ffe3d2f5, 0xdfd3edddffe5d0c0, 0xc3f2d9ebc2fcdde1, 0xffffd3c4fff8b8cc, 0xf6d6ebfff0bcc8ff, 0xfffcf1d7d2f0f5ff, 
+	0xeae9feddfffdcfff, 0xd0e7d7fbffeed7ff, 0xd5dff6ddf4e1ffff, 0xc8cbdbcbffe1ced7, 0xd3ffe1b3e6b8dffa, 0xdbf1c0e6f1f0dff6, 0xe1f0e6f4bec8e5d3, 0xc2ffe5fdffd3f9da, 
+	0xb0f9befcffe1f2ff, 0xffd9e7ffdde9f1c2, 0xc2ebcbd7d0fadfd6, 0xd9f8b3ccc2c4fff8, 0xe3f0d9fff2cad3ff, 0xcfbceec3ffceb4e5, 0xffffcee3f0dfccf9, 0xfffff4fff1ffe7c7, 
+	0xffffe5dbdfd3f9ff, 0xd2d2e5cef8c0e1ff, 0xe3b7c2fff9ffffff, 0xc8e1eeccf8ebddff, 0xc2c8d9f9f4dfd6d0, 0xd3fff5ffe7dad9ff, 0xd2e5feffbce7cfd3, 0xdaffdfe3e9eecebe, 
+	0xfffccbcac8fff1e6, 0xcff2c2d9f5ebe1ff, 0xddffd5e9e1d6ddc4, 0xe9f8d2e2d7f4f5ff, 0xd5baccfff4ffcbb6, 0xf1d6ccfff1c0cbff, 0xddbcb8d9dae5f1c2, 0xffe2d9cbf6e9f1cc, 
+	0xfcffffced2edc8fd, 0xf6e3ffffc3d9f1ff, 0xe5ffe7f9f4f2f1e7, 0xf1daf2f0ffc0ddf6, 0xe1f8c2dafff0ffed, 0xdfced7f4e6fdf6da, 0xbfb7f4dfeee1ffdf, 0xffe1f8fecbe9fff1, 
+	0xfff4cefffffce3ce, 0xffe6e3f4b7c4d9c3, 0xf6faffd2eaf9f0df, 0xffeaf9edbeeadadb, 0xe7e9fff6bbbbbcfc, 0xd3cedefff8f9ffd9, 0xeae7eed7d7f6dbb7, 0xf6f2c7f2daf9e2d6, 
+	0xe3f2cec8daf6fffd, 0xe1fff9dfe5cef1bb, 0xffffc7e7eaedc0d2, 0xf0d9bcf8bcd0e5ff, 0xfdedffffdae7e6ca, 0xfff1e6f1e7daffe6, 0xfbbcd3ffd6f2ffff, 0xfff4f1f9cfffedc3, 
+	0xf4f6cfb7dadfddd6, 0xded3f4daadffedee, 0xf5fdeedbf1ccd7be, 0xf8d9e9e5c8f4ccff, 0xffdde6daffebffef, 0xe7e1c7daf8ffd2df, 0xd9d2d5ffdfceffff, 0xffeff0f2dff9bcbe, 
+	0xe2dbd6bce9cae3df, 0xdad0ffd9f6feebba, 0xdad7e9f1c6ffe9ce, 0xc0c2dae6c3f6e9fa, 0xd2f8b3f9dffee3f5, 0xc2f2dee3f6b8e3c6, 0xe7d3d3e7f4d9c4e5, 0xcefdf5ffe9f0b7c7, 
+	0xe1ffd7f8e7e7f6ff, 0xe7eef2f5b3eeead7, 0xffffffffddd6fff5, 0xcffff2ebd2fffaff, 0xffe7d2caf1dee1c8, 0xbfdaffdfd3ffe1ff, 0xebe6f4c0baeac8c7, 0xe7cee3dbf0ddb4d0, 
+	0xffd3fbe5ebd6e8ea, 0xffffd5c6e5e6d6eb, 0xdadfd2c0ffedfae5, 0xf8e7fed7ded9ffff, 0xffd2dff9fcfff0e7, 0xe1e1d3f8d0fff6e7, 0xc7eaead9fecbffe3, 0xe9dfdffbd6d6bbaf, 
+	0xf6d2dadaf1c0bef0, 0xfcc7f9cfd6feb8e2, 0xf5ffedf8ffd5e5db, 0xdfd3f0f1c8f6dae6, 0xffd6f9ffffbffeff, 0xcfddf0cbffeaf9ff, 0xcedbcee3e5fff9ff, 0xe2e5f5d6f8e2d2ef, 
+	0xf9d0f4bfdecbd9f8, 0xf9e5e5ffffe3edcb, 0xe7c8ffe5ddeabbdf, 0xc2dfbfe9e5d6e2e2, 0xd5cacccaf6bfffff, 0xbeb8f1d3cfd7edd2, 0xfff0f4d7d3def6fc, 0xd2f2f4ffd3ceebf5, 
+	0xbce3ddd3dae7fcda, 0xe3f4e3e5dce6f2ee, 0xceb4dfe5c8dfffbb, 0xc0eeddf6ddf9e7c4, 0xd3dff4dbdfebeeea, 0xfec4cef1d2fcffe1, 0xe3d7ffb8f0e6e5c8, 0xf0f0e7ffcedbc2e3, 
+	
 };
 
 u64 ice_sokoban_reception_room_0_dl_ice_doukutu_room_1_00007120_Tex_rgba16_ci8[] = {
@@ -127,42 +152,46 @@ u64 ice_sokoban_reception_room_0_dl_ice_doukutu_room_1_00007120_Tex_rgba16_pal_r
 	0xdf39000000000000
 };
 
-u64 ice_sokoban_reception_room_0_dl_ice_doukutu_scene_0000FC10_Tex_i8_i8[] = {
-	0xc7ffcaffddf8eda3, 0xcee2daf5fabac8ee, 0xf2fff6fce1d9e7ff, 0xf5e9ffc4e5ffffe7, 0xdeccc8fcbfe9bbff, 0xf1e7ffccdfceeee9, 0xf0c7c2dae8fcf8dd, 0xf2bff5bce5eedadb, 
-	0xdaf0cbf8dfefe5f0, 0xb0ffffc3e6fffffe, 0xe9fff5e1ffe3d2f5, 0xdfd3edddffe5d0c0, 0xc3f2d9ebc2fcdde1, 0xffffd3c4fff8b8cc, 0xf6d6ebfff0bcc8ff, 0xfffcf1d7d2f0f5ff, 
-	0xeae9feddfffdcfff, 0xd0e7d7fbffeed7ff, 0xd5dff6ddf4e1ffff, 0xc8cbdbcbffe1ced7, 0xd3ffe1b3e6b8dffa, 0xdbf1c0e6f1f0dff6, 0xe1f0e6f4bec8e5d3, 0xc2ffe5fdffd3f9da, 
-	0xb0f9befcffe1f2ff, 0xffd9e7ffdde9f1c2, 0xc2ebcbd7d0fadfd6, 0xd9f8b3ccc2c4fff8, 0xe3f0d9fff2cad3ff, 0xcfbceec3ffceb4e5, 0xffffcee3f0dfccf9, 0xfffff4fff1ffe7c7, 
-	0xffffe5dbdfd3f9ff, 0xd2d2e5cef8c0e1ff, 0xe3b7c2fff9ffffff, 0xc8e1eeccf8ebddff, 0xc2c8d9f9f4dfd6d0, 0xd3fff5ffe7dad9ff, 0xd2e5feffbce7cfd3, 0xdaffdfe3e9eecebe, 
-	0xfffccbcac8fff1e6, 0xcff2c2d9f5ebe1ff, 0xddffd5e9e1d6ddc4, 0xe9f8d2e2d7f4f5ff, 0xd5baccfff4ffcbb6, 0xf1d6ccfff1c0cbff, 0xddbcb8d9dae5f1c2, 0xffe2d9cbf6e9f1cc, 
-	0xfcffffced2edc8fd, 0xf6e3ffffc3d9f1ff, 0xe5ffe7f9f4f2f1e7, 0xf1daf2f0ffc0ddf6, 0xe1f8c2dafff0ffed, 0xdfced7f4e6fdf6da, 0xbfb7f4dfeee1ffdf, 0xffe1f8fecbe9fff1, 
-	0xfff4cefffffce3ce, 0xffe6e3f4b7c4d9c3, 0xf6faffd2eaf9f0df, 0xffeaf9edbeeadadb, 0xe7e9fff6bbbbbcfc, 0xd3cedefff8f9ffd9, 0xeae7eed7d7f6dbb7, 0xf6f2c7f2daf9e2d6, 
-	0xe3f2cec8daf6fffd, 0xe1fff9dfe5cef1bb, 0xffffc7e7eaedc0d2, 0xf0d9bcf8bcd0e5ff, 0xfdedffffdae7e6ca, 0xfff1e6f1e7daffe6, 0xfbbcd3ffd6f2ffff, 0xfff4f1f9cfffedc3, 
-	0xf4f6cfb7dadfddd6, 0xded3f4daadffedee, 0xf5fdeedbf1ccd7be, 0xf8d9e9e5c8f4ccff, 0xffdde6daffebffef, 0xe7e1c7daf8ffd2df, 0xd9d2d5ffdfceffff, 0xffeff0f2dff9bcbe, 
-	0xe2dbd6bce9cae3df, 0xdad0ffd9f6feebba, 0xdad7e9f1c6ffe9ce, 0xc0c2dae6c3f6e9fa, 0xd2f8b3f9dffee3f5, 0xc2f2dee3f6b8e3c6, 0xe7d3d3e7f4d9c4e5, 0xcefdf5ffe9f0b7c7, 
-	0xe1ffd7f8e7e7f6ff, 0xe7eef2f5b3eeead7, 0xffffffffddd6fff5, 0xcffff2ebd2fffaff, 0xffe7d2caf1dee1c8, 0xbfdaffdfd3ffe1ff, 0xebe6f4c0baeac8c7, 0xe7cee3dbf0ddb4d0, 
-	0xffd3fbe5ebd6e8ea, 0xffffd5c6e5e6d6eb, 0xdadfd2c0ffedfae5, 0xf8e7fed7ded9ffff, 0xffd2dff9fcfff0e7, 0xe1e1d3f8d0fff6e7, 0xc7eaead9fecbffe3, 0xe9dfdffbd6d6bbaf, 
-	0xf6d2dadaf1c0bef0, 0xfcc7f9cfd6feb8e2, 0xf5ffedf8ffd5e5db, 0xdfd3f0f1c8f6dae6, 0xffd6f9ffffbffeff, 0xcfddf0cbffeaf9ff, 0xcedbcee3e5fff9ff, 0xe2e5f5d6f8e2d2ef, 
-	0xf9d0f4bfdecbd9f8, 0xf9e5e5ffffe3edcb, 0xe7c8ffe5ddeabbdf, 0xc2dfbfe9e5d6e2e2, 0xd5cacccaf6bfffff, 0xbeb8f1d3cfd7edd2, 0xfff0f4d7d3def6fc, 0xd2f2f4ffd3ceebf5, 
-	0xbce3ddd3dae7fcda, 0xe3f4e3e5dce6f2ee, 0xceb4dfe5c8dfffbb, 0xc0eeddf6ddf9e7c4, 0xd3dff4dbdfebeeea, 0xfec4cef1d2fcffe1, 0xe3d7ffb8f0e6e5c8, 0xf0f0e7ffcedbc2e3, 
-	
+Vtx ice_sokoban_reception_room_0_dl_Floor_005_mesh_layer_Opaque_vtx_cull[8] = {
+	{{ {-480, 0, 120}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-480, 0, 120}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-480, 0, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-480, 0, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {480, 0, 120}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {480, 0, 120}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {480, 0, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {480, 0, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+};
+
+Vtx ice_sokoban_reception_room_0_dl_Floor_005_mesh_layer_Opaque_vtx_0[4] = {
+	{{ {-480, 0, 120}, 0, {-16, 1008}, {0, 127, 0, 255} }},
+	{{ {480, 0, 120}, 0, {1008, 1008}, {0, 127, 0, 255} }},
+	{{ {480, 0, -360}, 0, {1008, -16}, {0, 127, 0, 255} }},
+	{{ {-480, 0, -360}, 0, {-16, -16}, {0, 127, 0, 255} }},
+};
+
+Gfx ice_sokoban_reception_room_0_dl_Floor_005_mesh_layer_Opaque_tri_0[] = {
+	gsSPVertex(ice_sokoban_reception_room_0_dl_Floor_005_mesh_layer_Opaque_vtx_0 + 0, 4, 0),
+	gsSP2Triangles(0, 1, 2, 0, 0, 2, 3, 0),
+	gsSPEndDisplayList(),
 };
 
 Vtx ice_sokoban_reception_room_0_dl_Corridor_ceiling_011_mesh_layer_Opaque_vtx_cull[8] = {
-	{{ {30, -20, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {30, -20, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-30, -20, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-30, -20, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {30, -20, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {30, -20, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-30, -20, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-30, -20, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-30, 100, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-30, 100, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-90, 100, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-90, 100, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-30, 100, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-30, 100, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-90, 100, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-90, 100, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
 };
 
 Vtx ice_sokoban_reception_room_0_dl_Corridor_ceiling_011_mesh_layer_Opaque_vtx_0[4] = {
-	{{ {30, -20, -360}, 0, {-16, 2032}, {0, 129, 0, 255} }},
-	{{ {-30, -20, -360}, 0, {1008, 2032}, {0, 129, 0, 255} }},
-	{{ {-30, -20, -380}, 0, {1008, -16}, {0, 129, 0, 255} }},
-	{{ {30, -20, -380}, 0, {-16, -16}, {0, 129, 0, 255} }},
+	{{ {-30, 100, -360}, 0, {-16, 2032}, {0, 129, 0, 255} }},
+	{{ {-90, 100, -360}, 0, {1008, 2032}, {0, 129, 0, 255} }},
+	{{ {-90, 100, -380}, 0, {1008, -16}, {0, 129, 0, 255} }},
+	{{ {-30, 100, -380}, 0, {-16, -16}, {0, 129, 0, 255} }},
 };
 
 Gfx ice_sokoban_reception_room_0_dl_Corridor_ceiling_011_mesh_layer_Opaque_tri_0[] = {
@@ -172,21 +201,21 @@ Gfx ice_sokoban_reception_room_0_dl_Corridor_ceiling_011_mesh_layer_Opaque_tri_0
 };
 
 Vtx ice_sokoban_reception_room_0_dl_Corridor_floor_011_mesh_layer_Opaque_vtx_cull[8] = {
-	{{ {30, -120, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {30, -120, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-30, -120, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-30, -120, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {30, -120, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {30, -120, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-30, -120, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-30, -120, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-30, 0, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-30, 0, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-90, 0, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-90, 0, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-30, 0, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-30, 0, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-90, 0, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-90, 0, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
 };
 
 Vtx ice_sokoban_reception_room_0_dl_Corridor_floor_011_mesh_layer_Opaque_vtx_0[4] = {
-	{{ {30, -120, -380}, 0, {-16, 1008}, {0, 127, 0, 255} }},
-	{{ {-30, -120, -380}, 0, {1008, 1008}, {0, 127, 0, 255} }},
-	{{ {-30, -120, -360}, 0, {1008, -16}, {0, 127, 0, 255} }},
-	{{ {30, -120, -360}, 0, {-16, -16}, {0, 127, 0, 255} }},
+	{{ {-30, 0, -380}, 0, {-16, 1008}, {0, 127, 0, 255} }},
+	{{ {-90, 0, -380}, 0, {1008, 1008}, {0, 127, 0, 255} }},
+	{{ {-90, 0, -360}, 0, {1008, -16}, {0, 127, 0, 255} }},
+	{{ {-30, 0, -360}, 0, {-16, -16}, {0, 127, 0, 255} }},
 };
 
 Gfx ice_sokoban_reception_room_0_dl_Corridor_floor_011_mesh_layer_Opaque_tri_0[] = {
@@ -196,21 +225,21 @@ Gfx ice_sokoban_reception_room_0_dl_Corridor_floor_011_mesh_layer_Opaque_tri_0[]
 };
 
 Vtx ice_sokoban_reception_room_0_dl_Corridor_wall_021_mesh_layer_Opaque_vtx_cull[8] = {
-	{{ {30, -120, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {30, -20, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {30, -20, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {30, -120, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {30, -120, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {30, -20, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {30, -20, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {30, -120, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-30, 0, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-30, 100, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-30, 100, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-30, 0, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-30, 0, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-30, 100, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-30, 100, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-30, 0, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
 };
 
 Vtx ice_sokoban_reception_room_0_dl_Corridor_wall_021_mesh_layer_Opaque_vtx_0[4] = {
-	{{ {30, -20, -380}, 0, {-16, 2032}, {129, 0, 0, 255} }},
-	{{ {30, -120, -380}, 0, {1008, 2032}, {129, 0, 0, 255} }},
-	{{ {30, -120, -360}, 0, {1008, -16}, {129, 0, 0, 255} }},
-	{{ {30, -20, -360}, 0, {-16, -16}, {129, 0, 0, 255} }},
+	{{ {-30, 100, -380}, 0, {-16, 2032}, {129, 0, 0, 255} }},
+	{{ {-30, 0, -380}, 0, {1008, 2032}, {129, 0, 0, 255} }},
+	{{ {-30, 0, -360}, 0, {1008, -16}, {129, 0, 0, 255} }},
+	{{ {-30, 100, -360}, 0, {-16, -16}, {129, 0, 0, 255} }},
 };
 
 Gfx ice_sokoban_reception_room_0_dl_Corridor_wall_021_mesh_layer_Opaque_tri_0[] = {
@@ -220,21 +249,21 @@ Gfx ice_sokoban_reception_room_0_dl_Corridor_wall_021_mesh_layer_Opaque_tri_0[] 
 };
 
 Vtx ice_sokoban_reception_room_0_dl_Corridor_wall_022_mesh_layer_Opaque_vtx_cull[8] = {
-	{{ {-30, -120, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-30, -20, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-30, -20, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-30, -120, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-30, -120, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-30, -20, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-30, -20, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-30, -120, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-90, 0, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-90, 100, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-90, 100, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-90, 0, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-90, 0, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-90, 100, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-90, 100, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-90, 0, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
 };
 
 Vtx ice_sokoban_reception_room_0_dl_Corridor_wall_022_mesh_layer_Opaque_vtx_0[4] = {
-	{{ {-30, -120, -380}, 0, {-16, 2032}, {127, 0, 0, 255} }},
-	{{ {-30, -20, -380}, 0, {1008, 2032}, {127, 0, 0, 255} }},
-	{{ {-30, -20, -360}, 0, {1008, -16}, {127, 0, 0, 255} }},
-	{{ {-30, -120, -360}, 0, {-16, -16}, {127, 0, 0, 255} }},
+	{{ {-90, 0, -380}, 0, {-16, 2032}, {127, 0, 0, 255} }},
+	{{ {-90, 100, -380}, 0, {1008, 2032}, {127, 0, 0, 255} }},
+	{{ {-90, 100, -360}, 0, {1008, -16}, {127, 0, 0, 255} }},
+	{{ {-90, 0, -360}, 0, {-16, -16}, {127, 0, 0, 255} }},
 };
 
 Gfx ice_sokoban_reception_room_0_dl_Corridor_wall_022_mesh_layer_Opaque_tri_0[] = {
@@ -243,51 +272,163 @@ Gfx ice_sokoban_reception_room_0_dl_Corridor_wall_022_mesh_layer_Opaque_tri_0[] 
 	gsSPEndDisplayList(),
 };
 
-Vtx ice_sokoban_reception_room_0_dl_Exit_mesh_layer_Opaque_vtx_cull[8] = {
-	{{ {-60, -120, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-60, -120, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-60, -120, -480}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-60, -120, -480}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {60, -120, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {60, -120, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {60, -120, -480}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {60, -120, -480}, 0, {0, 0}, {0, 0, 0, 0} }},
+Vtx ice_sokoban_reception_room_0_dl_Exit_Basic_Principles_mesh_layer_Opaque_vtx_cull[8] = {
+	{{ {-120, 0, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-120, 0, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-120, 0, -480}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-120, 0, -480}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {0, 0, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {0, 0, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {0, 0, -480}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {0, 0, -480}, 0, {0, 0}, {0, 0, 0, 0} }},
 };
 
-Vtx ice_sokoban_reception_room_0_dl_Exit_mesh_layer_Opaque_vtx_0[4] = {
-	{{ {-60, -120, -360}, 0, {-16, 1008}, {0, 127, 0, 255} }},
-	{{ {60, -120, -360}, 0, {1008, 1008}, {0, 127, 0, 255} }},
-	{{ {60, -120, -480}, 0, {1008, -16}, {0, 127, 0, 255} }},
-	{{ {-60, -120, -480}, 0, {-16, -16}, {0, 127, 0, 255} }},
+Vtx ice_sokoban_reception_room_0_dl_Exit_Basic_Principles_mesh_layer_Opaque_vtx_0[4] = {
+	{{ {-120, 0, -360}, 0, {-16, 1008}, {0, 127, 0, 255} }},
+	{{ {0, 0, -360}, 0, {1008, 1008}, {0, 127, 0, 255} }},
+	{{ {0, 0, -480}, 0, {1008, -16}, {0, 127, 0, 255} }},
+	{{ {-120, 0, -480}, 0, {-16, -16}, {0, 127, 0, 255} }},
 };
 
-Gfx ice_sokoban_reception_room_0_dl_Exit_mesh_layer_Opaque_tri_0[] = {
-	gsSPVertex(ice_sokoban_reception_room_0_dl_Exit_mesh_layer_Opaque_vtx_0 + 0, 4, 0),
+Gfx ice_sokoban_reception_room_0_dl_Exit_Basic_Principles_mesh_layer_Opaque_tri_0[] = {
+	gsSPVertex(ice_sokoban_reception_room_0_dl_Exit_Basic_Principles_mesh_layer_Opaque_vtx_0 + 0, 4, 0),
 	gsSP2Triangles(0, 1, 2, 0, 0, 2, 3, 0),
 	gsSPEndDisplayList(),
 };
 
-Vtx ice_sokoban_reception_room_0_dl_Floor_005_mesh_layer_Opaque_vtx_cull[8] = {
-	{{ {-120, -120, 120}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-120, -120, 120}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-120, -120, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-120, -120, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {840, -120, 120}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {840, -120, 120}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {840, -120, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {840, -120, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+Vtx ice_sokoban_reception_room_0_dl_Corridor_ceiling_001_mesh_layer_Opaque_vtx_cull[8] = {
+	{{ {90, 100, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {90, 100, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {30, 100, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {30, 100, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {90, 100, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {90, 100, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {30, 100, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {30, 100, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
 };
 
-Vtx ice_sokoban_reception_room_0_dl_Floor_005_mesh_layer_Opaque_vtx_0[4] = {
-	{{ {-120, -120, 120}, 0, {-16, 1008}, {0, 127, 0, 255} }},
-	{{ {840, -120, 120}, 0, {1008, 1008}, {0, 127, 0, 255} }},
-	{{ {840, -120, -360}, 0, {1008, -16}, {0, 127, 0, 255} }},
-	{{ {-120, -120, -360}, 0, {-16, -16}, {0, 127, 0, 255} }},
+Vtx ice_sokoban_reception_room_0_dl_Corridor_ceiling_001_mesh_layer_Opaque_vtx_0[4] = {
+	{{ {90, 100, -360}, 0, {-16, 2032}, {0, 129, 0, 255} }},
+	{{ {30, 100, -360}, 0, {1008, 2032}, {0, 129, 0, 255} }},
+	{{ {30, 100, -380}, 0, {1008, -16}, {0, 129, 0, 255} }},
+	{{ {90, 100, -380}, 0, {-16, -16}, {0, 129, 0, 255} }},
 };
 
-Gfx ice_sokoban_reception_room_0_dl_Floor_005_mesh_layer_Opaque_tri_0[] = {
-	gsSPVertex(ice_sokoban_reception_room_0_dl_Floor_005_mesh_layer_Opaque_vtx_0 + 0, 4, 0),
+Gfx ice_sokoban_reception_room_0_dl_Corridor_ceiling_001_mesh_layer_Opaque_tri_0[] = {
+	gsSPVertex(ice_sokoban_reception_room_0_dl_Corridor_ceiling_001_mesh_layer_Opaque_vtx_0 + 0, 4, 0),
 	gsSP2Triangles(0, 1, 2, 0, 0, 2, 3, 0),
+	gsSPEndDisplayList(),
+};
+
+Vtx ice_sokoban_reception_room_0_dl_Corridor_floor_001_mesh_layer_Opaque_vtx_cull[8] = {
+	{{ {90, 0, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {90, 0, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {30, 0, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {30, 0, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {90, 0, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {90, 0, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {30, 0, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {30, 0, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
+};
+
+Vtx ice_sokoban_reception_room_0_dl_Corridor_floor_001_mesh_layer_Opaque_vtx_0[4] = {
+	{{ {90, 0, -380}, 0, {-16, 1008}, {0, 127, 0, 255} }},
+	{{ {30, 0, -380}, 0, {1008, 1008}, {0, 127, 0, 255} }},
+	{{ {30, 0, -360}, 0, {1008, -16}, {0, 127, 0, 255} }},
+	{{ {90, 0, -360}, 0, {-16, -16}, {0, 127, 0, 255} }},
+};
+
+Gfx ice_sokoban_reception_room_0_dl_Corridor_floor_001_mesh_layer_Opaque_tri_0[] = {
+	gsSPVertex(ice_sokoban_reception_room_0_dl_Corridor_floor_001_mesh_layer_Opaque_vtx_0 + 0, 4, 0),
+	gsSP2Triangles(0, 1, 2, 0, 0, 2, 3, 0),
+	gsSPEndDisplayList(),
+};
+
+Vtx ice_sokoban_reception_room_0_dl_Corridor_wall_001_mesh_layer_Opaque_vtx_cull[8] = {
+	{{ {90, 0, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {90, 100, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {90, 100, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {90, 0, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {90, 0, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {90, 100, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {90, 100, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {90, 0, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
+};
+
+Vtx ice_sokoban_reception_room_0_dl_Corridor_wall_001_mesh_layer_Opaque_vtx_0[4] = {
+	{{ {90, 100, -380}, 0, {-16, 2032}, {129, 0, 0, 255} }},
+	{{ {90, 0, -380}, 0, {1008, 2032}, {129, 0, 0, 255} }},
+	{{ {90, 0, -360}, 0, {1008, -16}, {129, 0, 0, 255} }},
+	{{ {90, 100, -360}, 0, {-16, -16}, {129, 0, 0, 255} }},
+};
+
+Gfx ice_sokoban_reception_room_0_dl_Corridor_wall_001_mesh_layer_Opaque_tri_0[] = {
+	gsSPVertex(ice_sokoban_reception_room_0_dl_Corridor_wall_001_mesh_layer_Opaque_vtx_0 + 0, 4, 0),
+	gsSP2Triangles(0, 1, 2, 0, 0, 2, 3, 0),
+	gsSPEndDisplayList(),
+};
+
+Vtx ice_sokoban_reception_room_0_dl_Corridor_wall_002_mesh_layer_Opaque_vtx_cull[8] = {
+	{{ {30, 0, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {30, 100, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {30, 100, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {30, 0, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {30, 0, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {30, 100, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {30, 100, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {30, 0, -380}, 0, {0, 0}, {0, 0, 0, 0} }},
+};
+
+Vtx ice_sokoban_reception_room_0_dl_Corridor_wall_002_mesh_layer_Opaque_vtx_0[4] = {
+	{{ {30, 0, -380}, 0, {-16, 2032}, {127, 0, 0, 255} }},
+	{{ {30, 100, -380}, 0, {1008, 2032}, {127, 0, 0, 255} }},
+	{{ {30, 100, -360}, 0, {1008, -16}, {127, 0, 0, 255} }},
+	{{ {30, 0, -360}, 0, {-16, -16}, {127, 0, 0, 255} }},
+};
+
+Gfx ice_sokoban_reception_room_0_dl_Corridor_wall_002_mesh_layer_Opaque_tri_0[] = {
+	gsSPVertex(ice_sokoban_reception_room_0_dl_Corridor_wall_002_mesh_layer_Opaque_vtx_0 + 0, 4, 0),
+	gsSP2Triangles(0, 1, 2, 0, 0, 2, 3, 0),
+	gsSPEndDisplayList(),
+};
+
+Vtx ice_sokoban_reception_room_0_dl_Exit_Test_Scene_mesh_layer_Opaque_vtx_cull[8] = {
+	{{ {0, 0, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {0, 0, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {0, 0, -480}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {0, 0, -480}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {120, 0, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {120, 0, -360}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {120, 0, -480}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {120, 0, -480}, 0, {0, 0}, {0, 0, 0, 0} }},
+};
+
+Vtx ice_sokoban_reception_room_0_dl_Exit_Test_Scene_mesh_layer_Opaque_vtx_0[4] = {
+	{{ {0, 0, -360}, 0, {-16, 1008}, {0, 127, 0, 255} }},
+	{{ {120, 0, -360}, 0, {1008, 1008}, {0, 127, 0, 255} }},
+	{{ {120, 0, -480}, 0, {1008, -16}, {0, 127, 0, 255} }},
+	{{ {0, 0, -480}, 0, {-16, -16}, {0, 127, 0, 255} }},
+};
+
+Gfx ice_sokoban_reception_room_0_dl_Exit_Test_Scene_mesh_layer_Opaque_tri_0[] = {
+	gsSPVertex(ice_sokoban_reception_room_0_dl_Exit_Test_Scene_mesh_layer_Opaque_vtx_0 + 0, 4, 0),
+	gsSP2Triangles(0, 1, 2, 0, 0, 2, 3, 0),
+	gsSPEndDisplayList(),
+};
+
+Gfx mat_ice_sokoban_reception_room_0_dl_Walking_floor_layerOpaque[] = {
+	gsSPLoadGeometryMode(G_CULL_BACK | G_FOG | G_LIGHTING | G_SHADE | G_SHADING_SMOOTH | G_ZBUFFER),
+	gsDPPipeSync(),
+	gsDPSetCombineLERP(TEXEL0, 0, SHADE, 0, 0, 0, 0, 1, COMBINED, 0, PRIMITIVE, 0, 0, 0, 0, COMBINED),
+	gsSPSetOtherMode(G_SETOTHERMODE_H, 4, 20, G_AD_NOISE | G_CD_MAGICSQ | G_CK_NONE | G_CYC_2CYCLE | G_PM_NPRIMITIVE | G_TC_FILT | G_TD_CLAMP | G_TF_BILERP | G_TL_TILE | G_TP_PERSP | G_TT_NONE),
+	gsSPSetOtherMode(G_SETOTHERMODE_L, 0, 32, G_AC_NONE | G_RM_AA_ZB_OPA_SURF2 | G_RM_FOG_SHADE_A | G_ZS_PIXEL),
+	gsSPTexture(65535, 65535, 0, 0, 1),
+	gsDPSetPrimColor(0, 0, 255, 255, 255, 255),
+	gsDPSetTextureImage(G_IM_FMT_I, G_IM_SIZ_8b_LOAD_BLOCK, 1, ice_sokoban_reception_room_0_dl_ice_doukutu_scene_0000FC10_Tex_i8_i8),
+	gsDPSetTile(G_IM_FMT_I, G_IM_SIZ_8b_LOAD_BLOCK, 0, 0, 7, 0, G_TX_WRAP | G_TX_NOMIRROR, 0, 0, G_TX_WRAP | G_TX_NOMIRROR, 0, 0),
+	gsDPLoadBlock(7, 0, 0, 511, 512),
+	gsDPSetTile(G_IM_FMT_I, G_IM_SIZ_8b, 4, 0, 0, 0, G_TX_WRAP | G_TX_NOMIRROR, 5, 0, G_TX_WRAP | G_TX_NOMIRROR, 5, 0),
+	gsDPSetTileSize(0, 0, 0, 124, 124),
 	gsSPEndDisplayList(),
 };
 
@@ -310,23 +451,7 @@ Gfx mat_ice_sokoban_reception_room_0_dl_Ledge_layerOpaque[] = {
 	gsSPEndDisplayList(),
 };
 
-Gfx mat_ice_sokoban_reception_room_0_dl_Walking_floor_layerOpaque[] = {
-	gsSPLoadGeometryMode(G_CULL_BACK | G_FOG | G_LIGHTING | G_SHADE | G_SHADING_SMOOTH | G_ZBUFFER),
-	gsDPPipeSync(),
-	gsDPSetCombineLERP(TEXEL0, 0, SHADE, 0, 0, 0, 0, 1, COMBINED, 0, PRIMITIVE, 0, 0, 0, 0, COMBINED),
-	gsSPSetOtherMode(G_SETOTHERMODE_H, 4, 20, G_AD_NOISE | G_CD_MAGICSQ | G_CK_NONE | G_CYC_2CYCLE | G_PM_NPRIMITIVE | G_TC_FILT | G_TD_CLAMP | G_TF_BILERP | G_TL_TILE | G_TP_PERSP | G_TT_NONE),
-	gsSPSetOtherMode(G_SETOTHERMODE_L, 0, 32, G_AC_NONE | G_RM_AA_ZB_OPA_SURF2 | G_RM_FOG_SHADE_A | G_ZS_PIXEL),
-	gsSPTexture(65535, 65535, 0, 0, 1),
-	gsDPSetPrimColor(0, 0, 255, 255, 255, 255),
-	gsDPSetTextureImage(G_IM_FMT_I, G_IM_SIZ_8b_LOAD_BLOCK, 1, ice_sokoban_reception_room_0_dl_ice_doukutu_scene_0000FC10_Tex_i8_i8),
-	gsDPSetTile(G_IM_FMT_I, G_IM_SIZ_8b_LOAD_BLOCK, 0, 0, 7, 0, G_TX_WRAP | G_TX_NOMIRROR, 0, 0, G_TX_WRAP | G_TX_NOMIRROR, 0, 0),
-	gsDPLoadBlock(7, 0, 0, 511, 512),
-	gsDPSetTile(G_IM_FMT_I, G_IM_SIZ_8b, 4, 0, 0, 0, G_TX_WRAP | G_TX_NOMIRROR, 5, 0, G_TX_WRAP | G_TX_NOMIRROR, 5, 0),
-	gsDPSetTileSize(0, 0, 0, 124, 124),
-	gsSPEndDisplayList(),
-};
-
-Gfx mat_ice_sokoban_reception_room_0_dl_exit_trials_01_10_layerOpaque[] = {
+Gfx mat_ice_sokoban_reception_room_0_dl_Exit_Basic_Principles_layerOpaque[] = {
 	gsSPLoadGeometryMode(G_CULL_BACK | G_FOG | G_LIGHTING | G_SHADE | G_SHADING_SMOOTH | G_ZBUFFER),
 	gsDPPipeSync(),
 	gsDPSetCombineLERP(0, 0, 0, SHADE, 0, 0, 0, 1, COMBINED, 0, PRIMITIVE, 0, 0, 0, 0, COMBINED),
@@ -334,6 +459,27 @@ Gfx mat_ice_sokoban_reception_room_0_dl_exit_trials_01_10_layerOpaque[] = {
 	gsSPSetOtherMode(G_SETOTHERMODE_L, 0, 32, G_AC_NONE | G_RM_AA_ZB_OPA_SURF2 | G_RM_FOG_SHADE_A | G_ZS_PIXEL),
 	gsSPTexture(65535, 65535, 0, 0, 1),
 	gsDPSetPrimColor(0, 0, 255, 255, 255, 255),
+	gsSPEndDisplayList(),
+};
+
+Gfx mat_ice_sokoban_reception_room_0_dl_Exit_Zoraban_Test_Scene_layerOpaque[] = {
+	gsSPLoadGeometryMode(G_CULL_BACK | G_FOG | G_LIGHTING | G_SHADE | G_SHADING_SMOOTH | G_ZBUFFER),
+	gsDPPipeSync(),
+	gsDPSetCombineLERP(0, 0, 0, SHADE, 0, 0, 0, 1, COMBINED, 0, PRIMITIVE, 0, 0, 0, 0, COMBINED),
+	gsSPSetOtherMode(G_SETOTHERMODE_H, 4, 20, G_AD_NOISE | G_CD_MAGICSQ | G_CK_NONE | G_CYC_2CYCLE | G_PM_NPRIMITIVE | G_TC_FILT | G_TD_CLAMP | G_TF_BILERP | G_TL_TILE | G_TP_PERSP | G_TT_NONE),
+	gsSPSetOtherMode(G_SETOTHERMODE_L, 0, 32, G_AC_NONE | G_RM_AA_ZB_OPA_SURF2 | G_RM_FOG_SHADE_A | G_ZS_PIXEL),
+	gsSPTexture(65535, 65535, 0, 0, 1),
+	gsDPSetPrimColor(0, 0, 255, 255, 255, 255),
+	gsSPEndDisplayList(),
+};
+
+Gfx ice_sokoban_reception_room_0_dl_Floor_005_mesh_layer_Opaque[] = {
+	gsSPClearGeometryMode(G_LIGHTING),
+	gsSPVertex(ice_sokoban_reception_room_0_dl_Floor_005_mesh_layer_Opaque_vtx_cull + 0, 8, 0),
+	gsSPSetGeometryMode(G_LIGHTING),
+	gsSPCullDisplayList(0, 7),
+	gsSPDisplayList(mat_ice_sokoban_reception_room_0_dl_Walking_floor_layerOpaque),
+	gsSPDisplayList(ice_sokoban_reception_room_0_dl_Floor_005_mesh_layer_Opaque_tri_0),
 	gsSPEndDisplayList(),
 };
 
@@ -377,23 +523,63 @@ Gfx ice_sokoban_reception_room_0_dl_Corridor_wall_022_mesh_layer_Opaque[] = {
 	gsSPEndDisplayList(),
 };
 
-Gfx ice_sokoban_reception_room_0_dl_Exit_mesh_layer_Opaque[] = {
+Gfx ice_sokoban_reception_room_0_dl_Exit_Basic_Principles_mesh_layer_Opaque[] = {
 	gsSPClearGeometryMode(G_LIGHTING),
-	gsSPVertex(ice_sokoban_reception_room_0_dl_Exit_mesh_layer_Opaque_vtx_cull + 0, 8, 0),
+	gsSPVertex(ice_sokoban_reception_room_0_dl_Exit_Basic_Principles_mesh_layer_Opaque_vtx_cull + 0, 8, 0),
 	gsSPSetGeometryMode(G_LIGHTING),
 	gsSPCullDisplayList(0, 7),
-	gsSPDisplayList(mat_ice_sokoban_reception_room_0_dl_exit_trials_01_10_layerOpaque),
-	gsSPDisplayList(ice_sokoban_reception_room_0_dl_Exit_mesh_layer_Opaque_tri_0),
+	gsSPDisplayList(mat_ice_sokoban_reception_room_0_dl_Exit_Basic_Principles_layerOpaque),
+	gsSPDisplayList(ice_sokoban_reception_room_0_dl_Exit_Basic_Principles_mesh_layer_Opaque_tri_0),
 	gsSPEndDisplayList(),
 };
 
-Gfx ice_sokoban_reception_room_0_dl_Floor_005_mesh_layer_Opaque[] = {
+Gfx ice_sokoban_reception_room_0_dl_Corridor_ceiling_001_mesh_layer_Opaque[] = {
 	gsSPClearGeometryMode(G_LIGHTING),
-	gsSPVertex(ice_sokoban_reception_room_0_dl_Floor_005_mesh_layer_Opaque_vtx_cull + 0, 8, 0),
+	gsSPVertex(ice_sokoban_reception_room_0_dl_Corridor_ceiling_001_mesh_layer_Opaque_vtx_cull + 0, 8, 0),
+	gsSPSetGeometryMode(G_LIGHTING),
+	gsSPCullDisplayList(0, 7),
+	gsSPDisplayList(mat_ice_sokoban_reception_room_0_dl_Ledge_layerOpaque),
+	gsSPDisplayList(ice_sokoban_reception_room_0_dl_Corridor_ceiling_001_mesh_layer_Opaque_tri_0),
+	gsSPEndDisplayList(),
+};
+
+Gfx ice_sokoban_reception_room_0_dl_Corridor_floor_001_mesh_layer_Opaque[] = {
+	gsSPClearGeometryMode(G_LIGHTING),
+	gsSPVertex(ice_sokoban_reception_room_0_dl_Corridor_floor_001_mesh_layer_Opaque_vtx_cull + 0, 8, 0),
 	gsSPSetGeometryMode(G_LIGHTING),
 	gsSPCullDisplayList(0, 7),
 	gsSPDisplayList(mat_ice_sokoban_reception_room_0_dl_Walking_floor_layerOpaque),
-	gsSPDisplayList(ice_sokoban_reception_room_0_dl_Floor_005_mesh_layer_Opaque_tri_0),
+	gsSPDisplayList(ice_sokoban_reception_room_0_dl_Corridor_floor_001_mesh_layer_Opaque_tri_0),
+	gsSPEndDisplayList(),
+};
+
+Gfx ice_sokoban_reception_room_0_dl_Corridor_wall_001_mesh_layer_Opaque[] = {
+	gsSPClearGeometryMode(G_LIGHTING),
+	gsSPVertex(ice_sokoban_reception_room_0_dl_Corridor_wall_001_mesh_layer_Opaque_vtx_cull + 0, 8, 0),
+	gsSPSetGeometryMode(G_LIGHTING),
+	gsSPCullDisplayList(0, 7),
+	gsSPDisplayList(mat_ice_sokoban_reception_room_0_dl_Ledge_layerOpaque),
+	gsSPDisplayList(ice_sokoban_reception_room_0_dl_Corridor_wall_001_mesh_layer_Opaque_tri_0),
+	gsSPEndDisplayList(),
+};
+
+Gfx ice_sokoban_reception_room_0_dl_Corridor_wall_002_mesh_layer_Opaque[] = {
+	gsSPClearGeometryMode(G_LIGHTING),
+	gsSPVertex(ice_sokoban_reception_room_0_dl_Corridor_wall_002_mesh_layer_Opaque_vtx_cull + 0, 8, 0),
+	gsSPSetGeometryMode(G_LIGHTING),
+	gsSPCullDisplayList(0, 7),
+	gsSPDisplayList(mat_ice_sokoban_reception_room_0_dl_Ledge_layerOpaque),
+	gsSPDisplayList(ice_sokoban_reception_room_0_dl_Corridor_wall_002_mesh_layer_Opaque_tri_0),
+	gsSPEndDisplayList(),
+};
+
+Gfx ice_sokoban_reception_room_0_dl_Exit_Test_Scene_mesh_layer_Opaque[] = {
+	gsSPClearGeometryMode(G_LIGHTING),
+	gsSPVertex(ice_sokoban_reception_room_0_dl_Exit_Test_Scene_mesh_layer_Opaque_vtx_cull + 0, 8, 0),
+	gsSPSetGeometryMode(G_LIGHTING),
+	gsSPCullDisplayList(0, 7),
+	gsSPDisplayList(mat_ice_sokoban_reception_room_0_dl_Exit_Zoraban_Test_Scene_layerOpaque),
+	gsSPDisplayList(ice_sokoban_reception_room_0_dl_Exit_Test_Scene_mesh_layer_Opaque_tri_0),
 	gsSPEndDisplayList(),
 };
 

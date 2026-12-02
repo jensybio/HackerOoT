@@ -1,0 +1,343 @@
+#ifndef ZORABAN_TEST_SCENE_H
+#define ZORABAN_TEST_SCENE_H
+
+#include "ultra64.h"
+#include "romfile.h"
+#include "array_count.h"
+#include "sequence.h"
+#include "actor_profile.h"
+#include "bgcheck.h"
+#include "camera.h"
+#include "cutscene.h"
+#include "cutscene_commands.h"
+#include "environment.h"
+#include "z_math.h"
+#include "object.h"
+#include "ocarina.h"
+#include "path.h"
+#include "player.h"
+#include "room.h"
+#include "scene.h"
+#include "skybox.h"
+#include "event_manager.h"
+#include "animated_materials.h"
+#include "save.h"
+
+// For older decomp versions
+#ifndef SCENE_CMD_PLAYER_ENTRY_LIST
+#define SCENE_CMD_PLAYER_ENTRY_LIST(length, playerEntryList) \
+    { SCENE_CMD_ID_SPAWN_LIST, length, CMD_PTR(playerEntryList) }
+#undef SCENE_CMD_SPAWN_LIST
+#define SCENE_CMD_SPAWN_LIST(spawnList) \
+    { SCENE_CMD_ID_ENTRANCE_LIST, 0, CMD_PTR(spawnList) }
+#endif
+
+#ifndef BLEND_RATE_AND_FOG_NEAR
+#define BLEND_RATE_AND_FOG_NEAR(blendRate, fogNear) (s16)((((blendRate) / 4) << 10) | (fogNear))
+#endif
+
+// Animated Materials requires the segment number to be offset by 7
+#ifndef MATERIAL_SEGMENT_NUM
+#define MATERIAL_SEGMENT_NUM(n) ((n) - 7)
+#endif
+
+// The last entry also requires to be a negative number
+#ifndef LAST_MATERIAL_SEGMENT_NUM
+#define LAST_MATERIAL_SEGMENT_NUM(n) -MATERIAL_SEGMENT_NUM(n)
+#endif
+
+extern SceneCmd zoraban_test_scene_header00[];
+extern RomFile zoraban_test_scene_roomList[];
+extern u8 _zoraban_test_room_0SegmentRomStart[];
+extern u8 _zoraban_test_room_0SegmentRomEnd[];
+extern u8 _zoraban_test_room_1SegmentRomStart[];
+extern u8 _zoraban_test_room_1SegmentRomEnd[];
+extern ActorEntry zoraban_test_scene_header00_playerEntryList[];
+extern Spawn zoraban_test_scene_header00_entranceList[];
+extern TransitionActorEntry zoraban_test_scene_header00_transitionActors[];
+extern s16 zoraban_test_scene_header00_exitList[2];
+extern EnvLightSettings zoraban_test_scene_header00_lightSettings[1];
+#if ENABLE_ANIMATED_MATERIALS
+extern AnimatedMatTexScrollParams zoraban_test_scene_header00_AnimMatTwoTexScrollParams_00[];
+extern AnimatedMaterial zoraban_test_scene_header00_AnimMat[];
+#endif
+extern BgCamInfo zoraban_test_scene_bgCamInfo[];
+extern SurfaceType zoraban_test_scene_polygonTypes[8];
+extern Vec3s zoraban_test_scene_vertices[366];
+extern CollisionPoly zoraban_test_scene_polygons[608];
+extern CollisionHeader zoraban_test_scene_collisionHeader;
+extern u64 zoraban_test_room_0_dl_ice_doukutu_scene_0000FC10_Tex_i8_i8[];
+extern u64 zoraban_test_room_0_dl_ice_doukutu_room_1_00007120_Tex_rgba16_ci8[];
+extern u64 zoraban_test_room_0_dl_ice_doukutu_room_1_00007120_Tex_rgba16_pal_rgba16[];
+extern u64 zoraban_test_room_0_dl_ice_doukutu_room_5_00007488_Tex_i8_i8[];
+extern u64 zoraban_test_room_0_dl_ice_doukutu_room_7_000040E8_Tex_i8_i8[];
+extern Gfx mat_zoraban_test_room_0_dl_Ceilings_layerOpaque[];
+extern Gfx mat_zoraban_test_room_0_dl_Walking_floor_layerOpaque[];
+extern Gfx mat_zoraban_test_room_0_dl_Ledge_layerOpaque[];
+extern Gfx mat_zoraban_test_room_0_dl_Fog_layerTransparent[];
+extern Gfx mat_zoraban_test_room_0_dl_Walls_layerOpaque[];
+extern SceneCmd zoraban_test_room_0_header00[];
+extern s16 zoraban_test_room_0_header00_objectList[];
+extern ActorEntry zoraban_test_room_0_header00_actorList[];
+extern Gfx zoraban_test_room_0_shapeHeader_entry_0_opaque[];
+extern Gfx zoraban_test_room_0_shapeHeader_entry_0_transparent[];
+extern u64 zoraban_test_room_0_dl_ice_doukutu_room_9_00007650_Tex_rgba16_ci8[];
+extern u64 zoraban_test_room_0_dl_ice_doukutu_room_9_00007650_Tex_rgba16_pal_rgba16[];
+extern Vtx zoraban_test_room_0_dl_Ceiling_011_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Ceiling_011_mesh_layer_Opaque_vtx_0[4];
+extern Gfx zoraban_test_room_0_dl_Ceiling_011_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_0_dl_Floor_009_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Floor_009_mesh_layer_Opaque_vtx_0[60];
+extern Gfx zoraban_test_room_0_dl_Floor_009_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_0_dl_Floor_009_mesh_layer_Opaque_vtx_1[8];
+extern Gfx zoraban_test_room_0_dl_Floor_009_mesh_layer_Opaque_tri_1[];
+extern Vtx zoraban_test_room_0_dl_Floor_009_mesh_layer_Opaque_vtx_2[70];
+extern Gfx zoraban_test_room_0_dl_Floor_009_mesh_layer_Opaque_tri_2[];
+extern Vtx zoraban_test_room_0_dl_Fog_009_mesh_layer_Transparent_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Fog_009_mesh_layer_Transparent_vtx_0[4];
+extern Gfx zoraban_test_room_0_dl_Fog_009_mesh_layer_Transparent_tri_0[];
+extern Vtx zoraban_test_room_0_dl_Wall_with_door_hole_011_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Wall_with_door_hole_011_mesh_layer_Opaque_vtx_0[12];
+extern Gfx zoraban_test_room_0_dl_Wall_with_door_hole_011_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_0_dl_Wall_with_door_hole_012_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Wall_with_door_hole_012_mesh_layer_Opaque_vtx_0[12];
+extern Gfx zoraban_test_room_0_dl_Wall_with_door_hole_012_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_0_dl_Wall_013_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Wall_013_mesh_layer_Opaque_vtx_0[6];
+extern Gfx zoraban_test_room_0_dl_Wall_013_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_0_dl_Wall_014_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Wall_014_mesh_layer_Opaque_vtx_0[6];
+extern Gfx zoraban_test_room_0_dl_Wall_014_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_0_dl_Ceiling_013_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Ceiling_013_mesh_layer_Opaque_vtx_0[56];
+extern Gfx zoraban_test_room_0_dl_Ceiling_013_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_0_dl_Floor_010_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Floor_010_mesh_layer_Opaque_vtx_0[60];
+extern Gfx zoraban_test_room_0_dl_Floor_010_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_0_dl_Floor_010_mesh_layer_Opaque_vtx_1[6];
+extern Gfx zoraban_test_room_0_dl_Floor_010_mesh_layer_Opaque_tri_1[];
+extern Vtx zoraban_test_room_0_dl_Floor_010_mesh_layer_Opaque_vtx_2[68];
+extern Gfx zoraban_test_room_0_dl_Floor_010_mesh_layer_Opaque_tri_2[];
+extern Vtx zoraban_test_room_0_dl_Fog_014_mesh_layer_Transparent_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Fog_014_mesh_layer_Transparent_vtx_0[4];
+extern Gfx zoraban_test_room_0_dl_Fog_014_mesh_layer_Transparent_tri_0[];
+extern Vtx zoraban_test_room_0_dl_Wall_with_door_hole_014_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Wall_with_door_hole_014_mesh_layer_Opaque_vtx_0[12];
+extern Gfx zoraban_test_room_0_dl_Wall_with_door_hole_014_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_0_dl_Wall_with_door_hole_015_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Wall_with_door_hole_015_mesh_layer_Opaque_vtx_0[12];
+extern Gfx zoraban_test_room_0_dl_Wall_with_door_hole_015_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_0_dl_Wall_018_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Wall_018_mesh_layer_Opaque_vtx_0[6];
+extern Gfx zoraban_test_room_0_dl_Wall_018_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_0_dl_Wall_019_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Wall_019_mesh_layer_Opaque_vtx_0[6];
+extern Gfx zoraban_test_room_0_dl_Wall_019_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_0_dl_Door_frame_ceiling_012_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Door_frame_ceiling_012_mesh_layer_Opaque_vtx_0[4];
+extern Gfx zoraban_test_room_0_dl_Door_frame_ceiling_012_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_0_dl_Door_frame_floor_012_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Door_frame_floor_012_mesh_layer_Opaque_vtx_0[4];
+extern Gfx zoraban_test_room_0_dl_Door_frame_floor_012_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_0_dl_Door_frame_wall_024_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Door_frame_wall_024_mesh_layer_Opaque_vtx_0[4];
+extern Gfx zoraban_test_room_0_dl_Door_frame_wall_024_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_0_dl_Door_frame_wall_025_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Door_frame_wall_025_mesh_layer_Opaque_vtx_0[4];
+extern Gfx zoraban_test_room_0_dl_Door_frame_wall_025_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_0_dl_Door_hole_ceiling_012_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Door_hole_ceiling_012_mesh_layer_Opaque_vtx_0[4];
+extern Gfx zoraban_test_room_0_dl_Door_hole_ceiling_012_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_0_dl_Door_hole_door_012_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Door_hole_door_012_mesh_layer_Opaque_vtx_0[12];
+extern Gfx zoraban_test_room_0_dl_Door_hole_door_012_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_0_dl_Door_hole_floor_011_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Door_hole_floor_011_mesh_layer_Opaque_vtx_0[4];
+extern Gfx zoraban_test_room_0_dl_Door_hole_floor_011_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_0_dl_Door_hole_wall_025_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Door_hole_wall_025_mesh_layer_Opaque_vtx_0[4];
+extern Gfx zoraban_test_room_0_dl_Door_hole_wall_025_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_0_dl_Door_hole_wall_026_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Door_hole_wall_026_mesh_layer_Opaque_vtx_0[4];
+extern Gfx zoraban_test_room_0_dl_Door_hole_wall_026_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_0_dl_Door_hole_ceiling_014_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Door_hole_ceiling_014_mesh_layer_Opaque_vtx_0[4];
+extern Gfx zoraban_test_room_0_dl_Door_hole_ceiling_014_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_0_dl_Door_hole_door_014_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Door_hole_door_014_mesh_layer_Opaque_vtx_0[12];
+extern Gfx zoraban_test_room_0_dl_Door_hole_door_014_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_0_dl_Door_hole_wall_029_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Door_hole_wall_029_mesh_layer_Opaque_vtx_0[4];
+extern Gfx zoraban_test_room_0_dl_Door_hole_wall_029_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_0_dl_Door_hole_wall_030_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Door_hole_wall_030_mesh_layer_Opaque_vtx_0[4];
+extern Gfx zoraban_test_room_0_dl_Door_hole_wall_030_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_0_dl_Door_hole_wall_031_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Door_hole_wall_031_mesh_layer_Opaque_vtx_0[4];
+extern Gfx zoraban_test_room_0_dl_Door_hole_wall_031_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_0_dl_Exit_Reception_001_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Exit_Reception_001_mesh_layer_Opaque_vtx_0[4];
+extern Gfx zoraban_test_room_0_dl_Exit_Reception_001_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_0_dl_Door_frame_ceiling_011_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Door_frame_ceiling_011_mesh_layer_Opaque_vtx_0[4];
+extern Gfx zoraban_test_room_0_dl_Door_frame_ceiling_011_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_0_dl_Door_frame_floor_011_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Door_frame_floor_011_mesh_layer_Opaque_vtx_0[4];
+extern Gfx zoraban_test_room_0_dl_Door_frame_floor_011_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_0_dl_Door_frame_wall_022_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Door_frame_wall_022_mesh_layer_Opaque_vtx_0[4];
+extern Gfx zoraban_test_room_0_dl_Door_frame_wall_022_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_0_dl_Door_frame_wall_023_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Door_frame_wall_023_mesh_layer_Opaque_vtx_0[4];
+extern Gfx zoraban_test_room_0_dl_Door_frame_wall_023_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_0_dl_Door_hole_ceiling_013_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Door_hole_ceiling_013_mesh_layer_Opaque_vtx_0[4];
+extern Gfx zoraban_test_room_0_dl_Door_hole_ceiling_013_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_0_dl_Door_hole_door_013_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Door_hole_door_013_mesh_layer_Opaque_vtx_0[12];
+extern Gfx zoraban_test_room_0_dl_Door_hole_door_013_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_0_dl_Door_hole_floor_012_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Door_hole_floor_012_mesh_layer_Opaque_vtx_0[4];
+extern Gfx zoraban_test_room_0_dl_Door_hole_floor_012_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_0_dl_Door_hole_wall_027_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Door_hole_wall_027_mesh_layer_Opaque_vtx_0[4];
+extern Gfx zoraban_test_room_0_dl_Door_hole_wall_027_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_0_dl_Door_hole_wall_028_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_0_dl_Door_hole_wall_028_mesh_layer_Opaque_vtx_0[4];
+extern Gfx zoraban_test_room_0_dl_Door_hole_wall_028_mesh_layer_Opaque_tri_0[];
+extern Gfx mat_zoraban_test_room_0_dl_Puzzle_floor_layerOpaque[];
+extern Gfx mat_zoraban_test_room_0_dl_Exit_reception_layerOpaque[];
+extern Gfx zoraban_test_room_0_dl_Ceiling_011_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_0_dl_Floor_009_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_0_dl_Fog_009_mesh_layer_Transparent[];
+extern Gfx zoraban_test_room_0_dl_Wall_with_door_hole_011_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_0_dl_Wall_with_door_hole_012_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_0_dl_Wall_013_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_0_dl_Wall_014_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_0_dl_Ceiling_013_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_0_dl_Floor_010_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_0_dl_Fog_014_mesh_layer_Transparent[];
+extern Gfx zoraban_test_room_0_dl_Wall_with_door_hole_014_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_0_dl_Wall_with_door_hole_015_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_0_dl_Wall_018_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_0_dl_Wall_019_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_0_dl_Door_frame_ceiling_012_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_0_dl_Door_frame_floor_012_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_0_dl_Door_frame_wall_024_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_0_dl_Door_frame_wall_025_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_0_dl_Door_hole_ceiling_012_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_0_dl_Door_hole_door_012_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_0_dl_Door_hole_floor_011_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_0_dl_Door_hole_wall_025_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_0_dl_Door_hole_wall_026_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_0_dl_Door_hole_ceiling_014_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_0_dl_Door_hole_door_014_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_0_dl_Door_hole_wall_029_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_0_dl_Door_hole_wall_030_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_0_dl_Door_hole_wall_031_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_0_dl_Exit_Reception_001_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_0_dl_Door_frame_ceiling_011_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_0_dl_Door_frame_floor_011_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_0_dl_Door_frame_wall_022_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_0_dl_Door_frame_wall_023_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_0_dl_Door_hole_ceiling_013_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_0_dl_Door_hole_door_013_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_0_dl_Door_hole_floor_012_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_0_dl_Door_hole_wall_027_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_0_dl_Door_hole_wall_028_mesh_layer_Opaque[];
+extern RoomShapeNormal zoraban_test_room_0_shapeHeader;
+extern RoomShapeDListsEntry zoraban_test_room_0_shapeDListsEntry[1];
+extern SceneCmd zoraban_test_room_1_header00[];
+extern s16 zoraban_test_room_1_header00_objectList[];
+extern ActorEntry zoraban_test_room_1_header00_actorList[];
+extern Gfx zoraban_test_room_1_shapeHeader_entry_0_opaque[];
+extern Gfx zoraban_test_room_1_shapeHeader_entry_0_transparent[];
+extern Vtx zoraban_test_room_1_dl_Ceiling_012_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_1_dl_Ceiling_012_mesh_layer_Opaque_vtx_0[4];
+extern Gfx zoraban_test_room_1_dl_Ceiling_012_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_1_dl_Floor_008_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_1_dl_Floor_008_mesh_layer_Opaque_vtx_0[56];
+extern Gfx zoraban_test_room_1_dl_Floor_008_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_1_dl_Floor_008_mesh_layer_Opaque_vtx_1[72];
+extern Gfx zoraban_test_room_1_dl_Floor_008_mesh_layer_Opaque_tri_1[];
+extern Vtx zoraban_test_room_1_dl_Fog_010_mesh_layer_Transparent_vtx_cull[8];
+extern Vtx zoraban_test_room_1_dl_Fog_010_mesh_layer_Transparent_vtx_0[4];
+extern Gfx zoraban_test_room_1_dl_Fog_010_mesh_layer_Transparent_tri_0[];
+extern Vtx zoraban_test_room_1_dl_Fog_011_mesh_layer_Transparent_vtx_cull[8];
+extern Vtx zoraban_test_room_1_dl_Fog_011_mesh_layer_Transparent_vtx_0[4];
+extern Gfx zoraban_test_room_1_dl_Fog_011_mesh_layer_Transparent_tri_0[];
+extern Vtx zoraban_test_room_1_dl_Fog_012_mesh_layer_Transparent_vtx_cull[8];
+extern Vtx zoraban_test_room_1_dl_Fog_012_mesh_layer_Transparent_vtx_0[4];
+extern Gfx zoraban_test_room_1_dl_Fog_012_mesh_layer_Transparent_tri_0[];
+extern Vtx zoraban_test_room_1_dl_Fog_013_mesh_layer_Transparent_vtx_cull[8];
+extern Vtx zoraban_test_room_1_dl_Fog_013_mesh_layer_Transparent_vtx_0[4];
+extern Gfx zoraban_test_room_1_dl_Fog_013_mesh_layer_Transparent_tri_0[];
+extern Vtx zoraban_test_room_1_dl_Wall_with_door_hole_013_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_1_dl_Wall_with_door_hole_013_mesh_layer_Opaque_vtx_0[12];
+extern Gfx zoraban_test_room_1_dl_Wall_with_door_hole_013_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_1_dl_Wall_015_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_1_dl_Wall_015_mesh_layer_Opaque_vtx_0[29];
+extern Gfx zoraban_test_room_1_dl_Wall_015_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_1_dl_Wall_016_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_1_dl_Wall_016_mesh_layer_Opaque_vtx_0[29];
+extern Gfx zoraban_test_room_1_dl_Wall_016_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_1_dl_Wall_017_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_1_dl_Wall_017_mesh_layer_Opaque_vtx_0[24];
+extern Gfx zoraban_test_room_1_dl_Wall_017_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_1_dl_Door_frame_ceiling_013_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_1_dl_Door_frame_ceiling_013_mesh_layer_Opaque_vtx_0[4];
+extern Gfx zoraban_test_room_1_dl_Door_frame_ceiling_013_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_1_dl_Door_frame_floor_013_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_1_dl_Door_frame_floor_013_mesh_layer_Opaque_vtx_0[4];
+extern Gfx zoraban_test_room_1_dl_Door_frame_floor_013_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_1_dl_Door_frame_wall_026_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_1_dl_Door_frame_wall_026_mesh_layer_Opaque_vtx_0[4];
+extern Gfx zoraban_test_room_1_dl_Door_frame_wall_026_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_1_dl_Door_frame_wall_027_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_1_dl_Door_frame_wall_027_mesh_layer_Opaque_vtx_0[4];
+extern Gfx zoraban_test_room_1_dl_Door_frame_wall_027_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_1_dl_Door_hole_ceiling_015_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_1_dl_Door_hole_ceiling_015_mesh_layer_Opaque_vtx_0[4];
+extern Gfx zoraban_test_room_1_dl_Door_hole_ceiling_015_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_1_dl_Door_hole_door_015_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_1_dl_Door_hole_door_015_mesh_layer_Opaque_vtx_0[12];
+extern Gfx zoraban_test_room_1_dl_Door_hole_door_015_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_1_dl_Door_hole_floor_013_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_1_dl_Door_hole_floor_013_mesh_layer_Opaque_vtx_0[4];
+extern Gfx zoraban_test_room_1_dl_Door_hole_floor_013_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_1_dl_Door_hole_wall_032_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_1_dl_Door_hole_wall_032_mesh_layer_Opaque_vtx_0[4];
+extern Gfx zoraban_test_room_1_dl_Door_hole_wall_032_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_1_dl_Door_hole_wall_033_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_1_dl_Door_hole_wall_033_mesh_layer_Opaque_vtx_0[4];
+extern Gfx zoraban_test_room_1_dl_Door_hole_wall_033_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_1_dl_Warp_exit_001_mesh_layer_Opaque_vtx_cull[8];
+extern Vtx zoraban_test_room_1_dl_Warp_exit_001_mesh_layer_Opaque_vtx_0[8];
+extern Gfx zoraban_test_room_1_dl_Warp_exit_001_mesh_layer_Opaque_tri_0[];
+extern Vtx zoraban_test_room_1_dl_Warp_exit_001_mesh_layer_Opaque_vtx_1[16];
+extern Gfx zoraban_test_room_1_dl_Warp_exit_001_mesh_layer_Opaque_tri_1[];
+extern Gfx mat_zoraban_test_room_1_dl_Warp_reception_layerOpaque[];
+extern Gfx zoraban_test_room_1_dl_Ceiling_012_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_1_dl_Floor_008_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_1_dl_Fog_010_mesh_layer_Transparent[];
+extern Gfx zoraban_test_room_1_dl_Fog_011_mesh_layer_Transparent[];
+extern Gfx zoraban_test_room_1_dl_Fog_012_mesh_layer_Transparent[];
+extern Gfx zoraban_test_room_1_dl_Fog_013_mesh_layer_Transparent[];
+extern Gfx zoraban_test_room_1_dl_Wall_with_door_hole_013_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_1_dl_Wall_015_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_1_dl_Wall_016_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_1_dl_Wall_017_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_1_dl_Door_frame_ceiling_013_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_1_dl_Door_frame_floor_013_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_1_dl_Door_frame_wall_026_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_1_dl_Door_frame_wall_027_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_1_dl_Door_hole_ceiling_015_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_1_dl_Door_hole_door_015_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_1_dl_Door_hole_floor_013_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_1_dl_Door_hole_wall_032_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_1_dl_Door_hole_wall_033_mesh_layer_Opaque[];
+extern Gfx zoraban_test_room_1_dl_Warp_exit_001_mesh_layer_Opaque[];
+extern RoomShapeNormal zoraban_test_room_1_shapeHeader;
+extern RoomShapeDListsEntry zoraban_test_room_1_shapeDListsEntry[1];
+
+#endif

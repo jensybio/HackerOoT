@@ -3,7 +3,8 @@
 /**
  * Header Child Day (Default)
 */
-#define LENGTH_ICE_SOKOBAN_TEST_ROOM_5_HEADER00_OBJECTLIST 1
+#define LENGTH_ICE_SOKOBAN_TEST_ROOM_5_HEADER00_OBJECTLIST 2
+#define LENGTH_ICE_SOKOBAN_TEST_ROOM_5_HEADER00_ACTORLIST 1
 SceneCmd ice_sokoban_test_room_5_header00[] = {
     SCENE_CMD_ROOM_SHAPE(&ice_sokoban_test_room_5_shapeHeader),
     SCENE_CMD_ECHO_SETTINGS(0x00),
@@ -11,11 +12,23 @@ SceneCmd ice_sokoban_test_room_5_header00[] = {
     SCENE_CMD_SKYBOX_DISABLES(false, false),
     SCENE_CMD_TIME_SETTINGS(255, 255, 0),
     SCENE_CMD_OBJECT_LIST(LENGTH_ICE_SOKOBAN_TEST_ROOM_5_HEADER00_OBJECTLIST, ice_sokoban_test_room_5_header00_objectList),
+    SCENE_CMD_ACTOR_LIST(LENGTH_ICE_SOKOBAN_TEST_ROOM_5_HEADER00_ACTORLIST, ice_sokoban_test_room_5_header00_actorList),
     SCENE_CMD_END(),
 };
 
 s16 ice_sokoban_test_room_5_header00_objectList[LENGTH_ICE_SOKOBAN_TEST_ROOM_5_HEADER00_OBJECTLIST] = {
     OBJECT_ICE_OBJECTS,
+    OBJECT_PLAQUE,
+};
+
+ActorEntry ice_sokoban_test_room_5_header00_actorList[LENGTH_ICE_SOKOBAN_TEST_ROOM_5_HEADER00_ACTORLIST] = {
+    // Custom Actor
+    {
+        /* Actor ID   */ ACTOR_EN_PLAQUE,
+        /* Position   */ { -380, -550, -4878 },
+        /* Rotation   */ { DEG_TO_BINANG(0.000), DEG_TO_BINANG(180.000), DEG_TO_BINANG(0.000) },
+        /* Parameters */ 0x7505
+    },
 };
 
 RoomShapeNormal ice_sokoban_test_room_5_shapeHeader = {
@@ -26,7 +39,7 @@ RoomShapeNormal ice_sokoban_test_room_5_shapeHeader = {
 };
 
 RoomShapeDListsEntry ice_sokoban_test_room_5_shapeDListsEntry[1] = {
-    { ice_sokoban_test_room_5_shapeHeader_entry_0_opaque, NULL }
+    { ice_sokoban_test_room_5_shapeHeader_entry_0_opaque, ice_sokoban_test_room_5_shapeHeader_entry_0_transparent }
 };
 
 Gfx ice_sokoban_test_room_5_shapeHeader_entry_0_opaque[] = {
@@ -46,6 +59,14 @@ Gfx ice_sokoban_test_room_5_shapeHeader_entry_0_opaque[] = {
 	gsSPDisplayList(ice_sokoban_test_room_5_dl_Door_hole_wall_023_mesh_layer_Opaque),
 	gsSPDisplayList(ice_sokoban_test_room_5_dl_Door_hole_wall_024_mesh_layer_Opaque),
 	gsSPDisplayList(ice_sokoban_test_room_5_dl_Warp_exit_mesh_layer_Opaque),
+	gsSPEndDisplayList(),
+};
+
+Gfx ice_sokoban_test_room_5_shapeHeader_entry_0_transparent[] = {
+	gsSPDisplayList(ice_sokoban_test_room_5_dl_Fog_005_mesh_layer_Transparent),
+	gsSPDisplayList(ice_sokoban_test_room_5_dl_Fog_006_mesh_layer_Transparent),
+	gsSPDisplayList(ice_sokoban_test_room_5_dl_Fog_007_mesh_layer_Transparent),
+	gsSPDisplayList(ice_sokoban_test_room_5_dl_Fog_008_mesh_layer_Transparent),
 	gsSPEndDisplayList(),
 };
 
@@ -84,7 +105,7 @@ Vtx ice_sokoban_test_room_5_dl_Floor_004_mesh_layer_Opaque_vtx_cull[8] = {
 	{{ {-300, -600, -5120}, 0, {0, 0}, {0, 0, 0, 0} }},
 };
 
-Vtx ice_sokoban_test_room_5_dl_Floor_004_mesh_layer_Opaque_vtx_0[52] = {
+Vtx ice_sokoban_test_room_5_dl_Floor_004_mesh_layer_Opaque_vtx_0[56] = {
 	{{ {-540, -600, -5120}, 0, {-1552, 10736}, {0, 127, 0, 255} }},
 	{{ {-660, -600, -5120}, 0, {2544, 10736}, {0, 127, 0, 255} }},
 	{{ {-660, -600, -5000}, 0, {2544, 6640}, {0, 127, 0, 255} }},
@@ -137,6 +158,10 @@ Vtx ice_sokoban_test_room_5_dl_Floor_004_mesh_layer_Opaque_vtx_0[52] = {
 	{{ {-540, -550, -5000}, 0, {-1552, 6640}, {0, 127, 0, 255} }},
 	{{ {-540, -550, -4976}, 0, {-1552, 5821}, {0, 127, 0, 255} }},
 	{{ {-420, -550, -4976}, 0, {-5648, 5821}, {0, 127, 0, 255} }},
+	{{ {-420, -540, -5120}, 0, {-5648, 2544}, {0, 127, 0, 255} }},
+	{{ {-540, -540, -5120}, 0, {-1552, 2544}, {0, 127, 0, 255} }},
+	{{ {-540, -540, -5000}, 0, {-1552, -1552}, {0, 127, 0, 255} }},
+	{{ {-420, -540, -5000}, 0, {-5648, -1552}, {0, 127, 0, 255} }},
 };
 
 Gfx ice_sokoban_test_room_5_dl_Floor_004_mesh_layer_Opaque_tri_0[] = {
@@ -156,12 +181,13 @@ Gfx ice_sokoban_test_room_5_dl_Floor_004_mesh_layer_Opaque_tri_0[] = {
 	gsSP2Triangles(26, 25, 24, 0, 26, 27, 25, 0),
 	gsSP2Triangles(28, 27, 26, 0, 28, 29, 27, 0),
 	gsSP2Triangles(30, 29, 28, 0, 30, 31, 29, 0),
-	gsSPVertex(ice_sokoban_test_room_5_dl_Floor_004_mesh_layer_Opaque_vtx_0 + 32, 20, 0),
+	gsSPVertex(ice_sokoban_test_room_5_dl_Floor_004_mesh_layer_Opaque_vtx_0 + 32, 24, 0),
 	gsSP2Triangles(0, 1, 2, 0, 0, 2, 3, 0),
 	gsSP2Triangles(4, 5, 6, 0, 4, 6, 7, 0),
 	gsSP2Triangles(8, 9, 10, 0, 8, 10, 11, 0),
 	gsSP2Triangles(12, 13, 14, 0, 12, 14, 15, 0),
 	gsSP2Triangles(16, 17, 18, 0, 16, 18, 19, 0),
+	gsSP2Triangles(20, 21, 22, 0, 20, 22, 23, 0),
 	gsSPEndDisplayList(),
 };
 
@@ -265,6 +291,102 @@ Gfx ice_sokoban_test_room_5_dl_Floor_004_mesh_layer_Opaque_tri_1[] = {
 	gsSPEndDisplayList(),
 };
 
+Vtx ice_sokoban_test_room_5_dl_Fog_005_mesh_layer_Transparent_vtx_cull[8] = {
+	{{ {-510, -530, -5030}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-510, -200, -5030}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-510, -200, -5030}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-510, -530, -5030}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-450, -530, -5030}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-450, -200, -5030}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-450, -200, -5030}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-450, -530, -5030}, 0, {0, 0}, {0, 0, 0, 0} }},
+};
+
+Vtx ice_sokoban_test_room_5_dl_Fog_005_mesh_layer_Transparent_vtx_0[4] = {
+	{{ {-510, -200, -5030}, 0, {-400, 752}, {0, 0, 127, 255} }},
+	{{ {-510, -530, -5030}, 0, {1008, 752}, {0, 0, 127, 255} }},
+	{{ {-450, -530, -5030}, 0, {1008, 240}, {0, 0, 127, 255} }},
+	{{ {-450, -200, -5030}, 0, {-400, 240}, {0, 0, 127, 255} }},
+};
+
+Gfx ice_sokoban_test_room_5_dl_Fog_005_mesh_layer_Transparent_tri_0[] = {
+	gsSPVertex(ice_sokoban_test_room_5_dl_Fog_005_mesh_layer_Transparent_vtx_0 + 0, 4, 0),
+	gsSP2Triangles(0, 1, 2, 0, 0, 2, 3, 0),
+	gsSPEndDisplayList(),
+};
+
+Vtx ice_sokoban_test_room_5_dl_Fog_006_mesh_layer_Transparent_vtx_cull[8] = {
+	{{ {-510, -530, -5090}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-510, -200, -5090}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-510, -200, -5090}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-510, -530, -5090}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-450, -530, -5090}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-450, -200, -5090}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-450, -200, -5090}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-450, -530, -5090}, 0, {0, 0}, {0, 0, 0, 0} }},
+};
+
+Vtx ice_sokoban_test_room_5_dl_Fog_006_mesh_layer_Transparent_vtx_0[4] = {
+	{{ {-510, -200, -5090}, 0, {-400, 752}, {0, 0, 127, 255} }},
+	{{ {-510, -530, -5090}, 0, {1008, 752}, {0, 0, 127, 255} }},
+	{{ {-450, -530, -5090}, 0, {1008, 240}, {0, 0, 127, 255} }},
+	{{ {-450, -200, -5090}, 0, {-400, 240}, {0, 0, 127, 255} }},
+};
+
+Gfx ice_sokoban_test_room_5_dl_Fog_006_mesh_layer_Transparent_tri_0[] = {
+	gsSPVertex(ice_sokoban_test_room_5_dl_Fog_006_mesh_layer_Transparent_vtx_0 + 0, 4, 0),
+	gsSP2Triangles(0, 1, 2, 0, 0, 2, 3, 0),
+	gsSPEndDisplayList(),
+};
+
+Vtx ice_sokoban_test_room_5_dl_Fog_007_mesh_layer_Transparent_vtx_cull[8] = {
+	{{ {-510, -530, -5030}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-510, -200, -5030}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-510, -200, -5090}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-510, -530, -5090}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-510, -530, -5030}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-510, -200, -5030}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-510, -200, -5090}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-510, -530, -5090}, 0, {0, 0}, {0, 0, 0, 0} }},
+};
+
+Vtx ice_sokoban_test_room_5_dl_Fog_007_mesh_layer_Transparent_vtx_0[4] = {
+	{{ {-510, -200, -5030}, 0, {-400, 752}, {127, 0, 0, 255} }},
+	{{ {-510, -530, -5030}, 0, {1008, 752}, {127, 0, 0, 255} }},
+	{{ {-510, -530, -5090}, 0, {1008, 240}, {127, 0, 0, 255} }},
+	{{ {-510, -200, -5090}, 0, {-400, 240}, {127, 0, 0, 255} }},
+};
+
+Gfx ice_sokoban_test_room_5_dl_Fog_007_mesh_layer_Transparent_tri_0[] = {
+	gsSPVertex(ice_sokoban_test_room_5_dl_Fog_007_mesh_layer_Transparent_vtx_0 + 0, 4, 0),
+	gsSP2Triangles(0, 1, 2, 0, 0, 2, 3, 0),
+	gsSPEndDisplayList(),
+};
+
+Vtx ice_sokoban_test_room_5_dl_Fog_008_mesh_layer_Transparent_vtx_cull[8] = {
+	{{ {-450, -530, -5030}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-450, -200, -5030}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-450, -200, -5090}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-450, -530, -5090}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-450, -530, -5030}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-450, -200, -5030}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-450, -200, -5090}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-450, -530, -5090}, 0, {0, 0}, {0, 0, 0, 0} }},
+};
+
+Vtx ice_sokoban_test_room_5_dl_Fog_008_mesh_layer_Transparent_vtx_0[4] = {
+	{{ {-450, -200, -5030}, 0, {-400, 752}, {127, 0, 0, 255} }},
+	{{ {-450, -530, -5030}, 0, {1008, 752}, {127, 0, 0, 255} }},
+	{{ {-450, -530, -5090}, 0, {1008, 240}, {127, 0, 0, 255} }},
+	{{ {-450, -200, -5090}, 0, {-400, 240}, {127, 0, 0, 255} }},
+};
+
+Gfx ice_sokoban_test_room_5_dl_Fog_008_mesh_layer_Transparent_tri_0[] = {
+	gsSPVertex(ice_sokoban_test_room_5_dl_Fog_008_mesh_layer_Transparent_vtx_0 + 0, 4, 0),
+	gsSP2Triangles(0, 1, 2, 0, 0, 2, 3, 0),
+	gsSPEndDisplayList(),
+};
+
 Vtx ice_sokoban_test_room_5_dl_Wall_with_door_hole_010_mesh_layer_Opaque_vtx_cull[8] = {
 	{{ {-660, -600, -4760}, 0, {0, 0}, {0, 0, 0, 0} }},
 	{{ {-660, -200, -4760}, 0, {0, 0}, {0, 0, 0, 0} }},
@@ -306,79 +428,171 @@ Vtx ice_sokoban_test_room_5_dl_Wall_010_mesh_layer_Opaque_vtx_cull[8] = {
 	{{ {-660, -200, -4760}, 0, {0, 0}, {0, 0, 0, 0} }},
 	{{ {-660, -200, -5120}, 0, {0, 0}, {0, 0, 0, 0} }},
 	{{ {-660, -600, -5120}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-660, -600, -4760}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-660, -200, -4760}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-660, -200, -5120}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-660, -600, -5120}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-540, -600, -4760}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-540, -200, -4760}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-540, -200, -5120}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-540, -600, -5120}, 0, {0, 0}, {0, 0, 0, 0} }},
 };
 
-Vtx ice_sokoban_test_room_5_dl_Wall_010_mesh_layer_Opaque_vtx_0[6] = {
-	{{ {-660, -400, -4760}, 0, {-19472, -313}, {255, 255, 255, 255} }},
-	{{ {-660, -600, -4760}, 0, {-19472, 13341}, {255, 255, 255, 255} }},
-	{{ {-660, -600, -5120}, 0, {5104, 13341}, {255, 255, 255, 255} }},
-	{{ {-660, -400, -5120}, 0, {5104, -313}, {255, 255, 255, 255} }},
+Vtx ice_sokoban_test_room_5_dl_Wall_010_mesh_layer_Opaque_vtx_0[29] = {
 	{{ {-660, -200, -4760}, 0, {-19472, -13966}, {0, 0, 0, 255} }},
-	{{ {-660, -200, -5120}, 0, {5104, -13966}, {0, 0, 0, 255} }},
+	{{ {-660, -400, -4880}, 0, {-11280, -313}, {255, 255, 255, 255} }},
+	{{ {-660, -200, -4880}, 0, {-11280, -13966}, {0, 0, 0, 255} }},
+	{{ {-660, -400, -4760}, 0, {-19472, -313}, {255, 255, 255, 255} }},
+	{{ {-660, -600, -4880}, 0, {-11280, 13341}, {255, 255, 255, 255} }},
+	{{ {-660, -600, -4760}, 0, {-19472, 13341}, {255, 255, 255, 255} }},
+	{{ {-660, -200, -5000}, 0, {-16, 2032}, {255, 255, 255, 255} }},
+	{{ {-660, -200, -4880}, 0, {-16, 2032}, {255, 255, 255, 255} }},
+	{{ {-540, -200, -4880}, 0, {-16, 2032}, {255, 255, 255, 255} }},
+	{{ {-540, -200, -5000}, 0, {-16, 2032}, {255, 255, 255, 255} }},
+	{{ {-660, -200, -5120}, 0, {-16, 2032}, {255, 255, 255, 255} }},
+	{{ {-540, -200, -5120}, 0, {-16, 2032}, {255, 255, 255, 255} }},
+	{{ {-660, -400, -5120}, 0, {-16, 2032}, {255, 255, 255, 255} }},
+	{{ {-540, -400, -5120}, 0, {-16, 2032}, {255, 255, 255, 255} }},
+	{{ {-660, -600, -5120}, 0, {-16, 2032}, {255, 255, 255, 255} }},
+	{{ {-540, -600, -5120}, 0, {-16, 2032}, {255, 255, 255, 255} }},
+	{{ {-660, -600, -5000}, 0, {-16, 2032}, {255, 255, 255, 255} }},
+	{{ {-540, -600, -5000}, 0, {-16, 2032}, {255, 255, 255, 255} }},
+	{{ {-660, -600, -4880}, 0, {-16, 2032}, {255, 255, 255, 255} }},
+	{{ {-540, -600, -4880}, 0, {-16, 2032}, {255, 255, 255, 255} }},
+	{{ {-540, -200, -5000}, 0, {-3088, -13966}, {0, 0, 0, 255} }},
+	{{ {-540, -400, -5120}, 0, {5104, -313}, {255, 255, 255, 255} }},
+	{{ {-540, -200, -5120}, 0, {5104, -13966}, {0, 0, 0, 255} }},
+	{{ {-540, -400, -5000}, 0, {-3088, -313}, {255, 255, 255, 255} }},
+	{{ {-540, -200, -4880}, 0, {-11280, -13966}, {0, 0, 0, 255} }},
+	{{ {-540, -400, -4880}, 0, {-11280, -313}, {255, 255, 255, 255} }},
+	{{ {-540, -600, -5000}, 0, {-3088, 13341}, {255, 255, 255, 255} }},
+	{{ {-540, -600, -4880}, 0, {-11280, 13341}, {255, 255, 255, 255} }},
+	{{ {-540, -600, -5120}, 0, {5104, 13341}, {255, 255, 255, 255} }},
 };
 
 Gfx ice_sokoban_test_room_5_dl_Wall_010_mesh_layer_Opaque_tri_0[] = {
-	gsSPVertex(ice_sokoban_test_room_5_dl_Wall_010_mesh_layer_Opaque_vtx_0 + 0, 6, 0),
-	gsSP2Triangles(0, 1, 2, 0, 0, 2, 3, 0),
-	gsSP2Triangles(4, 0, 3, 0, 4, 3, 5, 0),
+	gsSPVertex(ice_sokoban_test_room_5_dl_Wall_010_mesh_layer_Opaque_vtx_0 + 0, 29, 0),
+	gsSP2Triangles(0, 1, 2, 0, 0, 3, 1, 0),
+	gsSP2Triangles(3, 4, 1, 0, 3, 5, 4, 0),
+	gsSP2Triangles(6, 7, 8, 0, 6, 8, 9, 0),
+	gsSP2Triangles(10, 6, 9, 0, 10, 9, 11, 0),
+	gsSP2Triangles(12, 10, 11, 0, 12, 11, 13, 0),
+	gsSP2Triangles(14, 12, 13, 0, 14, 13, 15, 0),
+	gsSP2Triangles(16, 14, 15, 0, 16, 15, 17, 0),
+	gsSP2Triangles(18, 16, 17, 0, 18, 17, 19, 0),
+	gsSP2Triangles(20, 21, 22, 0, 20, 23, 21, 0),
+	gsSP2Triangles(24, 23, 20, 0, 24, 25, 23, 0),
+	gsSP2Triangles(25, 26, 23, 0, 25, 27, 26, 0),
+	gsSP2Triangles(23, 26, 28, 0, 23, 28, 21, 0),
 	gsSPEndDisplayList(),
 };
 
 Vtx ice_sokoban_test_room_5_dl_Wall_011_mesh_layer_Opaque_vtx_cull[8] = {
-	{{ {-300, -600, -4760}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-300, -200, -4760}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-300, -200, -5120}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-300, -600, -5120}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-420, -600, -4760}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-420, -200, -4760}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-420, -200, -5120}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-420, -600, -5120}, 0, {0, 0}, {0, 0, 0, 0} }},
 	{{ {-300, -600, -4760}, 0, {0, 0}, {0, 0, 0, 0} }},
 	{{ {-300, -200, -4760}, 0, {0, 0}, {0, 0, 0, 0} }},
 	{{ {-300, -200, -5120}, 0, {0, 0}, {0, 0, 0, 0} }},
 	{{ {-300, -600, -5120}, 0, {0, 0}, {0, 0, 0, 0} }},
 };
 
-Vtx ice_sokoban_test_room_5_dl_Wall_011_mesh_layer_Opaque_vtx_0[6] = {
-	{{ {-300, -400, -4760}, 0, {-19472, -313}, {255, 255, 255, 255} }},
-	{{ {-300, -200, -4760}, 0, {-19472, -13966}, {0, 0, 0, 255} }},
-	{{ {-300, -200, -5120}, 0, {5104, -13966}, {0, 0, 0, 255} }},
-	{{ {-300, -400, -5120}, 0, {5104, -313}, {255, 255, 255, 255} }},
+Vtx ice_sokoban_test_room_5_dl_Wall_011_mesh_layer_Opaque_vtx_0[29] = {
 	{{ {-300, -600, -4760}, 0, {-19472, 13341}, {255, 255, 255, 255} }},
-	{{ {-300, -600, -5120}, 0, {5104, 13341}, {255, 255, 255, 255} }},
+	{{ {-300, -400, -4880}, 0, {-11280, -313}, {255, 255, 255, 255} }},
+	{{ {-300, -600, -4880}, 0, {-11280, 13341}, {255, 255, 255, 255} }},
+	{{ {-300, -400, -4760}, 0, {-19472, -313}, {255, 255, 255, 255} }},
+	{{ {-300, -200, -4880}, 0, {-11280, -13966}, {0, 0, 0, 255} }},
+	{{ {-300, -200, -4760}, 0, {-19472, -13966}, {0, 0, 0, 255} }},
+	{{ {-300, -600, -5000}, 0, {-16, 2032}, {255, 255, 255, 255} }},
+	{{ {-300, -600, -4880}, 0, {-16, 2032}, {255, 255, 255, 255} }},
+	{{ {-420, -600, -4880}, 0, {-16, 2032}, {255, 255, 255, 255} }},
+	{{ {-420, -600, -5000}, 0, {-16, 2032}, {255, 255, 255, 255} }},
+	{{ {-300, -600, -5120}, 0, {-16, 2032}, {255, 255, 255, 255} }},
+	{{ {-420, -600, -5120}, 0, {-16, 2032}, {255, 255, 255, 255} }},
+	{{ {-300, -400, -5120}, 0, {-16, 2032}, {255, 255, 255, 255} }},
+	{{ {-420, -400, -5120}, 0, {-16, 2032}, {255, 255, 255, 255} }},
+	{{ {-300, -200, -5120}, 0, {-16, 2032}, {255, 255, 255, 255} }},
+	{{ {-420, -200, -5120}, 0, {-16, 2032}, {255, 255, 255, 255} }},
+	{{ {-300, -200, -5000}, 0, {-16, 2032}, {255, 255, 255, 255} }},
+	{{ {-420, -200, -5000}, 0, {-16, 2032}, {255, 255, 255, 255} }},
+	{{ {-300, -200, -4880}, 0, {-16, 2032}, {255, 255, 255, 255} }},
+	{{ {-420, -200, -4880}, 0, {-16, 2032}, {255, 255, 255, 255} }},
+	{{ {-420, -600, -5000}, 0, {-3088, 13341}, {255, 255, 255, 255} }},
+	{{ {-420, -400, -5120}, 0, {5104, -313}, {255, 255, 255, 255} }},
+	{{ {-420, -600, -5120}, 0, {5104, 13341}, {255, 255, 255, 255} }},
+	{{ {-420, -400, -5000}, 0, {-3088, -313}, {255, 255, 255, 255} }},
+	{{ {-420, -600, -4880}, 0, {-11280, 13341}, {255, 255, 255, 255} }},
+	{{ {-420, -400, -4880}, 0, {-11280, -313}, {255, 255, 255, 255} }},
+	{{ {-420, -200, -5000}, 0, {-3088, -13966}, {0, 0, 0, 255} }},
+	{{ {-420, -200, -4880}, 0, {-11280, -13966}, {0, 0, 0, 255} }},
+	{{ {-420, -200, -5120}, 0, {5104, -13966}, {0, 0, 0, 255} }},
 };
 
 Gfx ice_sokoban_test_room_5_dl_Wall_011_mesh_layer_Opaque_tri_0[] = {
-	gsSPVertex(ice_sokoban_test_room_5_dl_Wall_011_mesh_layer_Opaque_vtx_0 + 0, 6, 0),
-	gsSP2Triangles(0, 1, 2, 0, 0, 2, 3, 0),
-	gsSP2Triangles(4, 0, 3, 0, 4, 3, 5, 0),
+	gsSPVertex(ice_sokoban_test_room_5_dl_Wall_011_mesh_layer_Opaque_vtx_0 + 0, 29, 0),
+	gsSP2Triangles(0, 1, 2, 0, 0, 3, 1, 0),
+	gsSP2Triangles(3, 4, 1, 0, 3, 5, 4, 0),
+	gsSP2Triangles(6, 7, 8, 0, 6, 8, 9, 0),
+	gsSP2Triangles(10, 6, 9, 0, 10, 9, 11, 0),
+	gsSP2Triangles(12, 10, 11, 0, 12, 11, 13, 0),
+	gsSP2Triangles(14, 12, 13, 0, 14, 13, 15, 0),
+	gsSP2Triangles(16, 14, 15, 0, 16, 15, 17, 0),
+	gsSP2Triangles(18, 16, 17, 0, 18, 17, 19, 0),
+	gsSP2Triangles(20, 21, 22, 0, 20, 23, 21, 0),
+	gsSP2Triangles(24, 23, 20, 0, 24, 25, 23, 0),
+	gsSP2Triangles(25, 26, 23, 0, 25, 27, 26, 0),
+	gsSP2Triangles(23, 26, 28, 0, 23, 28, 21, 0),
 	gsSPEndDisplayList(),
 };
 
 Vtx ice_sokoban_test_room_5_dl_Wall_012_mesh_layer_Opaque_vtx_cull[8] = {
-	{{ {-660, -600, -5120}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-660, -600, -4880}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-660, -200, -4880}, 0, {0, 0}, {0, 0, 0, 0} }},
 	{{ {-660, -200, -5120}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-660, -200, -5120}, 0, {0, 0}, {0, 0, 0, 0} }},
 	{{ {-660, -600, -5120}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-300, -600, -5120}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-300, -200, -5120}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-300, -600, -4880}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-300, -200, -4880}, 0, {0, 0}, {0, 0, 0, 0} }},
 	{{ {-300, -200, -5120}, 0, {0, 0}, {0, 0, 0, 0} }},
 	{{ {-300, -600, -5120}, 0, {0, 0}, {0, 0, 0, 0} }},
 };
 
-Vtx ice_sokoban_test_room_5_dl_Wall_012_mesh_layer_Opaque_vtx_0[6] = {
-	{{ {-660, -400, -5120}, 0, {-19472, -313}, {255, 255, 255, 255} }},
-	{{ {-660, -600, -5120}, 0, {-19472, 13341}, {255, 255, 255, 255} }},
-	{{ {-300, -600, -5120}, 0, {5104, 13341}, {255, 255, 255, 255} }},
+Vtx ice_sokoban_test_room_5_dl_Wall_012_mesh_layer_Opaque_vtx_0[24] = {
+	{{ {-420, -200, -5120}, 0, {-3088, -13966}, {0, 0, 0, 255} }},
 	{{ {-300, -400, -5120}, 0, {5104, -313}, {255, 255, 255, 255} }},
-	{{ {-660, -200, -5120}, 0, {-19472, -13966}, {0, 0, 0, 255} }},
 	{{ {-300, -200, -5120}, 0, {5104, -13966}, {0, 0, 0, 255} }},
+	{{ {-420, -400, -5120}, 0, {-3088, -313}, {255, 255, 255, 255} }},
+	{{ {-540, -200, -5120}, 0, {-11280, -13966}, {0, 0, 0, 255} }},
+	{{ {-540, -400, -5120}, 0, {-11280, -313}, {255, 255, 255, 255} }},
+	{{ {-660, -200, -5120}, 0, {-19472, -13966}, {0, 0, 0, 255} }},
+	{{ {-660, -400, -5120}, 0, {-19472, -313}, {255, 255, 255, 255} }},
+	{{ {-540, -600, -5120}, 0, {-11280, 13341}, {255, 255, 255, 255} }},
+	{{ {-660, -600, -5120}, 0, {-19472, 13341}, {255, 255, 255, 255} }},
+	{{ {-420, -600, -5120}, 0, {-3088, 13341}, {255, 255, 255, 255} }},
+	{{ {-300, -600, -5120}, 0, {5104, 13341}, {255, 255, 255, 255} }},
+	{{ {-420, -200, -4880}, 0, {-11280, -13966}, {0, 0, 0, 255} }},
+	{{ {-300, -400, -4880}, 0, {-3088, -313}, {255, 255, 255, 255} }},
+	{{ {-300, -200, -4880}, 0, {-3088, -13966}, {0, 0, 0, 255} }},
+	{{ {-420, -400, -4880}, 0, {-11280, -313}, {255, 255, 255, 255} }},
+	{{ {-300, -600, -4880}, 0, {-3088, 13341}, {255, 255, 255, 255} }},
+	{{ {-420, -600, -4880}, 0, {-11280, 13341}, {255, 255, 255, 255} }},
+	{{ {-660, -200, -4880}, 0, {-11280, -13966}, {0, 0, 0, 255} }},
+	{{ {-540, -400, -4880}, 0, {-3088, -313}, {255, 255, 255, 255} }},
+	{{ {-540, -200, -4880}, 0, {-3088, -13966}, {0, 0, 0, 255} }},
+	{{ {-660, -400, -4880}, 0, {-11280, -313}, {255, 255, 255, 255} }},
+	{{ {-540, -600, -4880}, 0, {-3088, 13341}, {255, 255, 255, 255} }},
+	{{ {-660, -600, -4880}, 0, {-11280, 13341}, {255, 255, 255, 255} }},
 };
 
 Gfx ice_sokoban_test_room_5_dl_Wall_012_mesh_layer_Opaque_tri_0[] = {
-	gsSPVertex(ice_sokoban_test_room_5_dl_Wall_012_mesh_layer_Opaque_vtx_0 + 0, 6, 0),
-	gsSP2Triangles(0, 1, 2, 0, 0, 2, 3, 0),
-	gsSP2Triangles(4, 0, 3, 0, 4, 3, 5, 0),
+	gsSPVertex(ice_sokoban_test_room_5_dl_Wall_012_mesh_layer_Opaque_vtx_0 + 0, 24, 0),
+	gsSP2Triangles(0, 1, 2, 0, 0, 3, 1, 0),
+	gsSP2Triangles(4, 3, 0, 0, 4, 5, 3, 0),
+	gsSP2Triangles(6, 5, 4, 0, 6, 7, 5, 0),
+	gsSP2Triangles(7, 8, 5, 0, 7, 9, 8, 0),
+	gsSP2Triangles(5, 8, 10, 0, 5, 10, 3, 0),
+	gsSP2Triangles(3, 10, 11, 0, 3, 11, 1, 0),
+	gsSP2Triangles(12, 13, 14, 0, 12, 15, 13, 0),
+	gsSP2Triangles(15, 16, 13, 0, 15, 17, 16, 0),
+	gsSP2Triangles(18, 19, 20, 0, 18, 21, 19, 0),
+	gsSP2Triangles(21, 22, 19, 0, 21, 23, 22, 0),
 	gsSPEndDisplayList(),
 };
 
@@ -611,35 +825,68 @@ Gfx ice_sokoban_test_room_5_dl_Door_hole_wall_024_mesh_layer_Opaque_tri_0[] = {
 };
 
 Vtx ice_sokoban_test_room_5_dl_Warp_exit_mesh_layer_Opaque_vtx_cull[8] = {
-	{{ {-540, -540, -5000}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-540, -540, -5000}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-540, -540, -5120}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-540, -540, -5120}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-420, -540, -5000}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-420, -540, -5000}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-420, -540, -5120}, 0, {0, 0}, {0, 0, 0, 0} }},
-	{{ {-420, -540, -5120}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-510, -540, -5030}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-510, -530, -5030}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-510, -530, -5090}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-510, -540, -5090}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-450, -540, -5030}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-450, -530, -5030}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-450, -530, -5090}, 0, {0, 0}, {0, 0, 0, 0} }},
+	{{ {-450, -540, -5090}, 0, {0, 0}, {0, 0, 0, 0} }},
 };
 
-Vtx ice_sokoban_test_room_5_dl_Warp_exit_mesh_layer_Opaque_vtx_0[4] = {
-	{{ {-420, -540, -5120}, 0, {-1552, 2544}, {0, 127, 0, 255} }},
-	{{ {-540, -540, -5120}, 0, {2544, 2544}, {0, 127, 0, 255} }},
-	{{ {-540, -540, -5000}, 0, {2544, -1552}, {0, 127, 0, 255} }},
-	{{ {-420, -540, -5000}, 0, {-1552, -1552}, {0, 127, 0, 255} }},
+Vtx ice_sokoban_test_room_5_dl_Warp_exit_mesh_layer_Opaque_vtx_0[8] = {
+	{{ {-450, -540, -5090}, 0, {-1552, 2544}, {0, 129, 0, 255} }},
+	{{ {-450, -540, -5030}, 0, {-1552, -1552}, {0, 129, 0, 255} }},
+	{{ {-510, -540, -5030}, 0, {2544, -1552}, {0, 129, 0, 255} }},
+	{{ {-510, -540, -5090}, 0, {2544, 2544}, {0, 129, 0, 255} }},
+	{{ {-450, -530, -5090}, 0, {-528, 1520}, {0, 127, 0, 255} }},
+	{{ {-510, -530, -5090}, 0, {1520, 1520}, {0, 127, 0, 255} }},
+	{{ {-510, -530, -5030}, 0, {1520, -528}, {0, 127, 0, 255} }},
+	{{ {-450, -530, -5030}, 0, {-528, -528}, {0, 127, 0, 255} }},
 };
 
 Gfx ice_sokoban_test_room_5_dl_Warp_exit_mesh_layer_Opaque_tri_0[] = {
-	gsSPVertex(ice_sokoban_test_room_5_dl_Warp_exit_mesh_layer_Opaque_vtx_0 + 0, 4, 0),
+	gsSPVertex(ice_sokoban_test_room_5_dl_Warp_exit_mesh_layer_Opaque_vtx_0 + 0, 8, 0),
 	gsSP2Triangles(0, 1, 2, 0, 0, 2, 3, 0),
+	gsSP2Triangles(4, 5, 6, 0, 4, 6, 7, 0),
+	gsSPEndDisplayList(),
+};
+
+Vtx ice_sokoban_test_room_5_dl_Warp_exit_mesh_layer_Opaque_vtx_1[16] = {
+	{{ {-510, -540, -5090}, 0, {1008, 1051}, {129, 0, 0, 255} }},
+	{{ {-510, -540, -5030}, 0, {-16, 1051}, {129, 0, 0, 255} }},
+	{{ {-510, -530, -5030}, 0, {-16, 965}, {129, 0, 0, 255} }},
+	{{ {-510, -530, -5090}, 0, {1008, 965}, {129, 0, 0, 255} }},
+	{{ {-450, -540, -5030}, 0, {-16, 1051}, {127, 0, 0, 255} }},
+	{{ {-450, -540, -5090}, 0, {1008, 1051}, {127, 0, 0, 255} }},
+	{{ {-450, -530, -5090}, 0, {1008, 965}, {127, 0, 0, 255} }},
+	{{ {-450, -530, -5030}, 0, {-16, 965}, {127, 0, 0, 255} }},
+	{{ {-510, -540, -5030}, 0, {-16, 1051}, {0, 0, 127, 255} }},
+	{{ {-450, -540, -5030}, 0, {1008, 1051}, {0, 0, 127, 255} }},
+	{{ {-450, -530, -5030}, 0, {1008, 965}, {0, 0, 127, 255} }},
+	{{ {-510, -530, -5030}, 0, {-16, 965}, {0, 0, 127, 255} }},
+	{{ {-450, -540, -5090}, 0, {1008, 1051}, {0, 0, 129, 255} }},
+	{{ {-510, -540, -5090}, 0, {-16, 1051}, {0, 0, 129, 255} }},
+	{{ {-510, -530, -5090}, 0, {-16, 965}, {0, 0, 129, 255} }},
+	{{ {-450, -530, -5090}, 0, {1008, 965}, {0, 0, 129, 255} }},
+};
+
+Gfx ice_sokoban_test_room_5_dl_Warp_exit_mesh_layer_Opaque_tri_1[] = {
+	gsSPVertex(ice_sokoban_test_room_5_dl_Warp_exit_mesh_layer_Opaque_vtx_1 + 0, 16, 0),
+	gsSP2Triangles(0, 1, 2, 0, 0, 2, 3, 0),
+	gsSP2Triangles(4, 5, 6, 0, 4, 6, 7, 0),
+	gsSP2Triangles(8, 9, 10, 0, 8, 10, 11, 0),
+	gsSP2Triangles(12, 13, 14, 0, 12, 14, 15, 0),
 	gsSPEndDisplayList(),
 };
 
 Gfx mat_ice_sokoban_test_room_5_dl_Warp_reception_layerOpaque[] = {
-	gsSPLoadGeometryMode(G_ZBUFFER | G_CULL_BACK | G_SHADING_SMOOTH | G_LIGHTING | G_FOG | G_SHADE),
+	gsSPLoadGeometryMode(G_CULL_BACK | G_FOG | G_LIGHTING | G_SHADE | G_SHADING_SMOOTH | G_ZBUFFER),
 	gsDPPipeSync(),
 	gsDPSetCombineLERP(TEXEL0, 0, SHADE, 0, 0, 0, 0, 1, COMBINED, 0, PRIMITIVE, 0, 0, 0, 0, COMBINED),
-	gsSPSetOtherMode(G_SETOTHERMODE_H, 4, 20, G_TT_NONE | G_TL_TILE | G_PM_NPRIMITIVE | G_TC_FILT | G_AD_NOISE | G_TF_BILERP | G_CYC_2CYCLE | G_TP_PERSP | G_CK_NONE | G_TD_CLAMP | G_CD_MAGICSQ),
-	gsSPSetOtherMode(G_SETOTHERMODE_L, 0, 32, G_RM_FOG_SHADE_A | G_AC_NONE | G_ZS_PIXEL | G_RM_AA_ZB_OPA_SURF2),
+	gsSPSetOtherMode(G_SETOTHERMODE_H, 4, 20, G_AD_NOISE | G_CD_MAGICSQ | G_CK_NONE | G_CYC_2CYCLE | G_PM_NPRIMITIVE | G_TC_FILT | G_TD_CLAMP | G_TF_BILERP | G_TL_TILE | G_TP_PERSP | G_TT_NONE),
+	gsSPSetOtherMode(G_SETOTHERMODE_L, 0, 32, G_AC_NONE | G_RM_AA_ZB_OPA_SURF2 | G_RM_FOG_SHADE_A | G_ZS_PIXEL),
 	gsSPTexture(65535, 65535, 0, 0, 1),
 	gsDPSetPrimColor(0, 0, 255, 255, 255, 255),
 	gsDPSetTextureImage(G_IM_FMT_I, G_IM_SIZ_8b_LOAD_BLOCK, 1, ice_sokoban_test_room_0_dl_ice_doukutu_scene_0000FC10_Tex_i8_i8),
@@ -669,6 +916,46 @@ Gfx ice_sokoban_test_room_5_dl_Floor_004_mesh_layer_Opaque[] = {
 	gsSPDisplayList(ice_sokoban_test_room_5_dl_Floor_004_mesh_layer_Opaque_tri_0),
 	gsSPDisplayList(mat_ice_sokoban_test_room_0_dl_Ledge_layerOpaque),
 	gsSPDisplayList(ice_sokoban_test_room_5_dl_Floor_004_mesh_layer_Opaque_tri_1),
+	gsSPEndDisplayList(),
+};
+
+Gfx ice_sokoban_test_room_5_dl_Fog_005_mesh_layer_Transparent[] = {
+	gsSPClearGeometryMode(G_LIGHTING),
+	gsSPVertex(ice_sokoban_test_room_5_dl_Fog_005_mesh_layer_Transparent_vtx_cull + 0, 8, 0),
+	gsSPSetGeometryMode(G_LIGHTING),
+	gsSPCullDisplayList(0, 7),
+	gsSPDisplayList(mat_ice_sokoban_test_room_0_dl_Fog_layerTransparent),
+	gsSPDisplayList(ice_sokoban_test_room_5_dl_Fog_005_mesh_layer_Transparent_tri_0),
+	gsSPEndDisplayList(),
+};
+
+Gfx ice_sokoban_test_room_5_dl_Fog_006_mesh_layer_Transparent[] = {
+	gsSPClearGeometryMode(G_LIGHTING),
+	gsSPVertex(ice_sokoban_test_room_5_dl_Fog_006_mesh_layer_Transparent_vtx_cull + 0, 8, 0),
+	gsSPSetGeometryMode(G_LIGHTING),
+	gsSPCullDisplayList(0, 7),
+	gsSPDisplayList(mat_ice_sokoban_test_room_0_dl_Fog_layerTransparent),
+	gsSPDisplayList(ice_sokoban_test_room_5_dl_Fog_006_mesh_layer_Transparent_tri_0),
+	gsSPEndDisplayList(),
+};
+
+Gfx ice_sokoban_test_room_5_dl_Fog_007_mesh_layer_Transparent[] = {
+	gsSPClearGeometryMode(G_LIGHTING),
+	gsSPVertex(ice_sokoban_test_room_5_dl_Fog_007_mesh_layer_Transparent_vtx_cull + 0, 8, 0),
+	gsSPSetGeometryMode(G_LIGHTING),
+	gsSPCullDisplayList(0, 7),
+	gsSPDisplayList(mat_ice_sokoban_test_room_0_dl_Fog_layerTransparent),
+	gsSPDisplayList(ice_sokoban_test_room_5_dl_Fog_007_mesh_layer_Transparent_tri_0),
+	gsSPEndDisplayList(),
+};
+
+Gfx ice_sokoban_test_room_5_dl_Fog_008_mesh_layer_Transparent[] = {
+	gsSPClearGeometryMode(G_LIGHTING),
+	gsSPVertex(ice_sokoban_test_room_5_dl_Fog_008_mesh_layer_Transparent_vtx_cull + 0, 8, 0),
+	gsSPSetGeometryMode(G_LIGHTING),
+	gsSPCullDisplayList(0, 7),
+	gsSPDisplayList(mat_ice_sokoban_test_room_0_dl_Fog_layerTransparent),
+	gsSPDisplayList(ice_sokoban_test_room_5_dl_Fog_008_mesh_layer_Transparent_tri_0),
 	gsSPEndDisplayList(),
 };
 
@@ -809,6 +1096,8 @@ Gfx ice_sokoban_test_room_5_dl_Warp_exit_mesh_layer_Opaque[] = {
 	gsSPCullDisplayList(0, 7),
 	gsSPDisplayList(mat_ice_sokoban_test_room_5_dl_Warp_reception_layerOpaque),
 	gsSPDisplayList(ice_sokoban_test_room_5_dl_Warp_exit_mesh_layer_Opaque_tri_0),
+	gsSPDisplayList(mat_ice_sokoban_test_room_0_dl_Ledge_layerOpaque),
+	gsSPDisplayList(ice_sokoban_test_room_5_dl_Warp_exit_mesh_layer_Opaque_tri_1),
 	gsSPEndDisplayList(),
 };
 

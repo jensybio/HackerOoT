@@ -33,8 +33,8 @@ ActorEntry ice_sokoban_test_room_0_header00_actorList[LENGTH_ICE_SOKOBAN_TEST_RO
     // Custom Actor
     {
         /* Actor ID   */ ACTOR_EN_PLAQUE,
-        /* Position   */ { -580, -550, -122 },
-        /* Rotation   */ { DEG_TO_BINANG(0.000), DEG_TO_BINANG(0.000), DEG_TO_BINANG(0.000) },
+        /* Position   */ { -380, -550, -718 },
+        /* Rotation   */ { DEG_TO_BINANG(0.000), DEG_TO_BINANG(180.000), DEG_TO_BINANG(0.000) },
         /* Parameters */ 0x7500
     },
 
@@ -1106,11 +1106,11 @@ Gfx ice_sokoban_test_room_0_dl_Door_hole_wall_003_mesh_layer_Opaque_tri_0[] = {
 };
 
 Gfx mat_ice_sokoban_test_room_0_dl_Exit_reception_layerOpaque[] = {
-	gsSPLoadGeometryMode(G_ZBUFFER | G_CULL_BACK | G_SHADING_SMOOTH | G_FOG | G_SHADE),
+	gsSPLoadGeometryMode(G_CULL_BACK | G_FOG | G_SHADE | G_SHADING_SMOOTH | G_ZBUFFER),
 	gsDPPipeSync(),
 	gsDPSetCombineLERP(TEXEL0, 0, SHADE, 0, 0, 0, 0, 1, COMBINED, 0, PRIMITIVE, 0, 0, 0, 0, COMBINED),
-	gsSPSetOtherMode(G_SETOTHERMODE_H, 4, 20, G_TT_NONE | G_TL_TILE | G_PM_NPRIMITIVE | G_TC_FILT | G_AD_NOISE | G_TF_BILERP | G_CYC_2CYCLE | G_TP_PERSP | G_CK_NONE | G_TD_CLAMP | G_CD_MAGICSQ),
-	gsSPSetOtherMode(G_SETOTHERMODE_L, 0, 32, G_RM_FOG_SHADE_A | G_AC_NONE | G_ZS_PIXEL | G_RM_AA_ZB_OPA_SURF2),
+	gsSPSetOtherMode(G_SETOTHERMODE_H, 4, 20, G_AD_NOISE | G_CD_MAGICSQ | G_CK_NONE | G_CYC_2CYCLE | G_PM_NPRIMITIVE | G_TC_FILT | G_TD_CLAMP | G_TF_BILERP | G_TL_TILE | G_TP_PERSP | G_TT_NONE),
+	gsSPSetOtherMode(G_SETOTHERMODE_L, 0, 32, G_AC_NONE | G_RM_AA_ZB_OPA_SURF2 | G_RM_FOG_SHADE_A | G_ZS_PIXEL),
 	gsSPTexture(65535, 65535, 0, 0, 1),
 	gsDPSetPrimColor(0, 0, 255, 255, 255, 255),
 	gsDPSetTextureImage(G_IM_FMT_I, G_IM_SIZ_8b_LOAD_BLOCK, 1, ice_sokoban_test_room_0_dl_ice_doukutu_scene_0000FC10_Tex_i8_i8),

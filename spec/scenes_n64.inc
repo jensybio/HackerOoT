@@ -3967,38 +3967,6 @@ beginseg
 endseg
 
 beginseg
-    name "ice_sokoban_test_room_6"
-    compress
-    romalign 0x1000
-    include "$(BUILD_DIR)/assets/scenes/dungeons/ice_sokoban_test/ice_sokoban_test_room_6.o"
-    number 3
-endseg
-
-beginseg
-    name "ice_sokoban_test_room_7"
-    compress
-    romalign 0x1000
-    include "$(BUILD_DIR)/assets/scenes/dungeons/ice_sokoban_test/ice_sokoban_test_room_7.o"
-    number 3
-endseg
-
-beginseg
-    name "ice_sokoban_test_room_8"
-    compress
-    romalign 0x1000
-    include "$(BUILD_DIR)/assets/scenes/dungeons/ice_sokoban_test/ice_sokoban_test_room_8.o"
-    number 3
-endseg
-
-beginseg
-    name "ice_sokoban_test_room_9"
-    compress
-    romalign 0x1000
-    include "$(BUILD_DIR)/assets/scenes/dungeons/ice_sokoban_test/ice_sokoban_test_room_9.o"
-    number 3
-endseg
-
-beginseg
     name "ice_sokoban_reception_scene"
     compress
     romalign 0x1000
@@ -4011,6 +3979,30 @@ beginseg
     compress
     romalign 0x1000
     include "$(BUILD_DIR)/assets/scenes/misc/ice_sokoban_reception/ice_sokoban_reception_room_0.o"
+    number 3
+endseg
+
+beginseg
+    name "zoraban_test_scene"
+    compress
+    romalign 0x1000
+    include "$(BUILD_DIR)/assets/scenes/dungeons/zoraban_test/zoraban_test_scene.o"
+    number 2
+endseg
+
+beginseg
+    name "zoraban_test_room_0"
+    compress
+    romalign 0x1000
+    include "$(BUILD_DIR)/assets/scenes/dungeons/zoraban_test/zoraban_test_room_0.o"
+    number 3
+endseg
+
+beginseg
+    name "zoraban_test_room_1"
+    compress
+    romalign 0x1000
+    include "$(BUILD_DIR)/assets/scenes/dungeons/zoraban_test/zoraban_test_room_1.o"
     number 3
 endseg
 

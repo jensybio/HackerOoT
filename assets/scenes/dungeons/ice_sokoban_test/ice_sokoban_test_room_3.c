@@ -3,8 +3,8 @@
 /**
  * Header Child Day (Default)
 */
-#define LENGTH_ICE_SOKOBAN_TEST_ROOM_3_HEADER00_OBJECTLIST 1
-#define LENGTH_ICE_SOKOBAN_TEST_ROOM_3_HEADER00_ACTORLIST 2
+#define LENGTH_ICE_SOKOBAN_TEST_ROOM_3_HEADER00_OBJECTLIST 2
+#define LENGTH_ICE_SOKOBAN_TEST_ROOM_3_HEADER00_ACTORLIST 3
 SceneCmd ice_sokoban_test_room_3_header00[] = {
     SCENE_CMD_ROOM_SHAPE(&ice_sokoban_test_room_3_shapeHeader),
     SCENE_CMD_ECHO_SETTINGS(0x00),
@@ -18,6 +18,7 @@ SceneCmd ice_sokoban_test_room_3_header00[] = {
 
 s16 ice_sokoban_test_room_3_header00_objectList[LENGTH_ICE_SOKOBAN_TEST_ROOM_3_HEADER00_OBJECTLIST] = {
     OBJECT_ICE_OBJECTS,
+    OBJECT_PLAQUE,
 };
 
 ActorEntry ice_sokoban_test_room_3_header00_actorList[LENGTH_ICE_SOKOBAN_TEST_ROOM_3_HEADER00_ACTORLIST] = {
@@ -27,6 +28,14 @@ ActorEntry ice_sokoban_test_room_3_header00_actorList[LENGTH_ICE_SOKOBAN_TEST_RO
         /* Position   */ { -600, -670, -3300 },
         /* Rotation   */ { DEG_TO_BINANG(0.000), DEG_TO_BINANG(0.000), DEG_TO_BINANG(0.000) },
         /* Parameters */ 0x0000
+    },
+
+    // Custom Actor
+    {
+        /* Actor ID   */ ACTOR_EN_PLAQUE,
+        /* Position   */ { -380, -550, -3598 },
+        /* Rotation   */ { DEG_TO_BINANG(0.000), DEG_TO_BINANG(180.000), DEG_TO_BINANG(0.000) },
+        /* Parameters */ 0x7503
     },
 
     // Dungeon Switches
