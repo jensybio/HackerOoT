@@ -279,7 +279,6 @@ void BgIceGeneric_Idle(BgIceGeneric* this, PlayState* play) {
             BgIceGeneric_SetNextTarget(this, play);
             if (Actor_WorldDistXZToPoint(thisx, &this->targetPos) > 1.0f) {
                 thisx->flags |= ACTOR_FLAG_UPDATE_CULLING_DISABLED;
-                Player_SetCsActionWithHaltedActors(play, thisx, PLAYER_CSACTION_8);
                 thisx->params = 1;
                 this->actionFunc = BgIceGeneric_Slide;
             }
@@ -301,10 +300,6 @@ void BgIceGeneric_Fall(BgIceGeneric* this, PlayState* play) {
         thisx->velocity.y = 0.0f;
         thisx->speed = 0.0f;
         thisx->params = 0;
-
-        Player_SetCsActionWithHaltedActors(
-            play, thisx, PLAYER_CSACTION_7
-        );
 
         Actor_PlaySfx(thisx, NA_SE_EV_BLOCK_BOUND);
 
@@ -337,7 +332,6 @@ void BgIceGeneric_Slide(BgIceGeneric* this, PlayState* play) {
         this->targetPos.x = thisx->world.pos.x;
         this->targetPos.z = thisx->world.pos.z;
         thisx->params = 0;
-        Player_SetCsActionWithHaltedActors(play, thisx, PLAYER_CSACTION_7);
         Actor_PlaySfx(thisx, NA_SE_EV_BLOCK_BOUND);
         this->actionFunc = BgIceGeneric_Idle;
     } else if ((thisx->speed > 6.0f) ) {
@@ -433,6 +427,17 @@ void BgIceGeneric_Update(Actor* thisx, PlayState* play) {
         thisx->velocity.y = 1.0f;
     }
 
+    // NEW: Ignore push input while the block is moving.
+    if ((this->actionFunc == BgIceGeneric_Slide) ||
+        (this->actionFunc == BgIceGeneric_Fall)) {
+
+        if (this->dyna.unk_150 != 0.0f) {
+            GET_PLAYER(play)->stateFlags2 &= ~PLAYER_STATE2_4;
+            this->dyna.unk_150 = 0.0f;
+        }
+    }
+    // END NEW
+    
     this->actionFunc(this, play);
 
     if ((thisx->velocity.y == 0.0f) &&
