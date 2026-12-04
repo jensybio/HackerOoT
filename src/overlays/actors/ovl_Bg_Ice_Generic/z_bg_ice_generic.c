@@ -28,14 +28,17 @@
 #define ICE_BLOCK_GRID_SIZE 120.0f
 #define ICE_BLOCK_FALL_THRESHOLD 20.0f
 #define ICE_BLOCK_FALL_ACCELERATION 1.0f
+#define ICE_BLOCK_HEIGHT 60.0f
+#define ICE_BLOCK_STACK_TOLERANCE 1.0f
 
 void BgIceGeneric_Init(Actor* thisx, PlayState* play);
 void BgIceGeneric_Destroy(Actor* thisx, PlayState* play);
 void BgIceGeneric_Update(Actor* thisx, PlayState* play);
 void BgIceGeneric_Draw(Actor* thisx, PlayState* play);
-
 void BgIceGeneric_Idle(BgIceGeneric* this, PlayState* play);
 void BgIceGeneric_Slide(BgIceGeneric* this, PlayState* play);
+void BgIceGeneric_Follow(BgIceGeneric* this, PlayState* play);
+void BgIceGeneric_Fall(BgIceGeneric* this, PlayState* play);
 void BgIceGeneric_Reset(BgIceGeneric* this, PlayState* play);
 void BgIceGeneric_Stuck(BgIceGeneric* this, PlayState* play);
 void BgIceGeneric_PressSwitchBelow(BgIceGeneric* this, PlayState* play);
@@ -70,6 +73,9 @@ void BgIceGeneric_Init(Actor* thisx, PlayState* play) {
     CollisionHeader_GetVirtual(&object_ice_objects_Col_0003F0, &colHeader);
     Math_Vec3f_Copy(&this->targetPos, &this->dyna.actor.home.pos);
     this->actionFunc = BgIceGeneric_Idle;
+
+    this->blockBelow = NULL; // NEW
+
     this->dyna.bgId = DynaPoly_SetBgActor(play, &play->colCtx.dyna, &this->dyna.actor, colHeader);
     this->dyna.actor.params = 0;
 }
@@ -261,6 +267,179 @@ void BgIceGeneric_CheckPits(BgIceGeneric* this, PlayState* play) {
     }
 }
 
+static BgIceGeneric* BgIceGeneric_FindBlockBelow(BgIceGeneric* this, PlayState* play) {
+    Actor* thisx = &this->dyna.actor;
+    Vec3f rayPos;
+    CollisionPoly* floorPoly;
+    DynaPolyActor* floorActor;
+    s32 bgId = BGCHECK_SCENE;
+    f32 floorY;
+    f32 heightDifference;
+
+    rayPos = thisx->world.pos;
+    rayPos.y += 20.0f;
+
+    floorY = BgCheck_EntityRaycastDown6(
+        &play->colCtx,
+        &floorPoly,
+        &bgId,
+        thisx,
+        &rayPos,
+        0.0f
+    );
+
+    // Verify floor contact.
+    if ((bgId == BGCHECK_SCENE) ||
+        (floorY <= BGCHECK_Y_MIN) ||
+        (floorY < thisx->world.pos.y - ICE_BLOCK_STACK_TOLERANCE) ||
+        (floorY > thisx->world.pos.y + ICE_BLOCK_STACK_TOLERANCE)) {
+
+        return NULL;
+    }
+
+    floorActor = DynaPoly_GetActor(&play->colCtx, bgId);
+
+    // Verify actor identity.
+    if ((floorActor == NULL) ||
+        (floorActor == &this->dyna) ||
+        (floorActor->actor.id != ACTOR_BG_ICE_GENERIC) ||
+        (floorActor->actor.update == NULL)) {
+
+        return NULL;
+    }
+
+    // Verify stack alignment.
+    heightDifference =
+        thisx->world.pos.y - floorActor->actor.world.pos.y;
+
+    if ((heightDifference < ICE_BLOCK_HEIGHT - ICE_BLOCK_STACK_TOLERANCE) ||
+        (heightDifference > ICE_BLOCK_HEIGHT + ICE_BLOCK_STACK_TOLERANCE) ||
+        (Actor_WorldDistXZToPoint(
+            thisx, &floorActor->actor.world.pos
+        ) > ICE_BLOCK_STACK_TOLERANCE)) {
+
+        return NULL;
+    }
+
+    return (BgIceGeneric*)floorActor;
+}
+
+static s32 BgIceGeneric_IsMoving(BgIceGeneric* this) {
+    return (this->actionFunc == BgIceGeneric_Slide) ||
+           (this->actionFunc == BgIceGeneric_Follow) ||
+           (this->actionFunc == BgIceGeneric_Fall);
+}
+
+void BgIceGeneric_Follow(BgIceGeneric* this, PlayState* play) {
+    Actor* thisx = &this->dyna.actor;
+    Player* player = GET_PLAYER(play);
+    Actor* actor;
+    BgIceGeneric* blockBelow;
+    s32 supportMoving;
+
+    // Ignore independent push input.
+    if (this->dyna.unk_150 != 0.0f) {
+        player->stateFlags2 &= ~PLAYER_STATE2_4;
+        this->dyna.unk_150 = 0.0f;
+    }
+
+    // Verify that the supporting actor still exists.
+    actor = play->actorCtx.actorLists[ACTORCAT_PROP].head;
+
+    while ((actor != NULL) &&
+           (actor != (Actor*)this->blockBelow)) {
+        actor = actor->next;
+    }
+
+    if ((actor != NULL) &&
+        (actor->id == ACTOR_BG_ICE_GENERIC) &&
+        (actor->update != NULL)) {
+
+        blockBelow = (BgIceGeneric*)actor;
+        supportMoving = BgIceGeneric_IsMoving(blockBelow);
+
+        if (supportMoving ||
+            ((blockBelow->actionFunc == BgIceGeneric_Idle) &&
+             (actor->velocity.y == 0.0f))) {
+
+            // Synchronize position.
+            thisx->world.pos.x = actor->world.pos.x;
+            thisx->world.pos.z = actor->world.pos.z;
+            thisx->world.pos.y =
+                actor->world.pos.y + ICE_BLOCK_HEIGHT;
+
+            Math_Vec3f_Copy(
+                &this->targetPos, &thisx->world.pos
+            );
+
+            // Inherit direction and speed.
+            this->dyna.unk_158 = blockBelow->dyna.unk_158;
+
+            if (supportMoving) {
+                thisx->speed = actor->speed;
+                return;
+            }
+        }
+    }
+
+    // Stop following.
+    this->blockBelow = NULL;
+    thisx->speed = 0.0f;
+    Math_Vec3f_Copy(&this->targetPos, &thisx->world.pos);
+    this->actionFunc = BgIceGeneric_Idle;
+}
+
+static void BgIceGeneric_AttachFollowers(BgIceGeneric* this, PlayState* play) {
+    Actor* actor = play->actorCtx.actorLists[ACTORCAT_PROP].head;
+    BgIceGeneric* candidate;
+
+    while (actor != NULL) {
+        if ((actor != &this->dyna.actor) &&
+            (actor->id == ACTOR_BG_ICE_GENERIC) &&
+            (actor->update != NULL) &&
+            (actor->room == this->dyna.actor.room) &&
+            (actor->velocity.y == 0.0f)) {
+
+            candidate = (BgIceGeneric*)actor;
+
+            if ((candidate->actionFunc == BgIceGeneric_Idle) &&
+                (BgIceGeneric_FindBlockBelow(candidate, play) == this)) {
+
+                candidate->blockBelow = this;
+                candidate->actionFunc = BgIceGeneric_Follow;
+
+                BgIceGeneric_AttachFollowers(candidate, play);
+            }
+        }
+
+        actor = actor->next;
+    }
+}
+
+static void BgIceGeneric_SyncFollowers(BgIceGeneric* this, PlayState* play) {
+    Actor* actor = play->actorCtx.actorLists[ACTORCAT_PROP].head;
+    BgIceGeneric* follower;
+
+    while (actor != NULL) {
+        if ((actor != &this->dyna.actor) &&
+            (actor->id == ACTOR_BG_ICE_GENERIC) &&
+            (actor->update != NULL)) {
+
+            follower = (BgIceGeneric*)actor;
+
+            if ((follower->actionFunc == BgIceGeneric_Follow) &&
+                (follower->blockBelow == this)) {
+
+                BgIceGeneric_Follow(follower, play);
+
+                BgIceGeneric_SyncFollowers(follower, play);
+            }
+        }
+
+        actor = actor->next;
+    }
+}
+
 void BgIceGeneric_Idle(BgIceGeneric* this, PlayState* play) {
     Player* player = GET_PLAYER(play);
     Actor* thisx = &this->dyna.actor;
@@ -281,6 +460,7 @@ void BgIceGeneric_Idle(BgIceGeneric* this, PlayState* play) {
                 thisx->flags |= ACTOR_FLAG_UPDATE_CULLING_DISABLED;
                 thisx->params = 1;
                 this->actionFunc = BgIceGeneric_Slide;
+                BgIceGeneric_AttachFollowers(this, play);
             }
         }
         this->dyna.unk_150 = 0.0f;
@@ -411,6 +591,8 @@ void BgIceGeneric_PressSwitchBelow(BgIceGeneric* this, PlayState* play) {
 void BgIceGeneric_Update(Actor* thisx, PlayState* play) {
     BgIceGeneric* this = (BgIceGeneric*)thisx;
 
+    BgIceGenericActionFunc previousAction = this->actionFunc;
+
     // Trigger puzzle reset if the block has moved from home.
     if ((play->state.input[0].press.button & BTN_DRIGHT) &&
         !(play->state.input[0].cur.button & BTN_L) &&
@@ -427,18 +609,21 @@ void BgIceGeneric_Update(Actor* thisx, PlayState* play) {
         thisx->velocity.y = 1.0f;
     }
 
-    // NEW: Ignore push input while the block is moving.
-    if ((this->actionFunc == BgIceGeneric_Slide) ||
-        (this->actionFunc == BgIceGeneric_Fall)) {
-
+    // Ignore push input while the block is moving.
+    if (BgIceGeneric_IsMoving(this)) {
         if (this->dyna.unk_150 != 0.0f) {
             GET_PLAYER(play)->stateFlags2 &= ~PLAYER_STATE2_4;
             this->dyna.unk_150 = 0.0f;
         }
     }
-    // END NEW
-    
+
     this->actionFunc(this, play);
+
+    if ((previousAction == BgIceGeneric_Slide) ||
+    (previousAction == BgIceGeneric_Fall)) {
+
+    BgIceGeneric_SyncFollowers(this, play);
+}
 
     if ((thisx->velocity.y == 0.0f) &&
         (this->actionFunc != BgIceGeneric_Reset) &&

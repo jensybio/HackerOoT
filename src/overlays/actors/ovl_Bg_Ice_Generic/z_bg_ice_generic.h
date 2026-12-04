@@ -12,6 +12,7 @@ typedef struct BgIceGeneric {
     /* 0x0000 */ DynaPolyActor dyna;
     /* 0x0164 */ BgIceGenericActionFunc actionFunc;
     /* 0x0168 */ Vec3f targetPos;
-} BgIceGeneric; // size = 0x0174
+    /* 0x0174 */ struct BgIceGeneric* blockBelow;
+} BgIceGeneric; // size = 0x0178
 
 #endif
