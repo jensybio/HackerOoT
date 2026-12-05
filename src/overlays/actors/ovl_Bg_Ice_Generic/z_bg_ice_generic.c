@@ -379,6 +379,18 @@ void BgIceGeneric_Follow(BgIceGeneric* this, PlayState* play) {
                 thisx->speed = actor->speed;
                 return;
             }
+                        if ((blockBelow->actionFunc == BgIceGeneric_Idle) &&
+                (thisx->speed > 0.0f)) {
+
+                this->blockBelow = NULL;
+                BgIceGeneric_SetNextTarget(this, play);
+
+                if (Actor_WorldDistXZToPoint(thisx, &this->targetPos) > 1.0f) {
+                    thisx->params = 1;
+                    this->actionFunc = BgIceGeneric_Slide;
+                    return;
+                }
+            }
         }
     }
 
