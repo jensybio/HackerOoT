@@ -106,15 +106,14 @@ static s16 sXStops[7][2] = {
  * defaulting to the maximum x wall or minimum z wall. Each x and z position
  * has only one possible wall or pit on each side of it.
  */
-void BgIceGeneric_SetNextTarget(BgIceGeneric* this, PlayState* play) {
+
+static f32 BgIceGeneric_GetHorizontalStopDistance(BgIceGeneric* this, PlayState* play, f32 dirX, f32 dirZ) {
     Actor* thisx = &this->dyna.actor;
     Vec3f rayStart;
     Vec3f rayEnd;
     Vec3f hitPos;
     CollisionPoly* hitPoly;
     s32 bgId;
-    f32 dirX = 0.0f;
-    f32 dirZ = 0.0f;
     f32 sideX;
     f32 sideZ;
     f32 nearestHitDistance = ICE_BLOCK_MAX_SLIDE_DISTANCE;
@@ -127,39 +126,15 @@ void BgIceGeneric_SetNextTarget(BgIceGeneric* this, PlayState* play) {
         25.0f,
         50.0f,
     };
-
     f32 rayHeights[] = {
         ICE_BLOCK_LOW_RAY_HEIGHT,
         ICE_BLOCK_HIGH_RAY_HEIGHT,
     };
-
     s32 i;
     s32 j;
-
-    // Determine slide direction.
-    switch (this->dyna.unk_158) {
-        case 0:
-            dirZ = 1.0f;
-            break;
-
-        case -0x8000:
-            dirZ = -1.0f;
-            break;
-
-        case 0x4000:
-            dirX = 1.0f;
-            break;
-
-        case -0x4000:
-            dirX = -1.0f;
-            break;
-    }
-
-    // Perpendicular direction across the front face of the block.
     sideX = dirZ;
     sideZ = -dirX;
 
-    // Cast three rays forward: left edge, center, right edge.
     for (j = 0; j < (s32)(sizeof(rayHeights) / sizeof(rayHeights[0])); j++) {
         for (i = 0; i < (s32)(sizeof(offsets) / sizeof(offsets[0])); i++) {
             rayStart.x = thisx->world.pos.x + (sideX * offsets[i]);
@@ -201,8 +176,38 @@ void BgIceGeneric_SetNextTarget(BgIceGeneric* this, PlayState* play) {
     stopDistance = nearestHitDistance - ICE_BLOCK_HALF_WIDTH;
 
     if (stopDistance < 0.0f) {
-        stopDistance = 0.0f;
+        stopDistance = 0.0f; 
     }
+    return stopDistance;
+}
+
+void BgIceGeneric_SetNextTarget(BgIceGeneric* this, PlayState* play) {
+    Actor* thisx = &this->dyna.actor;
+    s32 bgId;
+    f32 dirX = 0.0f;
+    f32 dirZ = 0.0f;
+    f32 stopDistance;
+
+    // Determine slide direction.
+    switch (this->dyna.unk_158) {
+        case 0:
+            dirZ = 1.0f;
+            break;
+
+        case -0x8000:
+            dirZ = -1.0f;
+            break;
+
+        case 0x4000:
+            dirX = 1.0f;
+            break;
+
+        case -0x4000:
+            dirX = -1.0f;
+            break;
+    }
+
+    stopDistance = BgIceGeneric_GetHorizontalStopDistance(this, play, dirX, dirZ);
 
     this->targetPos.x = thisx->world.pos.x + (dirX * stopDistance);
     this->targetPos.y = thisx->world.pos.y;
