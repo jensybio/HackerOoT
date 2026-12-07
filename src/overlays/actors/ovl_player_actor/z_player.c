@@ -14274,8 +14274,9 @@ void Player_Action_8084EFC0(Player* this, PlayState* play) {
                     (Math_SinS(this->actor.shape.rot.y) * 5.0f) + this->leftHandPos.x, this->leftHandPos.y,
                     (Math_CosS(this->actor.shape.rot.y) * 5.0f) + this->leftHandPos.z, 0x4000, this->actor.shape.rot.y,
                     0, dropInfo->actorParams);
-
-        Player_UpdateBottleHeld(play, this, ITEM_BOTTLE_EMPTY, PLAYER_IA_BOTTLE);
+        if (dropInfo->actorId != ACTOR_EN_ICE_HONO) {
+            Player_UpdateBottleHeld(play, this, ITEM_BOTTLE_EMPTY, PLAYER_IA_BOTTLE);
+        }
     } else {
         Player_ProcessAnimSfxList(this, D_80854A34);
     }
