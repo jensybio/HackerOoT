@@ -5,6 +5,7 @@
  */
 
 #include "z_bg_ice_red.h"
+#include "../ovl_En_Ice_Hono/z_en_ice_hono.h"
 #include "controller.h"
 #include "libc64/qrand.h"
 #include "effect.h"
@@ -207,10 +208,14 @@ void BgIceRed_Update(Actor* thisx, PlayState* play) {
                 if ((this->flameCollider.base.ac != NULL) &&
                     (this->flameCollider.base.ac->id ==
                      ACTOR_EN_ICE_HONO)) {
-
-                    this->state = RED_ICE_MELTING;
-                    Actor_PlaySfx(thisx, NA_SE_EV_ICE_MELT);
-                    break;
+                    // NEW    
+                    EnIceHono* flame = (EnIceHono*)this->flameCollider.base.ac;
+                    if (!flame->hasMeltedIce) {
+                        flame->hasMeltedIce = true;
+                        this->state = RED_ICE_MELTING;
+                        Actor_PlaySfx(thisx, NA_SE_EV_ICE_MELT);
+                        break;
+                    }
                 }
             }
 

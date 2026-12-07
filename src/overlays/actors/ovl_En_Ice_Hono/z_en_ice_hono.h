@@ -20,6 +20,7 @@ typedef struct EnIceHono {
     /* 0x015C */ ColliderCylinder collider;
     /* 0x01A8 */ LightNode* lightNode;
     /* 0x01AC */ LightInfo lightInfo;
-} EnIceHono; // size = 0x01BC
+    /* 0x01BC */ u8 hasMeltedIce;
+} EnIceHono; // size = 0x01C0
 
 #endif

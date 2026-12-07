@@ -133,6 +133,7 @@ void EnIceHono_InitCapturableFlame(Actor* thisx, PlayState* play) {
 
 void EnIceHono_InitDroppedFlame(Actor* thisx, PlayState* play) {
     EnIceHono* this = (EnIceHono*)thisx;
+    this->hasMeltedIce = false;
 
     Actor_ProcessInitChain(&this->actor, sInitChainDroppedFlame);
     this->actor.scale.x = this->actor.scale.z = this->actor.scale.y = 0.00002f;
