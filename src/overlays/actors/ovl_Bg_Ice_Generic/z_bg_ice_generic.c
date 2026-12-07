@@ -75,6 +75,7 @@ void BgIceGeneric_Init(Actor* thisx, PlayState* play) {
     this->actionFunc = BgIceGeneric_Idle;
 
     this->blockBelow = NULL; // NEW
+    this->lastMotionFrame = play->gameplayFrames - 1;
 
     this->dyna.bgId = DynaPoly_SetBgActor(play, &play->colCtx.dyna, &this->dyna.actor, colHeader);
     this->dyna.actor.params = 0;
@@ -106,6 +107,31 @@ static s16 sXStops[7][2] = {
  * defaulting to the maximum x wall or minimum z wall. Each x and z position
  * has only one possible wall or pit on each side of it.
  */
+
+static void BgIceGeneric_GetSlideDirection(
+    BgIceGeneric* this, f32* dirX, f32* dirZ) {
+
+    *dirX = 0.0f;
+    *dirZ = 0.0f;
+
+    switch (this->dyna.unk_158) {
+        case 0:
+            *dirZ = 1.0f;
+            break;
+
+        case -0x8000:
+            *dirZ = -1.0f;
+            break;
+
+        case 0x4000:
+            *dirX = 1.0f;
+            break;
+
+        case -0x4000:
+            *dirX = -1.0f;
+            break;
+    }
+}
 
 static f32 BgIceGeneric_GetHorizontalStopDistance(BgIceGeneric* this, PlayState* play, f32 dirX, f32 dirZ) {
     Actor* thisx = &this->dyna.actor;
@@ -188,25 +214,8 @@ void BgIceGeneric_SetNextTarget(BgIceGeneric* this, PlayState* play) {
     f32 dirZ = 0.0f;
     f32 stopDistance;
 
-    // Determine slide direction.
-    switch (this->dyna.unk_158) {
-        case 0:
-            dirZ = 1.0f;
-            break;
-
-        case -0x8000:
-            dirZ = -1.0f;
-            break;
-
-        case 0x4000:
-            dirX = 1.0f;
-            break;
-
-        case -0x4000:
-            dirX = -1.0f;
-            break;
-    }
-
+    BgIceGeneric_GetSlideDirection(this, &dirX, &dirZ);
+    
     stopDistance = BgIceGeneric_GetHorizontalStopDistance(this, play, dirX, dirZ);
 
     this->targetPos.x = thisx->world.pos.x + (dirX * stopDistance);
@@ -335,80 +344,167 @@ static s32 BgIceGeneric_IsMoving(BgIceGeneric* this) {
            (this->actionFunc == BgIceGeneric_Fall);
 }
 
-void BgIceGeneric_Follow(BgIceGeneric* this, PlayState* play) {
-    Actor* thisx = &this->dyna.actor;
-    Player* player = GET_PLAYER(play);
-    Actor* actor;
-    BgIceGeneric* blockBelow;
-    s32 supportMoving;
+static Actor* BgIceGeneric_GetSupportActor(
+    BgIceGeneric* this, PlayState* play) {
 
-    // Ignore independent push input.
-    if (this->dyna.unk_150 != 0.0f) {
-        player->stateFlags2 &= ~PLAYER_STATE2_4;
-        this->dyna.unk_150 = 0.0f;
-    }
+    Actor* actor = play->actorCtx.actorLists[ACTORCAT_PROP].head;
 
-    // Verify that the supporting actor still exists.
-    actor = play->actorCtx.actorLists[ACTORCAT_PROP].head;
+    while (actor != NULL) {
+        if ((actor == (Actor*)this->blockBelow) &&
+            (actor->id == ACTOR_BG_ICE_GENERIC) &&
+            (actor->update != NULL)) {
 
-    while ((actor != NULL) &&
-           (actor != (Actor*)this->blockBelow)) {
+            return actor;
+        }
+
         actor = actor->next;
     }
 
-    if ((actor != NULL) &&
-        (actor->id == ACTOR_BG_ICE_GENERIC) &&
-        (actor->update != NULL)) {
+    return NULL;
+}
 
-        blockBelow = (BgIceGeneric*)actor;
-        supportMoving = BgIceGeneric_IsMoving(blockBelow);
+static void BgIceGeneric_StartSeparatedFall(BgIceGeneric* this) {
+    Actor* thisx = &this->dyna.actor;
 
-        if (supportMoving ||
-            ((blockBelow->actionFunc == BgIceGeneric_Idle) &&
-             (actor->velocity.y == 0.0f))) {
+    this->blockBelow = NULL;
+    thisx->speed = 0.0f;
+    thisx->velocity.y = 0.0f;
+    thisx->params = 1;
 
-            // Synchronize position.
-            thisx->world.pos.x = actor->world.pos.x;
-            thisx->world.pos.z = actor->world.pos.z;
-            thisx->world.pos.y =
-                actor->world.pos.y + ICE_BLOCK_HEIGHT;
+    Math_Vec3f_Copy(&this->targetPos, &thisx->world.pos);
 
-            Math_Vec3f_Copy(
-                &this->targetPos, &thisx->world.pos
-            );
+    this->actionFunc = BgIceGeneric_Fall;
+}
 
-            // Inherit direction and speed.
-            this->dyna.unk_158 = blockBelow->dyna.unk_158;
+void BgIceGeneric_Follow(BgIceGeneric* this, PlayState* play) {
+    Actor* thisx = &this->dyna.actor;
+    Actor* actor = BgIceGeneric_GetSupportActor(this, play);
+    BgIceGeneric* blockBelow;
 
-            if (supportMoving) {
-                thisx->speed = actor->speed;
-                return;
-            }
-                        if ((blockBelow->actionFunc == BgIceGeneric_Idle) &&
-                (thisx->speed > 0.0f)) {
+    s32 supportMoving;
+    s32 supportHorizontal;
 
-                this->blockBelow = NULL;
-                BgIceGeneric_SetNextTarget(this, play);
+    f32 dirX;
+    f32 dirZ;
+    f32 remainingDistance;
+    f32 requestedDistance;
 
-                if (Actor_WorldDistXZToPoint(thisx, &this->targetPos) > 1.0f) {
-                    thisx->params = 1;
-                    this->actionFunc = BgIceGeneric_Slide;
-                    return;
-                }
-            }
+    // Ignore independent push input.
+    if (this->dyna.unk_150 != 0.0f) {
+        GET_PLAYER(play)->stateFlags2 &= ~PLAYER_STATE2_4;
+        this->dyna.unk_150 = 0.0f;
+    }
+
+    if (actor == NULL) {
+        BgIceGeneric_StartSeparatedFall(this);
+        return;
+    }
+
+    blockBelow = (BgIceGeneric*)actor;
+
+    supportMoving = BgIceGeneric_IsMoving(blockBelow);
+
+    supportHorizontal =
+        (blockBelow->actionFunc == BgIceGeneric_Slide) ||
+        ((blockBelow->actionFunc == BgIceGeneric_Follow) &&
+         (actor->speed > 0.0f));
+
+    this->dyna.unk_158 = blockBelow->dyna.unk_158;
+
+    BgIceGeneric_GetSlideDirection(this, &dirX, &dirZ);
+
+    // Distance remaining before our own collision.
+    remainingDistance =
+        ((this->targetPos.x - thisx->world.pos.x) * dirX) +
+        ((this->targetPos.z - thisx->world.pos.z) * dirZ);
+
+    // Distance requested by the supporting block.
+    requestedDistance =
+        ((actor->world.pos.x - thisx->world.pos.x) * dirX) +
+        ((actor->world.pos.z - thisx->world.pos.z) * dirZ);
+
+    // UPPER COLLISION:
+    // We cannot follow the support beyond our own collision limit.
+    if ((supportHorizontal || (thisx->speed > 0.0f)) &&
+        ((requestedDistance > remainingDistance + 0.01f) ||
+         (supportHorizontal &&
+          (requestedDistance >= remainingDistance - 0.01f)))) {
+
+        thisx->world.pos.x = this->targetPos.x;
+        thisx->world.pos.z = this->targetPos.z;
+
+        BgIceGeneric_StartSeparatedFall(this);
+
+        return;
+    }
+
+    // Reject invalid support states.
+    if (!supportMoving &&
+        ((blockBelow->actionFunc != BgIceGeneric_Idle) ||
+         (actor->velocity.y != 0.0f))) {
+
+        BgIceGeneric_StartSeparatedFall(this);
+        return;
+    }
+
+    // Synchronize horizontal position.
+    thisx->world.pos.x = actor->world.pos.x;
+    thisx->world.pos.z = actor->world.pos.z;
+
+    // The support continues sliding.
+    if (supportHorizontal) {
+        thisx->world.pos.y =
+            actor->world.pos.y + ICE_BLOCK_HEIGHT;
+
+        thisx->speed = actor->speed;
+
+        return;
+    }
+
+    // LOWER COLLISION OR SUPPORT FALLING:
+    // Continue independently if we still have momentum
+    // and horizontal space available.
+    if ((thisx->speed > 0.0f) &&
+        (remainingDistance - requestedDistance > 0.01f)) {
+
+        BgIceGeneric_SetNextTarget(this, play);
+
+        if (Actor_WorldDistXZToPoint(
+                thisx, &this->targetPos) > 1.0f) {
+
+            this->blockBelow = NULL;
+            thisx->params = 1;
+            this->actionFunc = BgIceGeneric_Slide;
+
+            return;
         }
     }
 
-    // Stop following.
-    this->blockBelow = NULL;
+    // No remaining horizontal movement.
+    // Continue following vertically if the support falls.
     thisx->speed = 0.0f;
+
+    thisx->world.pos.y =
+        actor->world.pos.y + ICE_BLOCK_HEIGHT;
+
+    if (supportMoving) {
+        return;
+    }
+
+    // Both blocks have stopped.
+    this->blockBelow = NULL;
+    thisx->params = 0;
+
     Math_Vec3f_Copy(&this->targetPos, &thisx->world.pos);
+
     this->actionFunc = BgIceGeneric_Idle;
 }
-
 static void BgIceGeneric_AttachFollowers(BgIceGeneric* this, PlayState* play) {
     Actor* actor = play->actorCtx.actorLists[ACTORCAT_PROP].head;
     BgIceGeneric* candidate;
+    f32 dirX;
+    f32 dirZ;
+    f32 stopDistance;
 
     while (actor != NULL) {
         if ((actor != &this->dyna.actor) &&
@@ -425,6 +521,23 @@ static void BgIceGeneric_AttachFollowers(BgIceGeneric* this, PlayState* play) {
                 candidate->blockBelow = this;
                 candidate->actionFunc = BgIceGeneric_Follow;
 
+                // Inherit the slide direction.
+                candidate->dyna.unk_158 = this->dyna.unk_158;
+
+                // Calculate this follower's own collision limit.
+                BgIceGeneric_GetSlideDirection(candidate, &dirX, &dirZ);
+
+                stopDistance = BgIceGeneric_GetHorizontalStopDistance(
+                    candidate, play, dirX, dirZ);
+
+                candidate->targetPos.x =
+                    actor->world.pos.x + dirX * stopDistance;
+
+                candidate->targetPos.y = actor->world.pos.y;
+
+                candidate->targetPos.z =
+                    actor->world.pos.z + dirZ * stopDistance;
+
                 BgIceGeneric_AttachFollowers(candidate, play);
             }
         }
@@ -433,7 +546,9 @@ static void BgIceGeneric_AttachFollowers(BgIceGeneric* this, PlayState* play) {
     }
 }
 
-static void BgIceGeneric_SyncFollowers(BgIceGeneric* this, PlayState* play) {
+static void BgIceGeneric_SyncFollowers(
+    BgIceGeneric* this, PlayState* play, f32 momentum) {
+
     Actor* actor = play->actorCtx.actorLists[ACTORCAT_PROP].head;
     BgIceGeneric* follower;
 
@@ -447,9 +562,16 @@ static void BgIceGeneric_SyncFollowers(BgIceGeneric* this, PlayState* play) {
             if ((follower->actionFunc == BgIceGeneric_Follow) &&
                 (follower->blockBelow == this)) {
 
+                // Preserve momentum for the separation decision.
+                actor->speed = momentum;
+
+                follower->lastMotionFrame = play->gameplayFrames;
+
                 BgIceGeneric_Follow(follower, play);
 
-                BgIceGeneric_SyncFollowers(follower, play);
+                // Pass the original momentum further up the stack.
+                BgIceGeneric_SyncFollowers(
+                    follower, play, momentum);
             }
         }
 
@@ -488,6 +610,79 @@ void BgIceGeneric_Idle(BgIceGeneric* this, PlayState* play) {
 void BgIceGeneric_Fall(BgIceGeneric* this, PlayState* play) {
     Actor* thisx = &this->dyna.actor;
 
+    Vec3f rayPos;
+    CollisionPoly* floorPoly;
+    DynaPolyActor* floorActor;
+    BgIceGeneric* floorBlock;
+
+    s32 bgId = BGCHECK_SCENE;
+    s32 floorMoving = false;
+
+    f32 floorY;
+    f32 dx;
+    f32 dz;
+
+    // Find the current floor beneath us.
+    rayPos = thisx->world.pos;
+    rayPos.y += 20.0f;
+
+    floorY = BgCheck_EntityRaycastDown6(
+        &play->colCtx,
+        &floorPoly,
+        &bgId,
+        thisx,
+        &rayPos,
+        0.0f
+    );
+
+    // Emergency recovery if there is no valid floor.
+    if (floorY <= BGCHECK_Y_MIN) {
+        Math_Vec3f_Copy(&this->targetPos, &thisx->world.pos);
+
+        thisx->speed = 0.0f;
+        thisx->velocity.y = 1.0f;
+        thisx->params = 0;
+
+        this->actionFunc = BgIceGeneric_Idle;
+
+        return;
+    }
+
+    // Check whether the detected floor is a moving ice block.
+    if (bgId != BGCHECK_SCENE) {
+        floorActor = DynaPoly_GetActor(&play->colCtx, bgId);
+
+        if ((floorActor != NULL) &&
+            (floorActor->actor.id == ACTOR_BG_ICE_GENERIC) &&
+            (floorActor->actor.update != NULL)) {
+
+            floorBlock = (BgIceGeneric*)floorActor;
+
+            dx = thisx->world.pos.x - floorActor->actor.world.pos.x;
+            dz = thisx->world.pos.z - floorActor->actor.world.pos.z;
+
+            // Dynamic collision geometry may be one update behind.
+            if ((dx > ICE_BLOCK_HALF_WIDTH) ||
+                (dx < -ICE_BLOCK_HALF_WIDTH) ||
+                (dz > ICE_BLOCK_HALF_WIDTH) ||
+                (dz < -ICE_BLOCK_HALF_WIDTH)) {
+
+                return;
+            }
+
+            floorMoving =
+                BgIceGeneric_IsMoving(floorBlock) ||
+                (floorActor->actor.velocity.y != 0.0f);
+        }
+    }
+
+    this->targetPos.y = floorY;
+
+    // Never move upwards during Fall.
+    if (this->targetPos.y > thisx->world.pos.y) {
+        this->targetPos.y = thisx->world.pos.y;
+    }
+
     thisx->velocity.y += ICE_BLOCK_FALL_ACCELERATION;
 
     if (Math_StepToF(&thisx->world.pos.y,
@@ -495,6 +690,12 @@ void BgIceGeneric_Fall(BgIceGeneric* this, PlayState* play) {
                      thisx->velocity.y)) {
 
         thisx->velocity.y = 0.0f;
+
+        // Do not finish falling on a moving support.
+        if (floorMoving) {
+            return;
+        }
+
         thisx->speed = 0.0f;
         thisx->params = 0;
 
@@ -607,14 +808,15 @@ void BgIceGeneric_PressSwitchBelow(BgIceGeneric* this, PlayState* play) {
 
 void BgIceGeneric_Update(Actor* thisx, PlayState* play) {
     BgIceGeneric* this = (BgIceGeneric*)thisx;
-
     BgIceGenericActionFunc previousAction = this->actionFunc;
+    f32 momentum = 0.0f;
 
     // Trigger puzzle reset if the block has moved from home.
     if ((play->state.input[0].press.button & BTN_DRIGHT) &&
         !(play->state.input[0].cur.button & BTN_L) &&
         (gHobDebugMode == HOB_DEBUG_NONE) &&
         (thisx->room == play->roomCtx.curRoom.num) &&
+        (this->lastMotionFrame != play->gameplayFrames) &&
         (this->actionFunc == BgIceGeneric_Idle) &&
         (thisx->velocity.y == 0.0f) &&
         ((Actor_WorldDistXZToPoint(thisx, &thisx->home.pos) > 1.0f) ||
@@ -634,13 +836,37 @@ void BgIceGeneric_Update(Actor* thisx, PlayState* play) {
         }
     }
 
-    this->actionFunc(this, play);
+    if (this->lastMotionFrame != play->gameplayFrames) {
 
-    if ((previousAction == BgIceGeneric_Slide) ||
-    (previousAction == BgIceGeneric_Fall)) {
+        if (previousAction == BgIceGeneric_Follow) {
 
-    BgIceGeneric_SyncFollowers(this, play);
-}
+            // Followers are normally updated by the recursion.
+            // Recover if the supporting actor disappears.
+            if (BgIceGeneric_GetSupportActor(this, play) == NULL) {
+                thisx->speed = 0.0f;
+
+                BgIceGeneric_Follow(this, play);
+                BgIceGeneric_SyncFollowers(this, play, 0.0f);
+            }
+
+        } else {
+
+            // Capture horizontal momentum before Slide can clear it.
+            if (previousAction == BgIceGeneric_Slide) {
+                momentum = thisx->speed;
+                Math_StepToF(&momentum, 10.0f, 0.5f);
+            }
+
+            this->actionFunc(this, play);
+
+            if ((previousAction == BgIceGeneric_Slide) ||
+                (previousAction == BgIceGeneric_Fall)) {
+
+                BgIceGeneric_SyncFollowers(
+                    this, play, momentum);
+            }
+        }
+    }
 
     if ((thisx->velocity.y == 0.0f) &&
         (this->actionFunc != BgIceGeneric_Reset) &&
