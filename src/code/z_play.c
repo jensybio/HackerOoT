@@ -758,6 +758,11 @@ static void HobDebug_Update(PlayState* play) {
 void HobDebug_Draw(GfxPrint* printer) {
     s32 i;
 
+    // NEW
+    SequencePlayer* bgmPlayer = &gAudioCtx.seqPlayers[SEQ_PLAYER_BGM_MAIN];
+    SequenceChannel* channel;
+    // END NEW
+
     if (gHobDebugMode == HOB_DEBUG_NONE) {
         return;
     }
@@ -808,6 +813,20 @@ void HobDebug_Draw(GfxPrint* printer) {
                 sHobMusicIds[sHobMusicIndex],
                 sHobMusicNames[sHobMusicIndex]
             );
+
+            // NEW
+            for (i = 0; i < 16; i++) {
+                channel = bgmPlayer->channels[i];
+
+                if ((channel != NULL) &&
+                    IS_SEQUENCE_CHANNEL_VALID(channel) &&
+                    channel->enabled) {
+                    GfxPrint_SetPos(printer, 3, 14 + i);
+                    GfxPrint_Printf(printer, "Channel %d", i);
+                }
+            }
+            // END NEW
+            
             break;
 
         default:
