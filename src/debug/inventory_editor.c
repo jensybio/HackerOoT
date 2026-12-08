@@ -248,7 +248,9 @@ void InventoryEditor_UpdateMiscScreen(InventoryEditor* this) {
             break;
         case INVEDITOR_CURSOR_POS_RUPEES:
             if (this->common.changeBy != 0) {
-                gSaveContext.save.info.playerData.rupees += this->common.changeBy;
+                // NEW
+                Rupees_ChangeBy(this->common.changeBy);
+                // END NEW
             }
 
             if (gSaveContext.save.info.playerData.rupees < 0) {
@@ -438,6 +440,18 @@ void InventoryEditor_UpdateEquipmentScreen(InventoryEditor* this) {
                 if (this->equipDebug.showMiscUpgrades) {
                     upgradeType = InventoryEditor_GetUpgradeType((this->common.selectedSlot / 4) + 4);
                 }
+                // NEW
+                if (upgradeType == UPG_WALLET) {
+                    value = CUR_UPG_VALUE(upgradeType) + this->common.changeBy;
+
+                    if (value < 0) {
+                        value = 3;
+                    } else if (value > 3) {
+                        value = 0;
+                    }
+                } else {
+                    // END NEW
+                
 
                 value = CUR_UPG_VALUE(upgradeType) + this->common.changeBy;
                 if (value < 1) {
@@ -445,6 +459,7 @@ void InventoryEditor_UpdateEquipmentScreen(InventoryEditor* this) {
                 } else if (value > maxValue) {
                     value = 1;
                 }
+            }
 
                 Inventory_ChangeUpgrade(upgradeType, value);
                 break;
@@ -779,6 +794,12 @@ void InventoryEditor_DrawEquipmentUpgrades(InventoryEditor* this, u16 i, s16 alp
                     ammoTexture = NULL;
                     break;
             }
+        // NEW 
+        } else if (item == ITEM_ADULTS_WALLET) {
+            texture = gItemIcons[upgradeValue>= 2
+                ? ITEM_GIANTS_WALLET
+                : ITEM_ADULTS_WALLET];
+        // END NEW
         } else {
             texture = gItemIcons[item + upgradeValue - 1];
         }
@@ -786,7 +807,9 @@ void InventoryEditor_DrawEquipmentUpgrades(InventoryEditor* this, u16 i, s16 alp
 
     OPEN_DISPS(this->gfxCtx, __FILE__, __LINE__);
 
-    if (upgradeValue != 0) {
+    // NEW
+    if (upgradeValue != 0 || (this->equipDebug.showMiscUpgrades && i == 3)) {
+        // END NEW
         if (texture != NULL) {
             gDPLoadTextureBlock(POLY_OPA_DISP++, texture, G_IM_FMT_RGBA, G_IM_SIZ_32b, ITEM_ICON_WIDTH,
                                 ITEM_ICON_HEIGHT, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK,
