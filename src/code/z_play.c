@@ -648,6 +648,10 @@ static u8 sHobChannelVolumes[16] = {
 };
 // END NEW
 
+// NEW
+static u8 sHobChannelMuted[16] = { 0 };
+// END NEW
+
 static const char* sHobDebugNames[] = {
     "Free Flight",
     "Animation Viewer",
@@ -667,13 +671,39 @@ static const u16 sHobMusicIds[] = {
 #define HOB_DEBUG_MENU_COUNT 3
 #define HOB_DEBUG_MUSIC_COUNT 2
 
+// NEW
+static void HobDebug_ApplyChannelVolume(s32 channelIndex) {
+    if (sHobChannelMuted[channelIndex] == 1) {
+        SEQCMD_SET_CHANNEL_VOLUME(
+            SEQ_PLAYER_BGM_MAIN,
+            channelIndex,
+            0,
+            0
+        );
+    } else {
+        SEQCMD_SET_CHANNEL_VOLUME(
+            SEQ_PLAYER_BGM_MAIN,
+            channelIndex,
+            0,
+            sHobChannelVolumes[channelIndex]
+        );
+    }
+}
+// END NEW
+
 static void HobDebug_PlayMusic(void) {
+    s32 i;
+
     SEQCMD_PLAY_SEQUENCE(
         SEQ_PLAYER_BGM_MAIN,
         0,
         0,
         sHobMusicIds[sHobMusicIndex]
     );
+
+    for (i = 0; i < 16; i++) {
+        HobDebug_ApplyChannelVolume(i);
+    }
 }
 
 static void HobDebug_Update(PlayState* play) {
@@ -712,10 +742,6 @@ static void HobDebug_Update(PlayState* play) {
             if (input->press.button & BTN_A) {
                 gHobDebugMode =
                     HOB_DEBUG_FREE_FLIGHT + sHobDebugSelection;
-
-                if (gHobDebugMode == HOB_DEBUG_MUSIC) {
-                    HobDebug_PlayMusic();
-                }
             }
 
             if (input->press.button & BTN_B) {
@@ -745,21 +771,46 @@ static void HobDebug_Update(PlayState* play) {
                 }
             }
             // END NEW
-
+                        // NEW
             if (input->press.button & BTN_DLEFT) {
-                sHobMusicIndex =
-                    (sHobMusicIndex + HOB_DEBUG_MUSIC_COUNT - 1)
-                    % HOB_DEBUG_MUSIC_COUNT;
+                if (sHobChannelVolumes[sHobSelectedChannel] > 5) {
+                    sHobChannelVolumes[sHobSelectedChannel] -= 5;
+                } else {
+                    sHobChannelVolumes[sHobSelectedChannel] = 0;
+                }
 
-                HobDebug_PlayMusic();
+                HobDebug_ApplyChannelVolume(sHobSelectedChannel);
             }
 
             if (input->press.button & BTN_DRIGHT) {
+                if (sHobChannelVolumes[sHobSelectedChannel] < 122) {
+                    sHobChannelVolumes[sHobSelectedChannel] += 5;
+                } else {
+                    sHobChannelVolumes[sHobSelectedChannel] = 127;
+                }
+
+                HobDebug_ApplyChannelVolume(sHobSelectedChannel);
+            }
+            // END NEW
+                        // NEW
+            if (input->press.button & BTN_CDOWN) {
+                sHobChannelMuted[sHobSelectedChannel] =
+                    !sHobChannelMuted[sHobSelectedChannel];
+
+                HobDebug_ApplyChannelVolume(sHobSelectedChannel);
+            }
+            // END NEW
+
+            if (input->press.button & BTN_CLEFT) {
+                sHobMusicIndex =
+                    (sHobMusicIndex + HOB_DEBUG_MUSIC_COUNT - 1)
+                    % HOB_DEBUG_MUSIC_COUNT;
+            }
+
+            if (input->press.button & BTN_CRIGHT) {
                 sHobMusicIndex =
                     (sHobMusicIndex + 1)
                     % HOB_DEBUG_MUSIC_COUNT;
-
-                HobDebug_PlayMusic();
             }
 
             if (input->press.button & BTN_A) {
@@ -772,6 +823,8 @@ static void HobDebug_Update(PlayState* play) {
 
             consumedButtons = BTN_DUP | BTN_DDOWN |
                               BTN_DLEFT | BTN_DRIGHT |
+                              BTN_CLEFT | BTN_CRIGHT |
+                              BTN_CDOWN |
                               BTN_A | BTN_B;
             break;
 
@@ -860,6 +913,10 @@ void HobDebug_Draw(GfxPrint* printer) {
                 GfxPrint_SetPos(printer, 3, 12 + i);
                 GfxPrint_Printf(printer, "Channel %02d  Vol: %3d",
                                 i, sHobChannelVolumes[i]);
+
+                if (sHobChannelMuted[i]) {
+                    GfxPrint_Printf(printer, "MUTE");
+                }
             }
             // END NEW
             
