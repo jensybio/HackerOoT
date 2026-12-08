@@ -3640,8 +3640,8 @@ void Interface_Draw(PlayState* play) {
     static s16 D_80125B1C[][3] = {
         { 0, 150, 0 }, { 100, 255, 0 }, { 255, 255, 255 }, { 0, 0, 0 }, { 255, 255, 255 },
     };
-    static s16 rupeeDigitsFirst[] = { 1, 0, 0 };
-    static s16 rupeeDigitsCount[] = { 2, 3, 3 };
+    static s16 rupeeDigitsFirst[] = { 1, 1, 0, 0 };
+    static s16 rupeeDigitsCount[] = { 3, 3, 4, 4 };
     static s16 spoilingItemEntrances[] = { ENTR_LOST_WOODS_2, ENTR_ZORAS_DOMAIN_3, ENTR_ZORAS_DOMAIN_3 };
     static f32 D_80125B54[] = { -40.0f, -35.0f }; // unused
     static s16 D_80125B5C[] = { 91, 91 };         // unused
@@ -3692,6 +3692,9 @@ void Interface_Draw(PlayState* play) {
                 { 200, 255, 100 },
                 { 130, 130, 255 },
                 { 255, 100, 100 },
+                    // NEW
+    { 255, 215, 80 },
+    // END NEW
             };
 
             gDPSetPrimColor(OVERLAY_DISP++, 0, 0, walletColors[walletUpg].r, walletColors[walletUpg].g,
@@ -3742,22 +3745,21 @@ void Interface_Draw(PlayState* play) {
         gDPSetCombineLERP(OVERLAY_DISP++, 0, 0, 0, PRIMITIVE, TEXEL0, 0, PRIMITIVE, 0, 0, 0, 0, PRIMITIVE, TEXEL0, 0,
                           PRIMITIVE, 0);
 
-        interfaceCtx->counterDigits[0] = interfaceCtx->counterDigits[1] = 0;
-        interfaceCtx->counterDigits[2] = gSaveContext.save.info.playerData.rupees;
+// NEW
+interfaceCtx->counterDigits[3] =
+    CLAMP(gSaveContext.save.info.playerData.rupees, 0, 9999);
 
-        if ((interfaceCtx->counterDigits[2] > 9999) || (interfaceCtx->counterDigits[2] < 0)) {
-            interfaceCtx->counterDigits[2] &= 0xDDD;
-        }
+interfaceCtx->counterDigits[0] =
+    interfaceCtx->counterDigits[3] / 1000;
 
-        while (interfaceCtx->counterDigits[2] >= 100) {
-            interfaceCtx->counterDigits[0]++;
-            interfaceCtx->counterDigits[2] -= 100;
-        }
+interfaceCtx->counterDigits[1] =
+    (interfaceCtx->counterDigits[3] / 100) % 10;
 
-        while (interfaceCtx->counterDigits[2] >= 10) {
-            interfaceCtx->counterDigits[1]++;
-            interfaceCtx->counterDigits[2] -= 10;
-        }
+interfaceCtx->counterDigits[2] =
+    (interfaceCtx->counterDigits[3] / 10) % 10;
+
+interfaceCtx->counterDigits[3] %= 10;
+// END NEW
 
         svar2 = rupeeDigitsFirst[CUR_UPG_VALUE(UPG_WALLET)];
         svar4 = rupeeDigitsCount[CUR_UPG_VALUE(UPG_WALLET)];
