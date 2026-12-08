@@ -637,6 +637,17 @@ HobDebugMode gHobDebugMode = HOB_DEBUG_NONE;
 static s32 sHobDebugSelection = 0;
 static s32 sHobMusicIndex = 0;
 
+// NEW
+static s32 sHobSelectedChannel = 0;
+
+static u8 sHobChannelVolumes[16] = {
+    127, 127, 127, 127,
+    127, 127, 127, 127,
+    127, 127, 127, 127,
+    127, 127, 127, 127
+};
+// END NEW
+
 static const char* sHobDebugNames[] = {
     "Free Flight",
     "Animation Viewer",
@@ -717,6 +728,24 @@ static void HobDebug_Update(PlayState* play) {
             break;
 
         case HOB_DEBUG_MUSIC:
+            // NEW
+            if (input->press.button & BTN_DUP) {
+                sHobSelectedChannel--;
+
+                if (sHobSelectedChannel == -1) {
+                    sHobSelectedChannel = 15;
+                }
+            }
+
+            if (input->press.button & BTN_DDOWN) {
+                sHobSelectedChannel++;
+
+                if (sHobSelectedChannel == 16) {
+                    sHobSelectedChannel = 0;
+                }
+            }
+            // END NEW
+
             if (input->press.button & BTN_DLEFT) {
                 sHobMusicIndex =
                     (sHobMusicIndex + HOB_DEBUG_MUSIC_COUNT - 1)
@@ -818,12 +847,19 @@ void HobDebug_Draw(GfxPrint* printer) {
             for (i = 0; i < 16; i++) {
                 channel = bgmPlayer->channels[i];
 
-                if ((channel != NULL) &&
-                    IS_SEQUENCE_CHANNEL_VALID(channel) &&
-                    channel->enabled) {
-                    GfxPrint_SetPos(printer, 3, 12 + i);
-                    GfxPrint_Printf(printer, "Channel %d", i);
+                if (sHobSelectedChannel == i) {
+                    GfxPrint_SetColor(printer, 255, 220, 80, 255);
+                } else if ((channel != NULL) &&
+                           IS_SEQUENCE_CHANNEL_VALID(channel) &&
+                           channel->enabled) {
+                    GfxPrint_SetColor(printer, 255, 255, 255, 255);
+                } else {
+                    GfxPrint_SetColor(printer, 128, 128, 128, 255);
                 }
+
+                GfxPrint_SetPos(printer, 3, 12 + i);
+                GfxPrint_Printf(printer, "Channel %02d  Vol: %3d",
+                                i, sHobChannelVolumes[i]);
             }
             // END NEW
             
