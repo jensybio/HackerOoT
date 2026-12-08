@@ -34,6 +34,9 @@ typedef enum DoorShutterType {
     /* 0x05 */ SHUTTER_BOSS,
     /* 0x06 */ SHUTTER_GOHMA_BLOCK,
     /* 0x07 */ SHUTTER_FRONT_SWITCH_BACK_CLEAR,
+    // NEW
+    /* 0x09 */ SHUTTER_FRONT_DOUBLE_SWITCH = 9,
+    // END NEW
     /* 0x0B */ SHUTTER_KEY_LOCKED = 11
 } DoorShutterType;
 

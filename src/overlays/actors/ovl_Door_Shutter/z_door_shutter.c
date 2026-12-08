@@ -369,6 +369,21 @@ void DoorShutter_SetupAction(DoorShutter* this, DoorShutterActionFunc actionFunc
     this->actionTimer = 0;
 }
 
+// NEW
+s32 DoorShutter_CheckSwitches(DoorShutter* this, PlayState* play) {
+    s32 switchFlag = DOORSHUTTER_GET_SWITCH_FLAG(&this->dyna.actor);
+
+    if (this->doorType == SHUTTER_FRONT_DOUBLE_SWITCH) {
+        return (switchFlag < 0x3F) &&
+        Flags_GetSwitch(play, switchFlag) &&
+        Flags_GetSwitch(play, switchFlag + 1);
+    }
+    return Flags_GetSwitch(play, switchFlag);
+    }
+// END NEW
+
+
+
 /**
  * Setup the correct action depending on the door type.
  *
@@ -408,8 +423,15 @@ s32 DoorShutter_SetupDoor(DoorShutter* this, PlayState* play) {
             this->barsClosedAmount = 1.0f;
             return true;
         }
-    } else if (doorType == SHUTTER_FRONT_SWITCH || doorType == SHUTTER_FRONT_SWITCH_BACK_CLEAR) {
-        if (!Flags_GetSwitch(play, DOORSHUTTER_GET_SWITCH_FLAG(&this->dyna.actor))) {
+
+            // NEW
+        } else if (doorType == SHUTTER_FRONT_SWITCH ||
+        doorType == SHUTTER_FRONT_SWITCH_BACK_CLEAR ||
+    doorType == SHUTTER_FRONT_DOUBLE_SWITCH) {
+
+        if (!DoorShutter_CheckSwitches(this, play)) {
+            // END NEW
+        
             DoorShutter_SetupAction(this, DoorShutter_BarAndWaitSwitchFlag);
             this->barsClosedAmount = 1.0f;
             return true;
@@ -736,7 +758,11 @@ s32 DoorShutter_UpdateBarsClosed(DoorShutter* this, PlayState* play, f32 barsClo
  */
 void DoorShutter_BarAndWaitSwitchFlag(DoorShutter* this, PlayState* play) {
     if (DoorShutter_UpdateBarsClosed(this, play, 1.0f)) {
-        if (Flags_GetSwitch(play, DOORSHUTTER_GET_SWITCH_FLAG(&this->dyna.actor))) {
+
+        // NEW 
+        if (DoorShutter_CheckSwitches(this, play)) {
+        // END NEW
+
             DoorShutter_SetupAction(this, DoorShutter_Unbar);
             OnePointCutscene_Attention(play, &this->dyna.actor);
             this->actionTimer = -100;
@@ -757,7 +783,11 @@ void DoorShutter_BarAndWaitSwitchFlag(DoorShutter* this, PlayState* play) {
  * Its purpose is to check the switch flag is still set after the door has been unbarred.
  */
 void DoorShutter_UnbarredCheckSwitchFlag(DoorShutter* this, PlayState* play) {
-    if (!this->isActive && !Flags_GetSwitch(play, DOORSHUTTER_GET_SWITCH_FLAG(&this->dyna.actor))) {
+
+    // NEW
+    if (!this->isActive && !DoorShutter_CheckSwitches(this, play)) {
+    // END NEW
+
         DoorShutter_SetupAction(this, DoorShutter_BarAndWaitSwitchFlag);
     } else {
         DoorShutter_Idle(this, play);
