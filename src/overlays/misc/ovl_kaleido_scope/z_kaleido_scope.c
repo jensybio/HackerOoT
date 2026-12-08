@@ -4122,6 +4122,12 @@ void KaleidoScope_Update(PlayState* play) {
                 pauseCtx->worldMapPoints[WORLD_MAP_POINT_ZORAS_DOMAIN] = WORLD_MAP_POINT_STATE_SHOW;
             }
 
+            // NEW
+            for (i = 0; i < WORLD_MAP_POINT_MAX; i++) {
+                pauseCtx->worldMapPoints[i] = WORLD_MAP_POINT_STATE_SHOW;
+            }
+            // END NEW
+
             // Trade quest marker
 
             pauseCtx->tradeQuestMarker = TRADE_QUEST_MARKER_NONE;

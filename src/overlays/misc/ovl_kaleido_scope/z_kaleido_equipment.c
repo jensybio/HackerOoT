@@ -498,9 +498,14 @@ void KaleidoScope_DrawEquipment(PlayState* play) {
                     PRINTF("H_arrowcase_1 + non_equip_item_table = %d\n", cursorItem);
                 }
             } else {
-                if ((pauseCtx->cursorY[PAUSE_EQUIP] == EQUIP_CURSOR_Y_BULLETBAG_QUIVER) &&
-                    (CUR_UPG_VALUE(UPG_QUIVER) == 0)) {
+            if ((pauseCtx->cursorY[PAUSE_EQUIP] == EQUIP_CURSOR_Y_BULLETBAG_QUIVER) &&
+                (CUR_UPG_VALUE(UPG_QUIVER) == 0)) {
+
+                if (CUR_UPG_VALUE(UPG_BULLET_BAG) != 0) {
                     cursorItem = ITEM_BULLET_BAG_30 + CUR_UPG_VALUE(UPG_BULLET_BAG) - 1;
+                } else {
+                    cursorItem = PAUSE_ITEM_NONE;
+                }
                 } else {
                     cursorItem = ITEM_QUIVER_30 + sUpgradeItemOffsets[pauseCtx->cursorY[PAUSE_EQUIP]] +
                                  CUR_UPG_VALUE(pauseCtx->cursorY[PAUSE_EQUIP]) - 1;
@@ -670,7 +675,9 @@ void KaleidoScope_DrawEquipment(PlayState* play) {
                                                        ITEM_ICON_WIDTH, ITEM_ICON_HEIGHT, 0);
                 }
             } else {
-                if ((i == 0) && (CUR_UPG_VALUE(sAdultUpgrades[i]) == 0)) {
+                if ((i == 0) && 
+                (CUR_UPG_VALUE(sAdultUpgrades[i]) == 0) &&
+                (CUR_UPG_VALUE(sChildUpgrades[i]) != 0)) {
                     // Show bullet bag instead of quiver if player has no quiver
                     //! @bug This assumes adult always has bullet bag
                     KaleidoScope_DrawQuadTextureRGBA32(

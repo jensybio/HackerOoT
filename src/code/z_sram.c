@@ -236,14 +236,14 @@ static SavePlayerData sDebugSavePlayerData = {
         FILENAME_SPACE,
     }, // playerName
     0,                  // n64ddFlag
-    0xE0,               // healthCapacity
-    0xE0,               // health
+    0x50,               // healthCapacity
+    0x50,               // health
     0,                  // magicLevel
     MAGIC_NORMAL_METER, // magic
-    150,                // rupees
-    8,                  // swordHealth
+    200,                // rupees
+    0,                  // swordHealth
     0,                  // naviTimer
-    true,               // isMagicAcquired
+    false,               // isMagicAcquired
     0,                  // unk_1F
     false,              // isDoubleMagicAcquired
     false,              // isDoubleDefenseAcquired
@@ -265,77 +265,50 @@ static SavePlayerData sDebugSavePlayerData = {
 };
 
 static ItemEquips sDebugSaveEquips = {
-    { ITEM_SWORD_MASTER, ITEM_BOW, ITEM_BOMB, ITEM_OCARINA_FAIRY }, // buttonItems
-    { SLOT_BOW, SLOT_BOMB, SLOT_OCARINA },                          // cButtonSlots
+    { ITEM_NONE, ITEM_BOTTLE_BLUE_FIRE, ITEM_NONE, ITEM_NONE }, // buttonItems
+    { SLOT_BOTTLE_1, SLOT_NONE, SLOT_NONE },                          // cButtonSlots
     // equipment
-    (EQUIP_VALUE_SWORD_MASTER << (EQUIP_TYPE_SWORD * 4)) | (EQUIP_VALUE_SHIELD_HYLIAN << (EQUIP_TYPE_SHIELD * 4)) |
+    (EQUIP_VALUE_SWORD_NONE << (EQUIP_TYPE_SWORD * 4)) | (EQUIP_VALUE_SHIELD_NONE << (EQUIP_TYPE_SHIELD * 4)) |
         (EQUIP_VALUE_TUNIC_KOKIRI << (EQUIP_TYPE_TUNIC * 4)) | (EQUIP_VALUE_BOOTS_KOKIRI << (EQUIP_TYPE_BOOTS * 4)),
 };
 
 static Inventory sDebugSaveInventory = {
     // items
     {
-        ITEM_DEKU_STICK,          // SLOT_DEKU_STICK
-        ITEM_DEKU_NUT,            // SLOT_DEKU_NUT
-        ITEM_BOMB,                // SLOT_BOMB
-        ITEM_BOW,                 // SLOT_BOW
-        ITEM_ARROW_FIRE,          // SLOT_ARROW_FIRE
-        ITEM_DINS_FIRE,           // SLOT_DINS_FIRE
-        ITEM_SLINGSHOT,           // SLOT_SLINGSHOT
-        ITEM_OCARINA_FAIRY,       // SLOT_OCARINA
-        ITEM_BOMBCHU,             // SLOT_BOMBCHU
-        ITEM_HOOKSHOT,            // SLOT_HOOKSHOT
-        ITEM_ARROW_ICE,           // SLOT_ARROW_ICE
-        ITEM_FARORES_WIND,        // SLOT_FARORES_WIND
-        ITEM_BOOMERANG,           // SLOT_BOOMERANG
-        ITEM_LENS_OF_TRUTH,       // SLOT_LENS_OF_TRUTH
-        ITEM_MAGIC_BEAN,          // SLOT_MAGIC_BEAN
-        ITEM_HAMMER,              // SLOT_HAMMER
-        ITEM_ARROW_LIGHT,         // SLOT_ARROW_LIGHT
-        ITEM_NAYRUS_LOVE,         // SLOT_NAYRUS_LOVE
-        ITEM_BOTTLE_EMPTY,        // SLOT_BOTTLE_1
-        ITEM_BOTTLE_POTION_RED,   // SLOT_BOTTLE_2
-        ITEM_BOTTLE_POTION_GREEN, // SLOT_BOTTLE_3
-        ITEM_BOTTLE_POTION_BLUE,  // SLOT_BOTTLE_4
-        ITEM_POCKET_EGG,          // SLOT_TRADE_ADULT
-        ITEM_WEIRD_EGG,           // SLOT_TRADE_CHILD
+        ITEM_NONE,          // SLOT_DEKU_STICK
+        ITEM_NONE,            // SLOT_DEKU_NUT
+        ITEM_NONE,                // SLOT_BOMB
+        ITEM_NONE,                 // SLOT_BOW
+        ITEM_NONE,          // SLOT_ARROW_FIRE
+        ITEM_NONE,           // SLOT_DINS_FIRE
+        ITEM_NONE,           // SLOT_SLINGSHOT
+        ITEM_NONE,       // SLOT_OCARINA
+        ITEM_NONE,             // SLOT_BOMBCHU
+        ITEM_NONE,            // SLOT_HOOKSHOT
+        ITEM_NONE,           // SLOT_ARROW_ICE
+        ITEM_NONE,        // SLOT_FARORES_WIND
+        ITEM_NONE,           // SLOT_BOOMERANG
+        ITEM_NONE,       // SLOT_LENS_OF_TRUTH
+        ITEM_NONE,          // SLOT_MAGIC_BEAN
+        ITEM_NONE,              // SLOT_HAMMER
+        ITEM_NONE,         // SLOT_ARROW_LIGHT
+        ITEM_NONE,         // SLOT_NAYRUS_LOVE
+        ITEM_BOTTLE_BLUE_FIRE,    // SLOT_BOTTLE_1
+        ITEM_NONE,   // SLOT_BOTTLE_2
+        ITEM_NONE, // SLOT_BOTTLE_3
+        ITEM_NONE,  // SLOT_BOTTLE_4
+        ITEM_NONE,          // SLOT_TRADE_ADULT
+        ITEM_NONE,           // SLOT_TRADE_CHILD
     },
     // ammo
-    {
-        50, // SLOT_DEKU_STICK
-        50, // SLOT_DEKU_NUT
-        10, // SLOT_BOMB
-        30, // SLOT_BOW
-        1,  // SLOT_ARROW_FIRE
-        1,  // SLOT_DINS_FIRE
-        30, // SLOT_SLINGSHOT
-        1,  // SLOT_OCARINA
-        50, // SLOT_BOMBCHU
-        1,  // SLOT_HOOKSHOT
-        1,  // SLOT_ARROW_ICE
-        1,  // SLOT_FARORES_WIND
-        1,  // SLOT_BOOMERANG
-        1,  // SLOT_LENS_OF_TRUTH
-        1,  // SLOT_MAGIC_BEAN
-        1   // SLOT_HAMMER
-    },
-    // equipment
-    ((((1 << EQUIP_INV_SWORD_KOKIRI) << (EQUIP_TYPE_SWORD * 4)) |
-      ((1 << EQUIP_INV_SWORD_MASTER) << (EQUIP_TYPE_SWORD * 4)) |
-      ((1 << EQUIP_INV_SWORD_BIGGORON) << (EQUIP_TYPE_SWORD * 4))) |
-     (((1 << EQUIP_INV_SHIELD_DEKU) << (EQUIP_TYPE_SHIELD * 4)) |
-      ((1 << EQUIP_INV_SHIELD_HYLIAN) << (EQUIP_TYPE_SHIELD * 4)) |
-      ((1 << EQUIP_INV_SHIELD_MIRROR) << (EQUIP_TYPE_SHIELD * 4))) |
-     (((1 << EQUIP_INV_TUNIC_KOKIRI) << (EQUIP_TYPE_TUNIC * 4)) |
-      ((1 << EQUIP_INV_TUNIC_GORON) << (EQUIP_TYPE_TUNIC * 4)) |
-      ((1 << EQUIP_INV_TUNIC_ZORA) << (EQUIP_TYPE_TUNIC * 4))) |
-     (((1 << EQUIP_INV_BOOTS_KOKIRI) << (EQUIP_TYPE_BOOTS * 4)) |
-      ((1 << EQUIP_INV_BOOTS_IRON) << (EQUIP_TYPE_BOOTS * 4)) |
-      ((1 << EQUIP_INV_BOOTS_HOVER) << (EQUIP_TYPE_BOOTS * 4)))),
-    0x125249,                                                       // upgrades
-    0x1E3FFFF,                                                      // questItems
-    { 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // dungeonItems
-    { 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8 },    // dungeonKeys
+    { 0 },
+    // equipment    
+    ((1 << EQUIP_INV_TUNIC_KOKIRI) << (EQUIP_TYPE_TUNIC * 4)) |
+    ((1 << EQUIP_INV_BOOTS_KOKIRI) << (EQUIP_TYPE_BOOTS * 4)),
+    0,                                                       // upgrades
+    0,                                                      // questItems
+    { 0 }, // dungeonItems
+    { 0 },    // dungeonKeys
     0,                                                              // defenseHearts
     0,                                                              // gsTokens
 };
@@ -360,6 +333,8 @@ void Sram_InitDebugSave(void) {
     gSaveContext.save.info.equips = sDebugSaveEquips;
     gSaveContext.save.info.inventory = sDebugSaveInventory;
     gSaveContext.save.info.checksum = sDebugSaveChecksum;
+    // NEW
+gSaveContext.save.info.worldMapAreaData = (1U << WORLD_MAP_AREA_MAX) - 1;
 
     gSaveContext.save.info.horseData.sceneId = SCENE_HYRULE_FIELD;
     gSaveContext.save.info.horseData.pos.x = -1840;
@@ -388,7 +363,7 @@ void Sram_InitDebugSave(void) {
         }
     }
 
-    gSaveContext.save.entranceIndex = ENTR_HYRULE_FIELD_0;
+    gSaveContext.save.entranceIndex = ENTR_ICE_SOKOBAN_RECEPTION_WARP;
     gSaveContext.save.info.playerData.magicLevel = 0;
     gSaveContext.save.info.sceneFlags[SCENE_WATER_TEMPLE].swch = 0x40000000;
 }
