@@ -48,7 +48,7 @@ TransitionActorEntry zoraban_test_scene_header00_transitionActors[] = {
         /* Actor ID                       */ ACTOR_DOOR_SHUTTER,
         /* Position                       */ { 0, 0, -1220 },
         /* Rotation Y                     */ DEG_TO_BINANG(0.000),
-        /* Parameters                     */ 0x81
+        /* Parameters                     */ 0x241
     },
 
     // Lifting Wooden Door

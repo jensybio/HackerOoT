@@ -99,7 +99,7 @@ ActorEntry zoraban_test_room_0_header00_actorList[LENGTH_ZORABAN_TEST_ROOM_0_HEA
         /* Actor ID   */ ACTOR_OBJ_SWITCH,
         /* Position   */ { -110, -70, -540 },
         /* Rotation   */ { DEG_TO_BINANG(0.000), DEG_TO_BINANG(270.000), DEG_TO_BINANG(0.000) },
-        /* Parameters */ 0x120
+        /* Parameters */ 0x220
     },
 };
 
