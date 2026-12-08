@@ -767,14 +767,14 @@ void HobDebug_Draw(GfxPrint* printer) {
         return;
     }
 
-    GfxPrint_SetPos(printer, 3, 8);
+    GfxPrint_SetPos(printer, 3, 6);
     GfxPrint_SetColor(printer, 100, 220, 255, 255);
     GfxPrint_Printf(printer, "HOB DEBUG");
 
     switch (gHobDebugMode) {
         case HOB_DEBUG_MENU:
             for (i = 0; i < HOB_DEBUG_MENU_COUNT; i++) {
-                GfxPrint_SetPos(printer, 3, 10 + i);
+                GfxPrint_SetPos(printer, 3, 8 + i);
 
                 if (i == sHobDebugSelection) {
                     GfxPrint_SetColor(printer, 255, 220, 80, 255);
@@ -792,20 +792,20 @@ void HobDebug_Draw(GfxPrint* printer) {
             break;
 
         case HOB_DEBUG_FREE_FLIGHT:
-            GfxPrint_SetPos(printer, 3, 10);
+            GfxPrint_SetPos(printer, 3, 8);
             GfxPrint_Printf(printer, "Free Flight");
             break;
 
         case HOB_DEBUG_ANIMATION:
-            GfxPrint_SetPos(printer, 3, 10);
+            GfxPrint_SetPos(printer, 3, 8);
             GfxPrint_Printf(printer, "Animation Viewer");
             break;
 
         case HOB_DEBUG_MUSIC:
-            GfxPrint_SetPos(printer, 3, 10);
+            GfxPrint_SetPos(printer, 3, 8);
             GfxPrint_Printf(printer, "Music Viewer");
 
-            GfxPrint_SetPos(printer, 3, 12);
+            GfxPrint_SetPos(printer, 3, 10);
             GfxPrint_SetColor(printer, 255, 255, 255, 255);
             GfxPrint_Printf(
                 printer,
@@ -821,7 +821,7 @@ void HobDebug_Draw(GfxPrint* printer) {
                 if ((channel != NULL) &&
                     IS_SEQUENCE_CHANNEL_VALID(channel) &&
                     channel->enabled) {
-                    GfxPrint_SetPos(printer, 3, 14 + i);
+                    GfxPrint_SetPos(printer, 3, 12 + i);
                     GfxPrint_Printf(printer, "Channel %d", i);
                 }
             }
