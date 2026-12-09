@@ -656,16 +656,30 @@ static const char* sHobDebugNames[] = {
 
 static const char* sHobMusicNames[] = {
     "Snowhead Temple",
-    "Indi-Go-Gos Concert",
+    "The Indigo-Gos",
+    "Zora's Domain",
 };
 
 static const u16 sHobMusicIds[] = {
     NA_BGM_SNOWHEAD_TEMPLE,
     NA_BGM_INDIGO_GO_CONCERT,
+    NA_BGM_ZORA_DOMAIN,
 };
 
 #define HOB_DEBUG_MENU_COUNT 3
-#define HOB_DEBUG_MUSIC_COUNT 2
+#define HOB_DEBUG_MUSIC_COUNT 3
+
+static const char* HobDebug_GetSongName(s32 songIndex) {
+    s32 i;
+
+    for (i = 0; i < HOB_DEBUG_MUSIC_COUNT; i++) {
+        if (sHobMusicIds[i] == songIndex) {
+            return sHobMusicNames[i];
+        }
+    }
+
+    return "Unknown";
+}
 
 static void HobDebug_InitMusicMix(void) {
     s32 i;
@@ -952,16 +966,27 @@ void HobDebug_Draw(GfxPrint* printer) {
             GfxPrint_SetColor(printer, 255, 255, 255, 255);
             GfxPrint_Printf(
                 printer,
-                "%02X: %s",
+                "Selected: %02X %s",
                 sHobMusicIds[sHobMusicIndex],
                 sHobMusicNames[sHobMusicIndex]
             );
+
+            GfxPrint_SetPos(printer, 3, 11);
+            GfxPrint_SetColor(printer, 100, 220, 255, 255);
+
             if ((songIndex < 0) ||
                 (songIndex >= HOB_DEBUG_SONG_COUNT)) {
-                GfxPrint_SetPos(printer, 3, 12);
-                GfxPrint_Printf(printer, "No BGM playing");
+                GfxPrint_Printf(printer, "Playing: None");
                 break;
             }
+
+            GfxPrint_Printf(
+                printer,
+                "Playing:  %02X %s",
+                songIndex,
+                HobDebug_GetSongName(songIndex)
+            );
+            
             for (i = 0; i < 16; i++) {
                 channel = bgmPlayer->channels[i];
 
