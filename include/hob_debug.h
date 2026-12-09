@@ -15,4 +15,6 @@ extern HobDebugMode gHobDebugMode;
 
 void HobDebug_Draw(GfxPrint* printer);
 
+u8 HobDebug_GetChannelMixVolume(s32 songIndex, s32 channelIndex);
+
 #endif

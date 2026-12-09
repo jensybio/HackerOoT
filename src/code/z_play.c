@@ -640,16 +640,13 @@ static s32 sHobMusicIndex = 0;
 // NEW
 static s32 sHobSelectedChannel = 0;
 
-static u8 sHobChannelVolumes[16] = {
-    127, 127, 127, 127,
-    127, 127, 127, 127,
-    127, 127, 127, 127,
-    127, 127, 127, 127
-};
+#define HOB_DEBUG_SONG_COUNT 256
 
-static u8 sHobChannelMuted[16] = { 0 };
+static u8 sHobChannelVolumes[HOB_DEBUG_SONG_COUNT][16];
+static u8 sHobChannelMuted[HOB_DEBUG_SONG_COUNT][16];
+static s32 sHobSoloChannel[HOB_DEBUG_SONG_COUNT];
 
-static s32 sHobSoloChannel = -1; 
+static u8 sHobMusicMixInitialized = 0;
 
 static const char* sHobDebugNames[] = {
     "Free Flight",
@@ -670,47 +667,88 @@ static const u16 sHobMusicIds[] = {
 #define HOB_DEBUG_MENU_COUNT 3
 #define HOB_DEBUG_MUSIC_COUNT 2
 
-// NEW
-static void HobDebug_ApplyChannelVolume(s32 channelIndex) {
-    if ((sHobChannelMuted[channelIndex] == 1) ||
-        ((sHobSoloChannel > -1) &&
-         (channelIndex != sHobSoloChannel))) {
-        SEQCMD_SET_CHANNEL_VOLUME(
-            SEQ_PLAYER_BGM_MAIN,
-            channelIndex,
-            0,
-            0
-        );
+static void HobDebug_InitMusicMix(void) {
+    s32 i;
+    s32 j;
+
+    if (sHobMusicMixInitialized) {
+        return;
+    }
+
+    for (j = 0; j < HOB_DEBUG_SONG_COUNT; j++) {
+        sHobSoloChannel[j] = -1;
+
+        for (i = 0; i < 16; i++) {
+            sHobChannelVolumes[j][i] = 127;
+            sHobChannelMuted[j][i] = 0;
+        }
+    }
+
+    sHobMusicMixInitialized = 1;
+}
+
+static s32 HobDebug_GetPlayingSong(void) {
+    SequencePlayer* bgmPlayer =
+        &gAudioCtx.seqPlayers[SEQ_PLAYER_BGM_MAIN];
+
+    if (bgmPlayer->enabled) {
+        return bgmPlayer->seqId;
     } else {
-        SEQCMD_SET_CHANNEL_VOLUME(
-            SEQ_PLAYER_BGM_MAIN,
-            channelIndex,
-            0,
-            sHobChannelVolumes[channelIndex]
-        );
+        return -1;
     }
 }
-// END NEW
+
+u8 HobDebug_GetChannelMixVolume(s32 songIndex, s32 channelIndex) {
+    if (!sHobMusicMixInitialized ||
+        (songIndex < 0) ||
+        (songIndex >= HOB_DEBUG_SONG_COUNT) ||
+        (channelIndex < 0) ||
+        (channelIndex >= 16)) {
+        return 127;
+    }
+
+    if ((sHobChannelMuted[songIndex][channelIndex] == 1) ||
+        ((sHobSoloChannel[songIndex] > -1) &&
+         (channelIndex != sHobSoloChannel[songIndex]))) {
+        return 0;
+    } else {
+        return sHobChannelVolumes[songIndex][channelIndex];
+    }
+}
+
+static void HobDebug_ApplyChannelVolume(s32 channelIndex) {
+    s32 songIndex = HobDebug_GetPlayingSong();
+
+    if ((songIndex < 0) ||
+        (songIndex >= HOB_DEBUG_SONG_COUNT)) {
+        return;
+    }
+
+    SEQCMD_SET_CHANNEL_VOLUME(
+        SEQ_PLAYER_BGM_MAIN,
+        channelIndex,
+        0,
+        HobDebug_GetChannelMixVolume(songIndex, channelIndex)
+    );
+}
 
 static void HobDebug_PlayMusic(void) {
-    s32 i;
-
     SEQCMD_PLAY_SEQUENCE(
         SEQ_PLAYER_BGM_MAIN,
         0,
         0,
         sHobMusicIds[sHobMusicIndex]
     );
-
-    for (i = 0; i < 16; i++) {
-        HobDebug_ApplyChannelVolume(i);
-    }
 }
 
 static void HobDebug_Update(PlayState* play) {
     Input* input = &play->state.input[0];
     u16 consumedButtons = 0;
     s32 i;
+
+    s32 songIndex = HobDebug_GetPlayingSong();
+
+    HobDebug_InitMusicMix();
 
     // Open the menu or exit the active debug mode.
     if ((input->cur.button & BTN_L) &&
@@ -771,51 +809,57 @@ static void HobDebug_Update(PlayState* play) {
                     sHobSelectedChannel = 0;
                 }
             }
-            if (input->press.button & BTN_DLEFT) {
-                if (sHobChannelVolumes[sHobSelectedChannel] > 5) {
-                    sHobChannelVolumes[sHobSelectedChannel] -= 5;
-                } else {
-                    sHobChannelVolumes[sHobSelectedChannel] = 0;
+
+            if ((songIndex >= 0) &&
+                (songIndex < HOB_DEBUG_SONG_COUNT)) {
+
+                if (input->press.button & BTN_DLEFT) {
+                    if (sHobChannelVolumes[songIndex][sHobSelectedChannel] > 5) {
+                        sHobChannelVolumes[songIndex][sHobSelectedChannel] -= 5;
+                    } else {
+                        sHobChannelVolumes[songIndex][sHobSelectedChannel] = 0;
+                    }
+
+                    HobDebug_ApplyChannelVolume(sHobSelectedChannel);
                 }
 
-                HobDebug_ApplyChannelVolume(sHobSelectedChannel);
-            }
+                if (input->press.button & BTN_DRIGHT) {
+                    if (sHobChannelVolumes[songIndex][sHobSelectedChannel] < 122) {
+                        sHobChannelVolumes[songIndex][sHobSelectedChannel] += 5;
+                    } else {
+                        sHobChannelVolumes[songIndex][sHobSelectedChannel] = 127;
+                    }
 
-            if (input->press.button & BTN_DRIGHT) {
-                if (sHobChannelVolumes[sHobSelectedChannel] < 122) {
-                    sHobChannelVolumes[sHobSelectedChannel] += 5;
-                } else {
-                    sHobChannelVolumes[sHobSelectedChannel] = 127;
+                    HobDebug_ApplyChannelVolume(sHobSelectedChannel);
                 }
 
-                HobDebug_ApplyChannelVolume(sHobSelectedChannel);
-            }
-            if (input->press.button & BTN_CDOWN) {
-                sHobChannelMuted[sHobSelectedChannel] =
-                    !sHobChannelMuted[sHobSelectedChannel];
+                if (input->press.button & BTN_CDOWN) {
+                    sHobChannelMuted[songIndex][sHobSelectedChannel] =
+                        !sHobChannelMuted[songIndex][sHobSelectedChannel];
 
-                HobDebug_ApplyChannelVolume(sHobSelectedChannel);
-            }
-
-            if (input->press.button & BTN_CUP) {
-                if (sHobSoloChannel == sHobSelectedChannel) {
-                    sHobSoloChannel = -1;
-                } else {
-                    sHobSoloChannel = sHobSelectedChannel;
+                    HobDebug_ApplyChannelVolume(sHobSelectedChannel);
                 }
 
-                for (i = 0; i < 16; i++) {
-                    HobDebug_ApplyChannelVolume(i);
+                if (input->press.button & BTN_CUP) {
+                    if (sHobSoloChannel[songIndex] == sHobSelectedChannel) {
+                        sHobSoloChannel[songIndex] = -1;
+                    } else {
+                        sHobSoloChannel[songIndex] = sHobSelectedChannel;
+                    }
+
+                    for (i = 0; i < 16; i++) {
+                        HobDebug_ApplyChannelVolume(i);
+                    }
                 }
-            }
 
-            if (input->press.button & BTN_R) {
-                sHobSoloChannel = -1;
+                if (input->press.button & BTN_R) {
+                    sHobSoloChannel[songIndex] = -1;
 
-                for (i = 0; i < 16; i++) {
-                    sHobChannelVolumes[i] = 127;
-                    sHobChannelMuted[i] = 0;
-                    HobDebug_ApplyChannelVolume(i);
+                    for (i = 0; i < 16; i++) {
+                        sHobChannelVolumes[songIndex][i] = 127;
+                        sHobChannelMuted[songIndex][i] = 0;
+                        HobDebug_ApplyChannelVolume(i);
+                    }
                 }
             }
 
@@ -857,11 +901,10 @@ static void HobDebug_Update(PlayState* play) {
 
 void HobDebug_Draw(GfxPrint* printer) {
     s32 i;
-
-    // NEW
     SequencePlayer* bgmPlayer = &gAudioCtx.seqPlayers[SEQ_PLAYER_BGM_MAIN];
     SequenceChannel* channel;
-    // END NEW
+
+    s32 songIndex = HobDebug_GetPlayingSong();
 
     if (gHobDebugMode == HOB_DEBUG_NONE) {
         return;
@@ -913,8 +956,12 @@ void HobDebug_Draw(GfxPrint* printer) {
                 sHobMusicIds[sHobMusicIndex],
                 sHobMusicNames[sHobMusicIndex]
             );
-
-            // NEW
+            if ((songIndex < 0) ||
+                (songIndex >= HOB_DEBUG_SONG_COUNT)) {
+                GfxPrint_SetPos(printer, 3, 12);
+                GfxPrint_Printf(printer, "No BGM playing");
+                break;
+            }
             for (i = 0; i < 16; i++) {
                 channel = bgmPlayer->channels[i];
 
@@ -930,13 +977,13 @@ void HobDebug_Draw(GfxPrint* printer) {
 
                 GfxPrint_SetPos(printer, 3, 12 + i);
                 GfxPrint_Printf(printer, "Channel %02d  Vol: %3d",
-                                i, sHobChannelVolumes[i]);
+                                i, sHobChannelVolumes[songIndex][i]);
 
-                if (sHobChannelMuted[i]) {
+                if (sHobChannelMuted[songIndex][i]) {
                     GfxPrint_Printf(printer, " MUTE");
                 }
 
-                if (sHobSoloChannel == i) {
+                if (sHobSoloChannel[songIndex] == i) {
                     GfxPrint_Printf(printer, " SOLO");
                 }
             }

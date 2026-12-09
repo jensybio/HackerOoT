@@ -24,6 +24,7 @@
 #include "ultra64.h"
 #include "ultra64/abi.h"
 #include "audio.h"
+#include "hob_debug.h"
 
 // Direct audio command (skips the queueing system)
 #define SEQCMD_SET_SEQPLAYER_VOLUME_NOW(seqPlayerIndex, duration, volume)                       \
@@ -44,6 +45,7 @@ void Audio_StartSequence(u8 seqPlayerIndex, u8 seqId, u8 seqArgs, u16 fadeInDura
     u8 channelIndex;
     u16 skipTicks;
     s32 pad;
+    u8 mixVolume;
 
     if (!gStartSeqDisabled || (seqPlayerIndex == SEQ_PLAYER_SFX)) {
         seqArgs &= 0x7F;
@@ -77,6 +79,21 @@ void Audio_StartSequence(u8 seqPlayerIndex, u8 seqId, u8 seqArgs, u16 fadeInDura
 
         gActiveSeqs[seqPlayerIndex].freqScaleChannelFlags = 0;
         gActiveSeqs[seqPlayerIndex].volChannelFlags = 0;
+        
+        if (seqPlayerIndex == SEQ_PLAYER_BGM_MAIN) {
+            for (channelIndex = 0; channelIndex < SEQ_NUM_CHANNELS; channelIndex++) {
+                mixVolume = HobDebug_GetChannelMixVolume(seqId, channelIndex);
+
+                if (mixVolume != 127) {
+                    gActiveSeqs[seqPlayerIndex].channelData[channelIndex].volTarget =
+                        (f32)mixVolume / 127.0f;
+                    gActiveSeqs[seqPlayerIndex].channelData[channelIndex].volStep =
+                        1.0f - ((f32)mixVolume / 127.0f);
+                    gActiveSeqs[seqPlayerIndex].channelData[channelIndex].volTimer = 1;
+                    gActiveSeqs[seqPlayerIndex].volChannelFlags |= 1 << channelIndex;
+                }
+            }
+        }
     }
 }
 
