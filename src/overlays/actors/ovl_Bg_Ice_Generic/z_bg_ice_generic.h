@@ -12,6 +12,7 @@ struct BgIceGeneric;
 typedef void (*BgIceGenericActionFunc) (struct BgIceGeneric*, struct PlayState*);
 
 typedef s32 (*BgIceGenericCanResetFunc)(struct BgIceGeneric*, struct PlayState*);
+typedef s32 (*BgIceGenericRequestResetFunc)(struct BgIceGeneric*, struct PlayState*);
 
 typedef struct BgIceGeneric {
     /* 0x0000 */ DynaPolyActor dyna;
@@ -25,6 +26,7 @@ typedef struct BgIceGeneric {
     /* 0x018C */ f32 resetOrbTravelDistance;
     /* 0x0190 */ f32 resetOrbTravelRatio;
     /* 0x0194 */ BgIceGenericCanResetFunc canReset;
-} BgIceGeneric; // size = 0x0198
+    /* 0x0198 */ BgIceGenericRequestResetFunc requestReset;
+} BgIceGeneric; // size = 0x019C
 
 #endif

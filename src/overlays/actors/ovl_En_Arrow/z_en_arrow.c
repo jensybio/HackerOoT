@@ -102,6 +102,7 @@ void EnArrow_Init(Actor* thisx, PlayState* play) {
     };
     EnArrow* this = (EnArrow*)thisx;
 
+    this->hasResetBlock = false;
     Actor_ProcessInitChain(&this->actor, sInitChain);
 
     if (this->actor.params == ARROW_CS_NUT) {
@@ -362,24 +363,6 @@ static BgIceGeneric* EnArrow_FindGustTarget(EnArrow* this, PlayState* play, s32 
     return bestTarget;
 }
 
-// Temporary target marker for Milestone 6.1 playtesting only.
-static void EnArrow_ShowGustTarget(BgIceGeneric* target, PlayState* play) {
-    static Vec3f velocity = { 0.0f, 0.8f, 0.0f };
-    static Vec3f accel = { 0.0f, 0.03f, 0.0f };
-    static Color_RGBA8 primColor = { 255, 255, 255, 0 };
-    static Color_RGBA8 envColor = { 100, 200, 0, 0 };
-    Vec3f pos;
-    s32 i;
-
-    for (i = 0; i < 12; i++) {
-        pos = target->dyna.actor.world.pos;
-        pos.x += Rand_CenteredFloat(28.0f);
-        pos.y += ICE_BLOCK_HEIGHT + 30.0f + Rand_ZeroFloat(20.0f);
-        pos.z += Rand_CenteredFloat(28.0f);
-        EffectSsKiraKira_SpawnDispersed(play, &pos, &velocity, &accel, &primColor, &envColor, 1400, 28);
-    }
-}
-
 static void EnArrow_GustImpact(EnArrow* this, PlayState* play, s32 bgId) {
     BgIceGeneric* target;
 
@@ -387,10 +370,11 @@ static void EnArrow_GustImpact(EnArrow* this, PlayState* play, s32 bgId) {
     R_TRANS_FADE_FLASH_ALPHA_STEP = -1;
     SfxSource_PlaySfxAtFixedWorldPos(play, &this->actor.world.pos, 20, NA_SE_IT_EXPLOSION_ICE);
     // The fallback path has no reliable collision ID: do not redirect a hit.
-    if (bgId >= 0) {
+    if (!this->hasResetBlock && (bgId >= 0)) {
         target = EnArrow_FindGustTarget(this, play, bgId);
-        if (target != NULL) {
-            EnArrow_ShowGustTarget(target, play);
+        if ((target != NULL) && (target->requestReset != NULL) && target->requestReset(target, play)) {
+            this->hasResetBlock = true;
+            SfxSource_PlaySfxAtFixedWorldPos(play, &target->dyna.actor.world.pos, 20, NA_SE_PL_MAGIC_WIND_WARP);
         }
     }
     Actor_Kill(&this->actor);

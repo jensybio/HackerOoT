@@ -51,6 +51,7 @@ void BgIceGeneric_Slide(BgIceGeneric* this, PlayState* play);
 void BgIceGeneric_Follow(BgIceGeneric* this, PlayState* play);
 void BgIceGeneric_Fall(BgIceGeneric* this, PlayState* play);
 static s32 BgIceGeneric_CanReset(BgIceGeneric* this, PlayState* play);
+static s32 BgIceGeneric_RequestReset(BgIceGeneric* this, PlayState* play);
 static void BgIceGeneric_ResetSink(BgIceGeneric* this, PlayState* play);
 void BgIceGeneric_ResetRise(BgIceGeneric* this, PlayState* play);
 void BgIceGeneric_Stuck(BgIceGeneric* this, PlayState* play);
@@ -95,6 +96,7 @@ void BgIceGeneric_Init(Actor* thisx, PlayState* play) {
     this->resetOrbTravelDistance = 0.0f;
     this->resetOrbTravelRatio = 0.0f;
     this->canReset = BgIceGeneric_CanReset;
+    this->requestReset = BgIceGeneric_RequestReset;
 
     this->dyna.bgId = DynaPoly_SetBgActor(play, &play->colCtx.dyna, &this->dyna.actor, colHeader);
     this->dyna.actor.params = 0;
