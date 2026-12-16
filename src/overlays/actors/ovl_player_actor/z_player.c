@@ -8315,6 +8315,19 @@ typedef enum {
 
 #define HOB_ROOM_RESET_CAST_SPEED 0.83f
 
+// Use the same button priority and disabled-item checks as the normal item handler.
+static s32 Player_IsItemPressed(PlayState* play, s32 item) {
+    s32 i;
+
+    for (i = 0; i < ARRAY_COUNT(sItemButtons); i++) {
+        if (sControlInput->press.button & sItemButtons[i]) {
+            return Player_GetItemOnButton(play, i) == item;
+        }
+    }
+
+    return false;
+}
+
 static void Player_StartHobRoomReset(Player* this, PlayState* play) {
     Player_SetupAction(play, this, Player_Action_HobRoomResetCast, 0);
     Player_ZeroSpeedXZ(this);
@@ -8331,10 +8344,16 @@ void Player_Action_Idle(Player* this, PlayState* play) {
     s16 yawTarget;
     s16 yawDiff;
 
-    // Temporary input for the Room Reset spell, restricted to the actual player.
-    if ((this == GET_PLAYER(play)) && (sControlInput->press.button & BTN_DRIGHT) &&
+    // Room Reset is a full-body idle action, not an upper-body held-item action.
+    if ((this == GET_PLAYER(play)) && Player_IsItemPressed(play, ITEM_FARORES_ROOM_RESET) &&
         !(sControlInput->cur.button & BTN_L) && (gHobDebugMode == HOB_DEBUG_NONE) &&
-        !Player_InCsMode(play) && (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) &&
+        !Player_InCsMode(play) && !func_8008F128(this) && Player_CanUpdateItems(this) &&
+        ((this->heldItemAction == this->itemAction) || (this->stateFlags1 & PLAYER_STATE1_SHIELDING)) &&
+        (gSaveContext.save.info.playerData.health != 0) && (play->csCtx.state == CS_STATE_IDLE) &&
+        (this->csAction == PLAYER_CSACTION_NONE) && (play->shootingGalleryStatus == 0) &&
+        (play->activeCamId == CAM_ID_MAIN) && (gSaveContext.timerState != TIMER_STATE_STOP) &&
+        !(this->stateFlags1 & PLAYER_STATE1_START_CHANGING_HELD_ITEM) &&
+        (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) &&
         !(this->stateFlags1 & (PLAYER_STATE1_27 | PLAYER_STATE1_CARRYING_ACTOR | PLAYER_STATE1_DEAD | PLAYER_STATE1_29)) &&
         (this->av2.fallDamageStunTimer == 0) && (this->speedXZ == 0.0f) && (this->actor.speed == 0.0f)) {
         Player_StartHobRoomReset(this, play);

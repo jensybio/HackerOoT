@@ -1597,6 +1597,13 @@ void Play_Update(PlayState* this) {
                     PLAY_LOG(3637);
 
                     if (!this->haltAllActors) {
+                        // Direct debug reset, independent of Link's animation and camera.
+                        if ((input[0].press.button & BTN_DRIGHT) && !(input[0].cur.button & BTN_L) &&
+                            (gHobDebugMode == HOB_DEBUG_NONE) && (GET_PLAYER(this) != NULL) &&
+                            !Player_InCsMode(this)) {
+                            HobRoomReset_Request(this);
+                        }
+
                         sHobRoomResetActiveRoom = sHobRoomResetPendingRoom;
                         sHobRoomResetPendingRoom = -1;
 
