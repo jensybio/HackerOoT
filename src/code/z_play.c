@@ -666,19 +666,23 @@ static const char* sHobResetAestheticsNames[] = {
 };
 
 static const char* sHobMusicNames[] = {
+    "Enemy Battle",
+    "Zelda's Lullaby",
+    "Zora's Domain",
     "Snowhead Temple",
     "The Indigo-Gos",
-    "Zora's Domain",
 };
 
 static const u16 sHobMusicIds[] = {
+    NA_BGM_ENEMY,
+    NA_BGM_ZELDA_THEME,
+    NA_BGM_ZORA_DOMAIN,
     NA_BGM_SNOWHEAD_TEMPLE,
     NA_BGM_INDIGO_GO_CONCERT,
-    NA_BGM_ZORA_DOMAIN,
 };
 
 #define HOB_DEBUG_MENU_COUNT ARRAY_COUNT(sHobDebugNames)
-#define HOB_DEBUG_MUSIC_COUNT 3
+#define HOB_DEBUG_MUSIC_COUNT ARRAY_COUNT(sHobMusicIds)
 
 static const char* HobDebug_GetSongName(s32 songIndex) {
     s32 i;
@@ -1034,7 +1038,7 @@ void HobDebug_Draw(GfxPrint* printer) {
                 songIndex,
                 HobDebug_GetSongName(songIndex)
             );
-            
+
             for (i = 0; i < 16; i++) {
                 channel = bgmPlayer->channels[i];
 
