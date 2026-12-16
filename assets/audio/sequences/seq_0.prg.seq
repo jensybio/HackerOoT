@@ -5819,6 +5819,9 @@ LAYER_2786:
 /* 0x27AC [0xF4 0xF7               ] */ rjump       LAYER_27A5
 
 .channel CHAN_27AE
+/* HoB: keep the grotto SFX registered until the caller requests a stop. */
+                                       ldi         0
+                                       stio        IO_PORT_1
 /* 0x27AE [0xE5 0x01               ] */ reverbidx   1
 .channel CHAN_27B0
 /* 0x27B0 [0xCC 0x81               ] */ ldi         129

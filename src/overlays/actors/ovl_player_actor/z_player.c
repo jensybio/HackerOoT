@@ -8574,13 +8574,10 @@ static void Player_Action_HobLinkWarpDepart(Player* this, PlayState* play) {
     this->actor.velocity.x = this->actor.velocity.y = this->actor.velocity.z = 0.0f;
     this->pushedSpeed = 0.0f;
 
-    // Reproduce the grotto exit's procedural upward gaze on top of normal idle animation.
+    // Play the authored look-up animation, then hold the look-up idle pose.
     if (LinkAnimation_Update(play, &this->skelAnime)) {
-        Player_AnimPlayLoop(play, this, Player_GetIdleAnim(this));
+        Player_AnimPlayLoop(play, this, &gPlayerAnim_Link_ue_wait);
     }
-    this->actor.focus.rot.y = this->actor.shape.rot.y;
-    Math_SmoothStepToS(&this->actor.focus.rot.x, -20000, 10, 4000, 800);
-    func_80836AB8(this, false);
 
     this->av2.actionVar2++;
     HobLinkWarp_SetFade(this->av2.actionVar2 * 255 / HOB_LINK_WARP_FADE_OUT_FRAMES);
@@ -8608,9 +8605,7 @@ static void Player_StartHobLinkWarp(PlayState* play, Player* this) {
 
     Player_ClearZTargeting(this);
     Player_SetupAction(play, this, Player_Action_HobLinkWarpDepart, 0);
-    if (this->skelAnime.animation != Player_GetIdleAnim(this)) {
-        Player_AnimChangeLoopMorph(play, this, Player_GetIdleAnim(this));
-    }
+    Player_AnimChangeOnceMorph(play, this, &gPlayerAnim_Link_miageru);
     Player_ZeroSpeedXZ(this);
     this->actor.velocity.x = this->actor.velocity.y = this->actor.velocity.z = 0.0f;
     this->pushedSpeed = 0.0f;
