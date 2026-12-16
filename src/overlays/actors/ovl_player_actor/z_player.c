@@ -8354,8 +8354,9 @@ typedef enum {
 #define HOB_LINK_WARP_ORB_FADE_FRAMES 9
 #define HOB_LINK_WARP_ORB_SCALE 0.025f
 #define HOB_LINK_WARP_CAMERA_PITCH 0x71C
-#define HOB_LINK_WARP_FADE_OUT_FRAMES 10
+#define HOB_LINK_WARP_FADE_OUT_FRAMES 20
 #define HOB_LINK_WARP_FADE_IN_FRAMES 10
+#define HOB_LINK_WARP_ORB_GROW_FRAMES 40
 
 static f32 sHobLinkWarpOffset;
 static Vec3f sHobLinkWarpGroundPos;
@@ -8571,6 +8572,14 @@ static void Player_Action_HobLinkWarpDepart(Player* this, PlayState* play) {
     this->actor.velocity.x = this->actor.velocity.y = this->actor.velocity.z = 0.0f;
     this->pushedSpeed = 0.0f;
 
+    // Reproduce the grotto exit's procedural upward gaze on top of normal idle animation.
+    if (LinkAnimation_Update(play, &this->skelAnime)) {
+        Player_AnimPlayLoop(play, this, Player_GetIdleAnim(this));
+    }
+    this->actor.focus.rot.y = this->actor.shape.rot.y;
+    Math_SmoothStepToS(&this->actor.focus.rot.x, -20000, 10, 4000, 800);
+    func_80836AB8(this, false);
+
     this->av2.actionVar2++;
     HobLinkWarp_SetFade(this->av2.actionVar2 * 255 / HOB_LINK_WARP_FADE_OUT_FRAMES);
 
@@ -8596,6 +8605,9 @@ static void Player_StartHobLinkWarp(PlayState* play, Player* this) {
 
     Player_ClearZTargeting(this);
     Player_SetupAction(play, this, Player_Action_HobLinkWarpDepart, 0);
+    if (this->skelAnime.animation != Player_GetIdleAnim(this)) {
+        Player_AnimChangeLoopMorph(play, this, Player_GetIdleAnim(this));
+    }
     Player_ZeroSpeedXZ(this);
     this->actor.velocity.x = this->actor.velocity.y = this->actor.velocity.z = 0.0f;
     this->pushedSpeed = 0.0f;
@@ -8604,7 +8616,7 @@ static void Player_StartHobLinkWarp(PlayState* play, Player* this) {
 
     sHobLinkWarpFadeActive = true;
     HobLinkWarp_SetFade(0);
-    Sfx_PlaySfxCentered(NA_SE_EV_LINK_WARP);
+    Sfx_PlaySfxCentered2(NA_SE_OC_SECRET_HOLE_OUT);
 }
 
 void Player_Action_Idle(Player* this, PlayState* play) {
@@ -12716,9 +12728,16 @@ void Player_Draw(Actor* thisx, PlayState* play2) {
     PlayState* play = play2;
     Player* this = (Player*)thisx;
 
+    // Vanilla Farore grows linearly for 40 frames, even though departure is covered after 20.
+    if ((this == GET_PLAYER(play)) && (this->actionFunc == Player_Action_HobLinkWarpDepart)) {
+        Vec3f orbPos = this->actor.world.pos;
+        f32 ratio = CLAMP_MAX((this->av2.actionVar2 + 1) / (f32)HOB_LINK_WARP_ORB_GROW_FRAMES, 1.0f);
+
+        orbPos.y += LINK_IS_ADULT ? 80.0f : 60.0f;
+        HobReset_DrawOrb(play, &orbPos, HOB_LINK_WARP_ORB_SCALE * ratio, 255);
     // The shared orb renderer does not depend on the vanilla Farore respawn slot.
-    if ((this == GET_PLAYER(play)) &&
-        ((this->actionFunc == Player_Action_HobLinkWarpArrive) || (sHobLinkWarpOrbFadeTimer > 0))) {
+    } else if ((this == GET_PLAYER(play)) &&
+               ((this->actionFunc == Player_Action_HobLinkWarpArrive) || (sHobLinkWarpOrbFadeTimer > 0))) {
         Vec3f orbPos = sHobLinkWarpGroundPos;
         f32 scale = HOB_LINK_WARP_ORB_SCALE;
         s32 alpha = 255;
