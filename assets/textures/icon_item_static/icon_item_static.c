@@ -785,3 +785,7 @@ u64 gItemIconFaroresGustTex[TEX_LEN(u64, ITEM_ICON_WIDTH, ITEM_ICON_HEIGHT, 32)]
 u64 gItemIconFaroresRoomResetTex[TEX_LEN(u64, ITEM_ICON_WIDTH, ITEM_ICON_HEIGHT, 32)] = {
 #include "assets/textures/icon_item_static/gItemIconFaroresRoomResetTex.rgba32.inc.c"
 };
+
+u64 gItemIconFaroresLinkWarpTex[TEX_LEN(u64, ITEM_ICON_WIDTH, ITEM_ICON_HEIGHT, 32)] = {
+#include "assets/textures/icon_item_static/gItemIconFaroresLinkWarpTex.rgba32.inc.c"
+};

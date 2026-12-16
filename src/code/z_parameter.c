@@ -1678,6 +1678,9 @@ uintptr_t Interface_GetItemIconVrom(s32 itemId) {
         case ITEM_FARORES_ROOM_RESET:
             return (uintptr_t)_icon_item_staticSegmentRomStart + SEGMENT_OFFSET(gItemIconFaroresRoomResetTex);
 
+        case ITEM_FARORES_LINK_WARP:
+            return (uintptr_t)_icon_item_staticSegmentRomStart + SEGMENT_OFFSET(gItemIconFaroresLinkWarpTex);
+
         default:
             return (uintptr_t)_icon_item_staticSegmentRomStart + (itemId * ITEM_ICON_SIZE);
     }

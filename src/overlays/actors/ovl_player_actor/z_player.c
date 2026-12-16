@@ -3577,7 +3577,8 @@ void Player_UseItem(PlayState* play, Player* this, s32 item) {
     }
 
     // Room Reset is handled by its own full-body idle action.
-    if (item == ITEM_FARORES_ROOM_RESET) {
+    // Link Warp is an inert C-item until its own action is implemented.
+    if ((item == ITEM_FARORES_ROOM_RESET) || (item == ITEM_FARORES_LINK_WARP)) {
         return;
     }
 

@@ -38,7 +38,7 @@ def write_rgba32(path, data):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("kind", choices=("gust", "room-reset"))
+    parser.add_argument("kind", choices=("gust", "room-reset", "link-warp"))
     parser.add_argument("source", type=Path)
     parser.add_argument("output", type=Path)
     args = parser.parse_args()

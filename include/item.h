@@ -329,16 +329,19 @@ typedef enum ItemID {
     /* 0x9B */ ITEM_DEKU_NUT_UPGRADE_40,
     /* 0x9C */ ITEM_FARORES_GUST,
     /* 0x9D */ ITEM_FARORES_ROOM_RESET,
+    /* 0x9E */ ITEM_FARORES_LINK_WARP,
     /* 0xFC */ ITEM_SWORD_CS = 0xFC,
     /* 0xFE */ ITEM_NONE_FE = 0xFE,
     /* 0xFF */ ITEM_NONE = 0xFF
 } ItemID;
 
 // Custom Farore variants use existing icon/name assets until their own assets are ready.
-#define HOB_IS_CUSTOM_FARORE(item) (((item) == ITEM_FARORES_GUST) || ((item) == ITEM_FARORES_ROOM_RESET))
+#define HOB_IS_CUSTOM_FARORE(item) \
+    (((item) == ITEM_FARORES_GUST) || ((item) == ITEM_FARORES_ROOM_RESET) || ((item) == ITEM_FARORES_LINK_WARP))
 #define HOB_ITEM_PLACEHOLDER(item) \
     (((item) == ITEM_FARORES_GUST) ? ITEM_DEKU_NUT : \
-     ((item) == ITEM_FARORES_ROOM_RESET) ? ITEM_FARORES_WIND : (item))
+     ((item) == ITEM_FARORES_ROOM_RESET) ? ITEM_FARORES_WIND : \
+     ((item) == ITEM_FARORES_LINK_WARP) ? ITEM_KOKIRI_EMERALD : (item))
 
 #define ITEM_TRADE_CHILD ITEM_WEIRD_EGG
 #define ITEM_TRADE_ADULT ITEM_POCKET_EGG

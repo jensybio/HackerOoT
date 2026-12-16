@@ -43,6 +43,7 @@ static u8 sHobFaroreVariants[] = {
     ITEM_FARORES_WIND,
     ITEM_FARORES_GUST,
     ITEM_FARORES_ROOM_RESET,
+    ITEM_FARORES_LINK_WARP,
 };
 
 static u8 InventoryEditor_CycleFarore(u8 item, s32 change) {
