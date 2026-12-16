@@ -3577,7 +3577,7 @@ void Player_UseItem(PlayState* play, Player* this, s32 item) {
     }
 
     // Room Reset is handled by its own full-body idle action.
-    // Link Warp is an inert C-item until its own action is implemented.
+    // Link Warp is handled by the full-body idle action as well.
     if ((item == ITEM_FARORES_ROOM_RESET) || (item == ITEM_FARORES_LINK_WARP)) {
         return;
     }
@@ -8345,6 +8345,10 @@ typedef enum {
 } HobRoomResetCastPhase;
 
 #define HOB_ROOM_RESET_CAST_SPEED 0.83f
+#define HOB_LINK_WARP_OFFSET 60.0f
+#define HOB_LINK_WARP_OFFSET_STEP 20.0f
+#define HOB_LINK_WARP_MAX_FLOOR_DELTA 20.0f
+#define HOB_LINK_WARP_FLOOR_PROBE_HEIGHT 140.0f
 
 // Use the same button priority and disabled-item checks as the normal item handler.
 static s32 Player_IsItemPressed(PlayState* play, s32 item) {
@@ -8368,6 +8372,113 @@ static void Player_StartHobRoomReset(Player* this, PlayState* play) {
     LinkAnimation_PlayOnceSetSpeed(play, &this->skelAnime, &gPlayerAnim_link_magic_tame, HOB_ROOM_RESET_CAST_SPEED);
 }
 
+// Test only the small approach from the room's spawn point, never the path from Link's current position.
+static s32 Player_GetHobLinkWarpPos(PlayState* play, Player* this, Vec3f* warpPos) {
+    RespawnData* respawn = &gSaveContext.respawn[RESPAWN_MODE_DOWN];
+    CollisionPoly* poly;
+    s32 bgId;
+    Vec3f candidate;
+    Vec3f probe;
+    Vec3f start;
+    Vec3f corrected;
+    f32 floorY;
+    f32 ceilingY;
+    f32 offset;
+
+    if ((play->roomCtx.curRoom.num < 0) || (respawn->roomIndex != play->roomCtx.curRoom.num) ||
+        (respawn->entranceIndex != gSaveContext.save.entranceIndex) ||
+        (play->transitionTrigger != TRANS_TRIGGER_OFF)) {
+        return false;
+    }
+
+    for (offset = HOB_LINK_WARP_OFFSET; offset >= 0.0f; offset -= HOB_LINK_WARP_OFFSET_STEP) {
+        candidate = respawn->pos;
+        candidate.x += Math_SinS(respawn->yaw) * offset;
+        candidate.z += Math_CosS(respawn->yaw) * offset;
+
+        // Probe from above a single/double ice block. Never warp onto dynamic geometry.
+        probe = candidate;
+        probe.y += HOB_LINK_WARP_FLOOR_PROBE_HEIGHT;
+        floorY = BgCheck_EntityRaycastDown5(play, &play->colCtx, &poly, &bgId, &this->actor, &probe);
+        if ((floorY == BGCHECK_Y_MIN) || (poly == NULL) || (bgId != BGCHECK_SCENE) ||
+            (fabsf(floorY - respawn->pos.y) > HOB_LINK_WARP_MAX_FLOOR_DELTA) ||
+            (SurfaceType_GetExitIndex(&play->colCtx, poly, bgId) != 0) ||
+            (SurfaceType_GetFloorType(&play->colCtx, poly, bgId) == FLOOR_TYPE_9) ||
+            (SurfaceType_GetFloorProperty(&play->colCtx, poly, bgId) == FLOOR_PROPERTY_12)) {
+            continue;
+        }
+
+        candidate.y = floorY;
+        start = respawn->pos;
+        start.y = floorY;
+        if (BgCheck_EntitySphVsWall3(&play->colCtx, &corrected, &candidate, &start,
+                                     this->ageProperties->wallCheckRadius, &poly, &bgId, &this->actor, 26.0f) ||
+            BgCheck_EntitySphVsWall3(&play->colCtx, &corrected, &candidate, &candidate,
+                                     this->ageProperties->wallCheckRadius, &poly, &bgId, &this->actor,
+                                     this->ageProperties->ceilingCheckHeight - 5.0f)) {
+            continue;
+        }
+
+        probe = candidate;
+        probe.y += 1.0f;
+        if (BgCheck_EntityCheckCeiling(&play->colCtx, &ceilingY, &probe,
+                                       this->ageProperties->ceilingCheckHeight - 1.0f, &poly, &bgId, &this->actor)) {
+            continue;
+        }
+
+        *warpPos = candidate;
+        return true;
+    }
+
+    return false;
+}
+
+void Player_ProcessSceneCollision(PlayState* play, Player* this);
+
+static void Player_StartHobLinkWarp(PlayState* play, Player* this) {
+    RespawnData* respawn = &gSaveContext.respawn[RESPAWN_MODE_DOWN];
+    Vec3f warpPos;
+    Vec3f cameraDelta;
+    Camera* camera;
+
+    if (!Player_GetHobLinkWarpPos(play, this, &warpPos)) {
+        return;
+    }
+
+    Player_ClearZTargeting(this);
+    Player_ZeroSpeedXZ(this);
+    this->actor.velocity.x = this->actor.velocity.y = this->actor.velocity.z = 0.0f;
+    this->pushedSpeed = 0.0f;
+    this->actor.world.pos = warpPos;
+    this->actor.prevPos = warpPos;
+    this->actor.home.pos = warpPos;
+    this->actor.world.rot.y = this->actor.shape.rot.y = this->yaw = respawn->yaw;
+    this->fallStartHeight = warpPos.y;
+    this->fallDistance = 0;
+
+    // Drop stale contacts so the old dynamic floor cannot carry Link after the warp.
+    this->actor.floorBgId = BGCHECK_SCENE;
+    this->actor.floorPoly = NULL;
+    this->actor.wallPoly = NULL;
+    this->actor.bgCheckFlags = 0;
+    Player_ProcessSceneCollision(play, this);
+    this->actor.prevPos = this->actor.home.pos = this->actor.world.pos;
+    this->fallStartHeight = this->actor.world.pos.y;
+    func_8083C0E8(this, play);
+
+    // Move the camera with Link instead of lerping across the room or restarting the HUD.
+    camera = Play_GetCamera(play, CAM_ID_MAIN);
+    Math_Vec3f_Diff(&this->actor.world.pos, &camera->playerPosRot.pos, &cameraDelta);
+    Math_Vec3f_Sum(&camera->at, &cameraDelta, &camera->at);
+    Math_Vec3f_Sum(&camera->eye, &cameraDelta, &camera->eye);
+    Math_Vec3f_Sum(&camera->eyeNext, &cameraDelta, &camera->eyeNext);
+    camera->playerPosRot = Actor_GetWorldPosShapeRot(&this->actor);
+    camera->playerPosDelta.x = camera->playerPosDelta.y = camera->playerPosDelta.z = 0.0f;
+    camera->xzSpeed = camera->speedRatio = 0.0f;
+    Camera_RequestMode(camera, CAM_MODE_NORMAL);
+    Camera_ResetAnim(camera);
+}
+
 void Player_Action_Idle(Player* this, PlayState* play) {
     s32 idleAnimResult = Player_CheckForIdleAnim(this);
     s32 animDone = LinkAnimation_Update(play, &this->skelAnime);
@@ -8375,8 +8486,9 @@ void Player_Action_Idle(Player* this, PlayState* play) {
     s16 yawTarget;
     s16 yawDiff;
 
-    // Room Reset is a full-body idle action, not an upper-body held-item action.
-    if ((this == GET_PLAYER(play)) && Player_IsItemPressed(play, ITEM_FARORES_ROOM_RESET) &&
+    // Room Reset and Link Warp are full-body idle actions, not upper-body held-item actions.
+    if ((this == GET_PLAYER(play)) &&
+        (Player_IsItemPressed(play, ITEM_FARORES_ROOM_RESET) || Player_IsItemPressed(play, ITEM_FARORES_LINK_WARP)) &&
         !(sControlInput->cur.button & BTN_L) && (gHobDebugMode == HOB_DEBUG_NONE) &&
         !Player_InCsMode(play) && !func_8008F128(this) && Player_CanUpdateItems(this) &&
         ((this->heldItemAction == this->itemAction) || (this->stateFlags1 & PLAYER_STATE1_SHIELDING)) &&
@@ -8387,7 +8499,11 @@ void Player_Action_Idle(Player* this, PlayState* play) {
         (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) &&
         !(this->stateFlags1 & (PLAYER_STATE1_27 | PLAYER_STATE1_CARRYING_ACTOR | PLAYER_STATE1_DEAD | PLAYER_STATE1_29)) &&
         (this->av2.fallDamageStunTimer == 0) && (this->speedXZ == 0.0f) && (this->actor.speed == 0.0f)) {
-        Player_StartHobRoomReset(this, play);
+        if (Player_IsItemPressed(play, ITEM_FARORES_LINK_WARP)) {
+            Player_StartHobLinkWarp(play, this);
+        } else {
+            Player_StartHobRoomReset(this, play);
+        }
         return;
     }
 
