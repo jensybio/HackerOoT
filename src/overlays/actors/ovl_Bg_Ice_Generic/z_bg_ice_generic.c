@@ -36,12 +36,14 @@
 #define ICE_BLOCK_HEIGHT 60.0f
 #define ICE_BLOCK_STACK_TOLERANCE 1.0f
 #define ICE_BLOCK_RESET_DEPTH 140.0f
+#define ICE_BLOCK_RESET_SINK_FRAMES 17
 #define ICE_BLOCK_RESPAWN_DEPTH 60.0f
 #define ICE_BLOCK_RESPAWN_SPEED 1.0f
 #define ICE_BLOCK_ORB_Y_OFFSET 120.0f
 #define ICE_BLOCK_ORB_SCALE 0.025f
-#define ICE_BLOCK_ORB_SINK_PEAK 0.35f
-#define ICE_BLOCK_ORB_GROW_FRAMES 40.0f
+#define ICE_BLOCK_ORB_TRAVEL_SPEED 20.0f
+#define ICE_BLOCK_ORB_TRAVEL_MIN_STEP 0.05f
+#define ICE_BLOCK_ORB_ARC_FACTOR 0.2f
 #define ICE_BLOCK_ORB_FLASH_FRAMES 9.0f
 
 void BgIceGeneric_Init(Actor* thisx, PlayState* play);
@@ -91,6 +93,10 @@ void BgIceGeneric_Init(Actor* thisx, PlayState* play) {
     this->blockBelow = NULL; // NEW
     this->lastMotionFrame = play->gameplayFrames - 1;
     this->resetOrbActive = false;
+    this->resetSinkTimer = 0;
+    this->resetOrbStart = sZeroVec;
+    this->resetOrbTravelDistance = 0.0f;
+    this->resetOrbTravelRatio = 0.0f;
 
     this->dyna.bgId = DynaPoly_SetBgActor(play, &play->colCtx.dyna, &this->dyna.actor, colHeader);
     this->dyna.actor.params = 0;
@@ -323,6 +329,20 @@ static s32 BgIceGeneric_StepDown(BgIceGeneric* this, f32 stopY) {
 
 static void BgIceGeneric_ResetRelocate(BgIceGeneric* this) {
     Actor* thisx = &this->dyna.actor;
+    Vec3f orbDestination;
+
+    if (this->resetOrbActive) {
+        // Capture the orb's departure position before relocating the block.
+        this->resetOrbStart.x = thisx->world.pos.x;
+        this->resetOrbStart.y = this->targetPos.y + ICE_BLOCK_ORB_Y_OFFSET;
+        this->resetOrbStart.z = thisx->world.pos.z;
+
+        orbDestination = thisx->home.pos;
+        orbDestination.y += ICE_BLOCK_ORB_Y_OFFSET;
+
+        this->resetOrbTravelDistance = Math_Vec3f_DistXYZ(&this->resetOrbStart, &orbDestination);
+        this->resetOrbTravelRatio = 1.0f;
+    }
 
     thisx->speed = 0.0f;
     thisx->velocity.y = 0.0f;
@@ -343,6 +363,7 @@ static void BgIceGeneric_StartResetSink(BgIceGeneric* this) {
         thisx->velocity.y = 0.0f;
     }
     thisx->params = 0;
+    this->resetSinkTimer = ICE_BLOCK_RESET_SINK_FRAMES;
     this->actionFunc = BgIceGeneric_ResetSink;
 }
 
@@ -397,14 +418,30 @@ static s32 BgIceGeneric_RequestReset(BgIceGeneric* this, PlayState* play) {
 }
 
 static void BgIceGeneric_ResetSink(BgIceGeneric* this, PlayState* play) {
+    Actor* thisx = &this->dyna.actor;
+    f32 stopY = this->targetPos.y - ICE_BLOCK_RESET_DEPTH;
+
     if (this->dyna.unk_150 != 0.0f) {
         GET_PLAYER(play)->stateFlags2 &= ~PLAYER_STATE2_4;
         this->dyna.unk_150 = 0.0f;
     }
 
     // Ignore landing surfaces while sinking, but respect horizontal obstacles.
-    BgIceGeneric_StepHorizontal(this, play);
-    if (BgIceGeneric_StepDown(this, this->targetPos.y - ICE_BLOCK_RESET_DEPTH)) {
+    // A block that reaches the reset depth early waits for the shared duration.
+    if (thisx->world.pos.y > stopY) {
+        BgIceGeneric_StepHorizontal(this, play);
+
+        if (BgIceGeneric_StepDown(this, stopY)) {
+            thisx->speed = 0.0f;
+            thisx->velocity.y = 0.0f;
+        }
+    }
+
+    if (this->resetSinkTimer > 0) {
+        this->resetSinkTimer--;
+    }
+
+    if (this->resetSinkTimer == 0) {
         BgIceGeneric_ResetRelocate(this);
     }
 }
@@ -860,6 +897,59 @@ void BgIceGeneric_Slide(BgIceGeneric* this, PlayState* play) {
     }
 }
 
+// Evaluate the vanilla Farore transfer arc independently of the block's position.
+static void BgIceGeneric_GetResetOrbTravelPos(BgIceGeneric* this, Vec3f* pos) {
+    Actor* thisx = &this->dyna.actor;
+    Vec3f destination = thisx->home.pos;
+    f32 ratio = this->resetOrbTravelRatio;
+    f32 arc;
+
+    destination.y += ICE_BLOCK_ORB_Y_OFFSET;
+
+    pos->x = destination.x + (this->resetOrbStart.x - destination.x) * ratio;
+    pos->y = destination.y + (this->resetOrbStart.y - destination.y) * ratio;
+    pos->z = destination.z + (this->resetOrbStart.z - destination.z) * ratio;
+
+    arc = this->resetOrbTravelDistance * sqrtf(ratio * (1.0f - ratio)) * ICE_BLOCK_ORB_ARC_FACTOR;
+    pos->y += arc;
+}
+
+static void BgIceGeneric_UpdateResetOrbTransfer(BgIceGeneric* this, PlayState* play) {
+    static Vec3f effectVel = { 0.0f, -0.05f, 0.0f };
+    static Vec3f effectAccel = { 0.0f, -0.025f, 0.0f };
+    static Color_RGBA8 effectPrimCol = { 255, 255, 255, 0 };
+    static Color_RGBA8 effectEnvCol = { 100, 200, 0, 0 };
+    Vec3f effectPos;
+    f32 speed;
+    f32 distance;
+
+    if (!this->resetOrbActive || (this->resetOrbTravelRatio <= 0.0f)) {
+        return;
+    }
+
+    distance = this->resetOrbTravelDistance;
+
+    if (distance * this->resetOrbTravelRatio < ICE_BLOCK_ORB_TRAVEL_SPEED) {
+        this->resetOrbTravelRatio = 0.0f;
+    } else {
+        speed = ICE_BLOCK_ORB_TRAVEL_SPEED / distance;
+
+        if (speed < ICE_BLOCK_ORB_TRAVEL_MIN_STEP) {
+            speed = ICE_BLOCK_ORB_TRAVEL_MIN_STEP;
+        }
+
+        Math_StepToF(&this->resetOrbTravelRatio, 0.0f, speed);
+    }
+
+    BgIceGeneric_GetResetOrbTravelPos(this, &effectPos);
+    effectPos.x += Rand_CenteredFloat(6.0f);
+    effectPos.y += 6.0f * Rand_ZeroOne();
+    effectPos.z += Rand_CenteredFloat(6.0f);
+
+    EffectSsKiraKira_SpawnDispersed(play, &effectPos, &effectVel, &effectAccel, &effectPrimCol, &effectEnvCol,
+                                   1000, 16);
+}
+
 void BgIceGeneric_ResetRise(BgIceGeneric* this, PlayState* play) {
     Player* player = GET_PLAYER(play);
     Actor* thisx = &this->dyna.actor;
@@ -868,6 +958,8 @@ void BgIceGeneric_ResetRise(BgIceGeneric* this, PlayState* play) {
         player->stateFlags2 &= ~PLAYER_STATE2_4;
         this->dyna.unk_150 = 0.0f;
     }
+    BgIceGeneric_UpdateResetOrbTransfer(this, play);
+
     if (Math_StepToF(&thisx->world.pos.y, thisx->home.pos.y, ICE_BLOCK_RESPAWN_SPEED)) {
         Math_Vec3f_Copy(&this->targetPos, &thisx->home.pos);
         this->actionFunc = BgIceGeneric_Idle;
@@ -990,7 +1082,7 @@ void BgIceGeneric_Update(Actor* thisx, PlayState* play) {
     }
 }
 
-// Render the vanilla Farore pointer at a fixed phase height, following the block in X/Z.
+// Render the vanilla Farore pointer above the sink position and along its transfer arc.
 static void BgIceGeneric_DrawResetOrb(BgIceGeneric* this, PlayState* play) {
     Actor* thisx = &this->dyna.actor;
     Vec3f orbPos;
@@ -998,35 +1090,34 @@ static void BgIceGeneric_DrawResetOrb(BgIceGeneric* this, PlayState* play) {
     f32 scale;
     f32 progress;
     f32 remaining;
-    f32 elapsed;
     f32 flash;
+    f32 timeProgress;
     s32 alpha = 255;
 
     if (!this->resetOrbActive) {
         return;
     }
 
-    orbPos.x = thisx->world.pos.x;
-    orbPos.z = thisx->world.pos.z;
-
     if (this->actionFunc == BgIceGeneric_ResetSink) {
+        orbPos.x = thisx->world.pos.x;
         orbPos.y = this->targetPos.y + ICE_BLOCK_ORB_Y_OFFSET;
-        progress = (this->targetPos.y - thisx->world.pos.y) / ICE_BLOCK_RESET_DEPTH;
+        orbPos.z = thisx->world.pos.z;
 
-        if (progress < ICE_BLOCK_ORB_SINK_PEAK) {
-            ratio = progress / ICE_BLOCK_ORB_SINK_PEAK;
-        } else {
-            ratio = (1.0f - progress) / (1.0f - ICE_BLOCK_ORB_SINK_PEAK);
+        progress = (this->targetPos.y - thisx->world.pos.y) / ICE_BLOCK_RESET_DEPTH;
+        timeProgress = 1.0f - ((f32)this->resetSinkTimer / ICE_BLOCK_RESET_SINK_FRAMES);
+        ratio = progress;
+
+        if (ratio < timeProgress) {
+            ratio = timeProgress;
         }
-    } else if (this->actionFunc == BgIceGeneric_ResetRise) {
-        orbPos.y = thisx->home.pos.y + ICE_BLOCK_ORB_Y_OFFSET;
-        remaining = thisx->home.pos.y - thisx->world.pos.y;
-        elapsed = (ICE_BLOCK_RESPAWN_DEPTH - remaining) / ICE_BLOCK_RESPAWN_SPEED;
-        ratio = elapsed / ICE_BLOCK_ORB_GROW_FRAMES;
 
         if (ratio > 1.0f) {
             ratio = 1.0f;
         }
+    } else if (this->actionFunc == BgIceGeneric_ResetRise) {
+        BgIceGeneric_GetResetOrbTravelPos(this, &orbPos);
+        ratio = 1.0f;
+        remaining = thisx->home.pos.y - thisx->world.pos.y;
 
         // Vanilla Warp Flash, without movement toward the camera.
         if (remaining < ICE_BLOCK_ORB_FLASH_FRAMES * ICE_BLOCK_RESPAWN_SPEED) {
@@ -1073,10 +1164,13 @@ static void BgIceGeneric_DrawResetOrb(BgIceGeneric* this, PlayState* play) {
 }
 
 void BgIceGeneric_Draw(Actor* thisx, PlayState* play) {
-    s32 pad;
     BgIceGeneric* this = (BgIceGeneric*)thisx;
 
-    Gfx_DrawDListOpa(play, object_ice_objects_DL_000190);
+    // Hide a block that has reached the reset depth while waiting to relocate.
+    if ((this->actionFunc != BgIceGeneric_ResetSink) ||
+        (thisx->world.pos.y > this->targetPos.y - ICE_BLOCK_RESET_DEPTH)) {
+        Gfx_DrawDListOpa(play, object_ice_objects_DL_000190);
+    }
     BgIceGeneric_DrawResetOrb(this, play);
 }
 
