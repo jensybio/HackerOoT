@@ -3542,13 +3542,42 @@ void Player_DestroyHookshot(Player* this) {
 #define TITLECARD_CLEAR(play) TitleCard_Clear((play), &(play)->actorCtx.titleCtx)
 #endif
 
+typedef enum {
+    HOB_THROW_DEKU_NUT,
+    HOB_THROW_GUST
+} HobThrowType;
+
+static void Player_StartHobGust(PlayState* play, Player* this) {
+    Player_SetupAction(play, this, Player_Action_8084E604, 0);
+    Player_AnimPlayOnce(play, this, &gPlayerAnim_link_normal_light_bom);
+    this->av2.actionVar2 = HOB_THROW_GUST;
+    this->unk_6AD = 0;
+}
+
 void Player_UseItem(PlayState* play, Player* this, s32 item) {
     s8 itemAction;
     s32 temp;
     s32 nextAnimType;
 
-    // Inventory-only placeholders until the spell actions are connected.
-    if (HOB_IS_CUSTOM_FARORE(item)) {
+    if (item == ITEM_FARORES_GUST) {
+        if ((this == GET_PLAYER(play)) && (gHobDebugMode == HOB_DEBUG_NONE) &&
+            !Player_InCsMode(play) && (play->csCtx.state == CS_STATE_IDLE) &&
+            (play->activeCamId == CAM_ID_MAIN) && (play->shootingGalleryStatus == 0) &&
+            (play->bombchuBowlingStatus == 0) && (gSaveContext.save.info.playerData.health != 0) &&
+            (gSaveContext.timerState != TIMER_STATE_STOP) &&
+            (this->heldItemAction == this->itemAction) &&
+            (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) &&
+            !(this->stateFlags1 & (PLAYER_STATE1_27 | PLAYER_STATE1_CARRYING_ACTOR | PLAYER_STATE1_DEAD |
+                                  PLAYER_STATE1_29 | PLAYER_STATE1_START_CHANGING_HELD_ITEM | PLAYER_STATE1_SHIELDING)) &&
+            (this->actionFunc != Player_Action_8084E604) &&
+            (this->actionFunc != Player_Action_HobRoomResetCast)) {
+            Player_StartHobGust(play, this);
+        }
+        return;
+    }
+
+    // Room Reset is handled by its own full-body idle action.
+    if (item == ITEM_FARORES_ROOM_RESET) {
         return;
     }
 
@@ -6608,6 +6637,7 @@ s32 func_8083C61C(PlayState* play, Player* this) {
         (AMMO(ITEM_DEKU_NUT) != 0)) {
         Player_SetupAction(play, this, Player_Action_8084E604, 0);
         Player_AnimPlayOnce(play, this, &gPlayerAnim_link_normal_light_bom);
+        this->av2.actionVar2 = HOB_THROW_DEKU_NUT;
         this->unk_6AD = 0;
         return 1;
     }
@@ -14004,10 +14034,14 @@ void Player_Action_8084E604(Player* this, PlayState* play) {
     if (LinkAnimation_Update(play, &this->skelAnime)) {
         func_8083A098(this, &gPlayerAnim_link_normal_light_bom_end, play);
     } else if (LinkAnimation_OnFrame(&this->skelAnime, 3.0f)) {
-        Inventory_ChangeAmmo(ITEM_DEKU_NUT, -1);
-        Actor_Spawn(&play->actorCtx, play, ACTOR_EN_ARROW, this->bodyPartsPos[PLAYER_BODYPART_R_HAND].x,
-                    this->bodyPartsPos[PLAYER_BODYPART_R_HAND].y, this->bodyPartsPos[PLAYER_BODYPART_R_HAND].z, 4000,
-                    this->actor.shape.rot.y, 0, ARROW_NUT);
+        if (this->av2.actionVar2 == HOB_THROW_GUST) {
+            // Gust projectile will be spawned here in Milestone 5.
+        } else {
+            Inventory_ChangeAmmo(ITEM_DEKU_NUT, -1);
+            Actor_Spawn(&play->actorCtx, play, ACTOR_EN_ARROW, this->bodyPartsPos[PLAYER_BODYPART_R_HAND].x,
+                        this->bodyPartsPos[PLAYER_BODYPART_R_HAND].y, this->bodyPartsPos[PLAYER_BODYPART_R_HAND].z, 4000,
+                        this->actor.shape.rot.y, 0, ARROW_NUT);
+        }
         Player_PlayVoiceSfx(this, NA_SE_VO_LI_SWORD_N);
     }
 
