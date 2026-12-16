@@ -76,8 +76,8 @@ static void MagicWind_RoomReset(MagicWind* this, PlayState* play) {
         this->resetAge++;
     }
 
-    if (this->resetAge < HOB_RESET_SINK_FRAMES) {
-        this->skelCurve.curFrame = 60.0f * this->resetAge / HOB_RESET_SINK_FRAMES;
+    if (this->resetAge < HOB_RESET_CYLINDER_GROW_FRAMES) {
+        this->skelCurve.curFrame = 60.0f * this->resetAge / HOB_RESET_CYLINDER_GROW_FRAMES;
     } else {
         this->skelCurve.curFrame = 60.0f;
     }
@@ -278,7 +278,7 @@ static Gfx* MagicWind_CopyResetDList(PlayState* play, Gfx* original, s32 count, 
 static void MagicWind_DrawResetAt(MagicWind* this, PlayState* play, SkelCurve* skelCurve, Vec3f* pos) {
     Matrix_Push();
     Matrix_Translate(pos->x, pos->y, pos->z, MTXMODE_NEW);
-    Matrix_Scale(0.01f, 0.01f, 0.01f, MTXMODE_APPLY);
+    Matrix_Scale(0.014f, 0.005f, 0.014f, MTXMODE_APPLY);
     SkelCurve_Draw(&this->actor, play, skelCurve, MagicWind_OverrideLimbDraw, NULL, 1, NULL);
     Matrix_Pop();
 }
