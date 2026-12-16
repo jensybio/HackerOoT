@@ -52,6 +52,9 @@
 #include "debug.h"
 #include "animated_materials.h"
 #include "hob_debug.h"
+#include "hob_reset.h"
+#include "gfx_setupdl.h"
+#include "assets/objects/gameplay_keep/gameplay_keep.h"
 #include "seqcmd.h"
 
 #if CAN_INCLUDE_EXAMPLE_SCENE
@@ -1076,6 +1079,36 @@ void HobDebug_Draw(GfxPrint* printer) {
 }
 
 // Individual accepted block requests share one Room Reset sound per update.
+// Shared Farore orb rendering; each restoring actor controls its own animation.
+void HobReset_DrawOrb(PlayState* play, Vec3f* pos, f32 scale, s32 alpha) {
+    OPEN_DISPS(play->state.gfxCtx, __FILE__, __LINE__);
+
+    POLY_XLU_DISP = Gfx_SetupDL(POLY_XLU_DISP, SETUPDL_25);
+
+    Matrix_Push();
+    Matrix_Translate(pos->x, pos->y, pos->z, MTXMODE_NEW);
+    Matrix_Scale(scale, scale, scale, MTXMODE_APPLY);
+    Matrix_Mult(&play->billboardMtxF, MTXMODE_APPLY);
+    Matrix_Push();
+
+    gDPPipeSync(POLY_XLU_DISP++);
+    gDPSetPrimColor(POLY_XLU_DISP++, 128, 128, 255, 255, 200, alpha);
+    gDPSetEnvColor(POLY_XLU_DISP++, 100, 200, 0, 255);
+
+    Matrix_RotateZ(BINANG_TO_RAD_ALT2((play->gameplayFrames * 1500) & 0xFFFF), MTXMODE_APPLY);
+    MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, play->state.gfxCtx, __FILE__, __LINE__);
+    gSPDisplayList(POLY_XLU_DISP++, gEffFlash1DL);
+
+    Matrix_Pop();
+    Matrix_RotateZ(BINANG_TO_RAD_ALT2(~((play->gameplayFrames * 1200) & 0xFFFF)), MTXMODE_APPLY);
+    MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, play->state.gfxCtx, __FILE__, __LINE__);
+    gSPDisplayList(POLY_XLU_DISP++, gEffFlash1DL);
+
+    Matrix_Pop();
+
+    CLOSE_DISPS(play->state.gfxCtx, __FILE__, __LINE__);
+}
+
 void HobRoomReset_NotifyAccepted(void) {
     if ((gHobResetAesthetics == HOB_RESET_ORIGINAL) || sHobRoomResetSfxPlayed) {
         return;

@@ -38,14 +38,11 @@
 #define ICE_BLOCK_HEIGHT 60.0f
 #define ICE_BLOCK_STACK_TOLERANCE 1.0f
 #define ICE_BLOCK_RESET_DEPTH HOB_RESET_SINK_DEPTH
-#define ICE_BLOCK_RESPAWN_SPEED 1.0f
+#define ICE_BLOCK_RESPAWN_SPEED HOB_RESET_RISE_SPEED
 #define ICE_BLOCK_RESPAWN_DEPTH (HOB_RESET_RISE_FRAMES * ICE_BLOCK_RESPAWN_SPEED)
-#define ICE_BLOCK_ORB_Y_OFFSET 120.0f
-#define ICE_BLOCK_ORB_SCALE 0.025f
 #define ICE_BLOCK_ORB_TRAVEL_SPEED 20.0f
 #define ICE_BLOCK_ORB_TRAVEL_MIN_STEP 0.05f
 #define ICE_BLOCK_ORB_ARC_FACTOR 0.2f
-#define ICE_BLOCK_ORB_FLASH_FRAMES 9.0f
 
 void BgIceGeneric_Init(Actor* thisx, PlayState* play);
 void BgIceGeneric_Destroy(Actor* thisx, PlayState* play);
@@ -347,11 +344,11 @@ static void BgIceGeneric_ResetRelocate(BgIceGeneric* this) {
     if (this->resetOrbActive) {
         // Capture the orb's departure position before relocating the block.
         this->resetOrbStart.x = thisx->world.pos.x;
-        this->resetOrbStart.y = this->targetPos.y + ICE_BLOCK_ORB_Y_OFFSET;
+        this->resetOrbStart.y = this->targetPos.y + HOB_RESET_ORB_Y_OFFSET;
         this->resetOrbStart.z = thisx->world.pos.z;
 
         orbDestination = thisx->home.pos;
-        orbDestination.y += ICE_BLOCK_ORB_Y_OFFSET;
+        orbDestination.y += HOB_RESET_ORB_Y_OFFSET;
 
         this->resetOrbTravelDistance = Math_Vec3f_DistXYZ(&this->resetOrbStart, &orbDestination);
         this->resetOrbTravelRatio = 1.0f;
@@ -944,7 +941,7 @@ static void BgIceGeneric_GetResetOrbTravelPos(BgIceGeneric* this, Vec3f* pos) {
     f32 ratio = this->resetOrbTravelRatio;
     f32 arc;
 
-    destination.y += ICE_BLOCK_ORB_Y_OFFSET;
+    destination.y += HOB_RESET_ORB_Y_OFFSET;
 
     pos->x = destination.x + (this->resetOrbStart.x - destination.x) * ratio;
     pos->y = destination.y + (this->resetOrbStart.y - destination.y) * ratio;
@@ -1141,7 +1138,7 @@ static void BgIceGeneric_DrawResetOrb(BgIceGeneric* this, PlayState* play) {
 
     if (this->actionFunc == BgIceGeneric_ResetSink) {
         orbPos.x = thisx->world.pos.x;
-        orbPos.y = this->targetPos.y + ICE_BLOCK_ORB_Y_OFFSET;
+        orbPos.y = this->targetPos.y + HOB_RESET_ORB_Y_OFFSET;
         orbPos.z = thisx->world.pos.z;
 
         progress = (this->targetPos.y - thisx->world.pos.y) / ICE_BLOCK_RESET_DEPTH;
@@ -1161,8 +1158,8 @@ static void BgIceGeneric_DrawResetOrb(BgIceGeneric* this, PlayState* play) {
         remaining = thisx->home.pos.y - thisx->world.pos.y;
 
         // Vanilla Warp Flash, without movement toward the camera.
-        if (remaining < ICE_BLOCK_ORB_FLASH_FRAMES * ICE_BLOCK_RESPAWN_SPEED) {
-            flash = ICE_BLOCK_ORB_FLASH_FRAMES - (remaining / ICE_BLOCK_RESPAWN_SPEED);
+        if (remaining < HOB_RESET_ORB_FLASH_FRAMES * ICE_BLOCK_RESPAWN_SPEED) {
+            flash = HOB_RESET_ORB_FLASH_FRAMES - (remaining / ICE_BLOCK_RESPAWN_SPEED);
             ratio = 1.0f + flash * 0.2f;
             alpha = 255 - (s32)(flash * 30.0f);
         }
@@ -1174,34 +1171,9 @@ static void BgIceGeneric_DrawResetOrb(BgIceGeneric* this, PlayState* play) {
         return;
     }
 
-    scale = ICE_BLOCK_ORB_SCALE * ratio;
+    scale = HOB_RESET_ORB_SCALE * ratio;
 
-    OPEN_DISPS(play->state.gfxCtx, __FILE__, __LINE__);
-
-    POLY_XLU_DISP = Gfx_SetupDL(POLY_XLU_DISP, SETUPDL_25);
-
-    Matrix_Push();
-    Matrix_Translate(orbPos.x, orbPos.y, orbPos.z, MTXMODE_NEW);
-    Matrix_Scale(scale, scale, scale, MTXMODE_APPLY);
-    Matrix_Mult(&play->billboardMtxF, MTXMODE_APPLY);
-    Matrix_Push();
-
-    gDPPipeSync(POLY_XLU_DISP++);
-    gDPSetPrimColor(POLY_XLU_DISP++, 128, 128, 255, 255, 200, alpha);
-    gDPSetEnvColor(POLY_XLU_DISP++, 100, 200, 0, 255);
-
-    Matrix_RotateZ(BINANG_TO_RAD_ALT2((play->gameplayFrames * 1500) & 0xFFFF), MTXMODE_APPLY);
-    MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, play->state.gfxCtx, __FILE__, __LINE__);
-    gSPDisplayList(POLY_XLU_DISP++, gEffFlash1DL);
-
-    Matrix_Pop();
-    Matrix_RotateZ(BINANG_TO_RAD_ALT2(~((play->gameplayFrames * 1200) & 0xFFFF)), MTXMODE_APPLY);
-    MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, play->state.gfxCtx, __FILE__, __LINE__);
-    gSPDisplayList(POLY_XLU_DISP++, gEffFlash1DL);
-
-    Matrix_Pop();
-
-    CLOSE_DISPS(play->state.gfxCtx, __FILE__, __LINE__);
+    HobReset_DrawOrb(play, &orbPos, scale, alpha);
 }
 
 void BgIceGeneric_Draw(Actor* thisx, PlayState* play) {

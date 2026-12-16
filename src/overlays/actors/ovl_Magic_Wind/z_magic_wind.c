@@ -20,6 +20,7 @@
 #include "sys_matrix.h"
 #include "segmented_address.h"
 #include "overlays/actors/ovl_Bg_Ice_Generic/z_bg_ice_generic.h"
+#include "overlays/actors/ovl_Bg_Ice_Red/z_bg_ice_red.h"
 
 #define FLAGS (ACTOR_FLAG_UPDATE_CULLING_DISABLED | ACTOR_FLAG_UPDATE_DURING_OCARINA)
 
@@ -423,6 +424,10 @@ static void MagicWind_DrawCoating(MagicWind* this, PlayState* play) {
     if (parent->id == ACTOR_BG_ICE_GENERIC) {
         block = (BgIceGeneric*)parent;
         if ((block->resetSinkTimer > 0) && (parent->world.pos.y <= block->targetPos.y - HOB_RESET_SINK_DEPTH)) {
+            return;
+        }
+    } else if (parent->id == ACTOR_BG_ICE_RED) {
+        if (((BgIceRed*)parent)->state != RED_ICE_RISING) {
             return;
         }
     }

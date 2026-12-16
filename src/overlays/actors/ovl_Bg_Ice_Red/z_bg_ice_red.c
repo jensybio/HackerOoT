@@ -19,16 +19,11 @@
 #include "z_lib.h"
 #include "assets/objects/object_ice_objects/object_ice_objects.h"
 #include "hob_debug.h"
+#include "hob_reset.h"
+#include "overlays/actors/ovl_Magic_Wind/z_magic_wind.h"
 
 #define FLAGS ACTOR_FLAG_UPDATE_CULLING_DISABLED
 #define RED_ICE_SCALE 0.1f
-
-enum {
-    RED_ICE_SOLID,
-    RED_ICE_MELTING,
-    RED_ICE_MELTED,
-    RED_ICE_RISING
-};
 
 void BgIceRed_Init(Actor* thisx, PlayState* play);
 void BgIceRed_Destroy(Actor* thisx, PlayState* play);
@@ -107,11 +102,24 @@ void BgIceRed_Init(Actor* thisx, PlayState* play) {
     this->state = RED_ICE_SOLID;
     this->resetPending = false;
     this->resetTimer = 0;
+    this->resetOrbActive = false;
+}
+
+static void BgIceRed_RemoveCoating(Actor* thisx) {
+    Actor* child = thisx->child;
+
+    if ((child != NULL) && (child->id == ACTOR_MAGIC_WIND) && (child->params == MAGIC_WIND_COATING) &&
+        (child->parent == thisx)) {
+        thisx->child = NULL;
+        child->parent = NULL;
+        Actor_Kill(child);
+    }
 }
 
 void BgIceRed_Destroy(Actor* thisx, PlayState* play) {
     BgIceRed* this = (BgIceRed*)thisx;
 
+    BgIceRed_RemoveCoating(thisx);
     if (this->dyna.bgId != BG_ACTOR_MAX) {
         DynaPoly_DeleteBgActor(play, &play->colCtx.dyna, this->dyna.bgId);
     }
@@ -162,7 +170,7 @@ static void BgIceRed_Restore(BgIceRed* this, PlayState* play) {
     Actor* actor = &this->dyna.actor;
 
     Math_Vec3f_Copy(&actor->world.pos, &actor->home.pos);
-    actor->world.pos.y -= 60.0f;
+    actor->world.pos.y -= HOB_RESET_RISE_FRAMES * HOB_RESET_RISE_SPEED;
 
     Actor_SetScale(actor, RED_ICE_SCALE);
     this->alpha = 255;
@@ -192,12 +200,33 @@ void BgIceRed_Update(Actor* thisx, PlayState* play) {
          (this->state == RED_ICE_MELTED))) {
 
         this->resetPending = true;
-        this->resetTimer = 16;
+        this->resetTimer = HOB_RESET_SINK_FRAMES;
+        this->resetOrbActive = (gHobResetAesthetics == HOB_RESET_ORB) ||
+                               (gHobResetAesthetics == HOB_RESET_ORB_VORTEX) ||
+                               (gHobResetAesthetics == HOB_RESET_ORB_COATING);
+
+        if (this->resetOrbActive) {
+            thisx->flags |= ACTOR_FLAG_DRAW_CULLING_DISABLED;
+        }
+
+        if (((gHobResetAesthetics == HOB_RESET_COATING) || (gHobResetAesthetics == HOB_RESET_ORB_COATING)) &&
+            (thisx->child == NULL)) {
+            Actor_SpawnAsChild(&play->actorCtx, thisx, play, ACTOR_MAGIC_WIND, thisx->world.pos.x,
+                               thisx->world.pos.y, thisx->world.pos.z, 0, 0, 0, MAGIC_WIND_COATING);
+        }
+
+        HobRoomReset_NotifyAccepted();
     }
 
     // Match the blue block's sinking duration.
     if (this->resetPending && (this->resetTimer > 0)) {
         this->resetTimer--;
+    }
+
+    // Restore on the same update as movable ice, even if melting is unfinished.
+    if (this->resetPending && (this->resetTimer == 0)) {
+        BgIceRed_Restore(this, play);
+        return;
     }
 
     switch (this->state) {
@@ -249,21 +278,55 @@ void BgIceRed_Update(Actor* thisx, PlayState* play) {
             break;
 
         case RED_ICE_MELTED:
-            if (this->resetPending &&
-                (this->resetTimer == 0)) {
-
-                BgIceRed_Restore(this, play);
-            }
             break;
 
         case RED_ICE_RISING:
             if (Math_StepToF(&thisx->world.pos.y,
                              thisx->home.pos.y,
-                             1.0f)) {
+                             HOB_RESET_RISE_SPEED)) {
 
                 this->state = RED_ICE_SOLID;
+                if (this->resetOrbActive) {
+                    this->resetOrbActive = false;
+                    thisx->flags &= ~ACTOR_FLAG_DRAW_CULLING_DISABLED;
+                }
+                BgIceRed_RemoveCoating(thisx);
             }
             break;
+    }
+}
+
+static void BgIceRed_DrawResetOrb(BgIceRed* this, PlayState* play) {
+    Actor* thisx = &this->dyna.actor;
+    Vec3f orbPos = thisx->home.pos;
+    f32 ratio = 1.0f;
+    f32 remaining;
+    f32 flash;
+    s32 alpha = 255;
+
+    if (!this->resetOrbActive) {
+        return;
+    }
+
+    // Destroyed ice is recreated in place; no transfer animation is needed.
+    orbPos.y += HOB_RESET_ORB_Y_OFFSET;
+
+    if (this->resetPending) {
+        ratio = 1.0f - ((f32)this->resetTimer / HOB_RESET_SINK_FRAMES);
+    } else if (this->state == RED_ICE_RISING) {
+        remaining = thisx->home.pos.y - thisx->world.pos.y;
+
+        if (remaining < HOB_RESET_ORB_FLASH_FRAMES * HOB_RESET_RISE_SPEED) {
+            flash = HOB_RESET_ORB_FLASH_FRAMES - (remaining / HOB_RESET_RISE_SPEED);
+            ratio = 1.0f + flash * 0.2f;
+            alpha = 255 - (s32)(flash * 30.0f);
+        }
+    } else {
+        return;
+    }
+
+    if ((ratio > 0.0f) && (alpha > 0)) {
+        HobReset_DrawOrb(play, &orbPos, HOB_RESET_ORB_SCALE * ratio, alpha);
     }
 }
 
@@ -272,6 +335,7 @@ void BgIceRed_Draw(Actor* thisx, PlayState* play) {
     s32 i;
 
     if (this->state == RED_ICE_MELTED) {
+        BgIceRed_DrawResetOrb(this, play);
         return;
     }
 
@@ -306,4 +370,6 @@ void BgIceRed_Draw(Actor* thisx, PlayState* play) {
         gSP2Triangles(POLY_XLU_DISP++, i, i + 1, i + 2, 0, i, i + 2, i + 3, 0);
     }
     CLOSE_DISPS(play->state.gfxCtx, __FILE__, __LINE__);
+
+    BgIceRed_DrawResetOrb(this, play);
 }

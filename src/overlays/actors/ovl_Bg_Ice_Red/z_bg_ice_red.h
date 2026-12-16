@@ -4,6 +4,13 @@
 #include "actor.h"
 #include "bgcheck.h"
 
+typedef enum {
+    RED_ICE_SOLID,
+    RED_ICE_MELTING,
+    RED_ICE_MELTED,
+    RED_ICE_RISING
+} BgIceRedState;
+
 typedef struct BgIceRed {
     DynaPolyActor dyna;
     CollisionHeader collision;
@@ -13,6 +20,7 @@ typedef struct BgIceRed {
     u8 state;
     u8 resetPending;
     u8 resetTimer;
+    u8 resetOrbActive;
 } BgIceRed;
 
 #endif
