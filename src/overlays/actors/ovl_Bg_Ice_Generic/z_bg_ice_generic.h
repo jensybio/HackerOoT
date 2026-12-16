@@ -4,9 +4,14 @@
 #include "ultra64.h"
 #include "actor.h"
 
+#define ICE_BLOCK_HALF_WIDTH 60.0f
+#define ICE_BLOCK_HEIGHT 60.0f
+
 struct BgIceGeneric;
 
 typedef void (*BgIceGenericActionFunc) (struct BgIceGeneric*, struct PlayState*);
+
+typedef s32 (*BgIceGenericCanResetFunc)(struct BgIceGeneric*, struct PlayState*);
 
 typedef struct BgIceGeneric {
     /* 0x0000 */ DynaPolyActor dyna;
@@ -19,6 +24,7 @@ typedef struct BgIceGeneric {
     /* 0x0180 */ Vec3f resetOrbStart;
     /* 0x018C */ f32 resetOrbTravelDistance;
     /* 0x0190 */ f32 resetOrbTravelRatio;
-} BgIceGeneric; // size = 0x0194
+    /* 0x0194 */ BgIceGenericCanResetFunc canReset;
+} BgIceGeneric; // size = 0x0198
 
 #endif

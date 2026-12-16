@@ -21,10 +21,13 @@
 #include "z_lib.h"
 #include "effect.h"
 #include "play_state.h"
+#include "overlays/actors/ovl_Bg_Ice_Generic/z_bg_ice_generic.h"
 
 #include "assets/objects/gameplay_keep/gameplay_keep.h"
 
 #define FLAGS (ACTOR_FLAG_UPDATE_CULLING_DISABLED | ACTOR_FLAG_DRAW_CULLING_DISABLED)
+#define GUST_IMPACT_RADIUS 200.0f
+#define GUST_IMPACT_HEIGHT 200.0f
 
 void EnArrow_Init(Actor* thisx, PlayState* play);
 void EnArrow_Destroy(Actor* thisx, PlayState* play);
@@ -274,11 +277,122 @@ static void EnArrow_GustTrail(EnArrow* this, PlayState* play) {
     }
 }
 
-static void EnArrow_GustImpact(EnArrow* this, PlayState* play) {
+static f32 EnArrow_DistanceToInterval(f32 value, f32 min, f32 max) {
+    if (value < min) {
+        return min - value;
+    }
+    if (value > max) {
+        return value - max;
+    }
+    return 0.0f;
+}
+
+static f32 EnArrow_GustDistanceSq(Vec3f* impact, Actor* actor) {
+    f32 dx;
+    f32 dy;
+    f32 dz;
+    f32 horizontalDistSq;
+
+    dx = EnArrow_DistanceToInterval(impact->x, actor->world.pos.x - ICE_BLOCK_HALF_WIDTH,
+                                    actor->world.pos.x + ICE_BLOCK_HALF_WIDTH);
+    dz = EnArrow_DistanceToInterval(impact->z, actor->world.pos.z - ICE_BLOCK_HALF_WIDTH,
+                                    actor->world.pos.z + ICE_BLOCK_HALF_WIDTH);
+    horizontalDistSq = dx * dx + dz * dz;
+
+    // Vanilla Deku Nut cylinder: radius 200, height 200, starting at impact Y.
+    if (horizontalDistSq > GUST_IMPACT_RADIUS * GUST_IMPACT_RADIUS) {
+        return -1.0f;
+    }
+
+    if ((actor->world.pos.y + ICE_BLOCK_HEIGHT < impact->y) ||
+        (actor->world.pos.y > impact->y + GUST_IMPACT_HEIGHT)) {
+        return -1.0f;
+    }
+
+    dy = EnArrow_DistanceToInterval(impact->y, actor->world.pos.y, actor->world.pos.y + ICE_BLOCK_HEIGHT);
+    return horizontalDistSq + dy * dy;
+}
+
+static s32 EnArrow_IsGustCandidate(Actor* actor, PlayState* play) {
+    return (actor != NULL) && (actor->id == ACTOR_BG_ICE_GENERIC) && (actor->update != NULL) &&
+           (actor->init == NULL) && (actor->room == play->roomCtx.curRoom.num);
+}
+
+static BgIceGeneric* EnArrow_FindGustTarget(EnArrow* this, PlayState* play, s32 bgId) {
+    Actor* actor;
+    DynaPolyActor* dyna;
+    BgIceGeneric* block;
+    BgIceGeneric* bestTarget = NULL;
+    f32 distanceSq;
+    f32 bestDistanceSq = -1.0f;
+
+    // A direct hit is an explicit target, even if that block cannot reset.
+    if ((bgId >= 0) && (bgId < BG_ACTOR_MAX)) {
+        dyna = DynaPoly_GetActor(&play->colCtx, bgId);
+        if ((dyna != NULL) && (dyna->actor.id == ACTOR_BG_ICE_GENERIC)) {
+            actor = &dyna->actor;
+            block = (BgIceGeneric*)actor;
+            if (EnArrow_IsGustCandidate(actor, play) && (block->canReset != NULL) &&
+                block->canReset(block, play)) {
+                return block;
+            }
+            return NULL;
+        }
+    }
+
+    // An indirect impact assists aim by selecting the closest eligible block.
+    actor = play->actorCtx.actorLists[ACTORCAT_PROP].head;
+    while (actor != NULL) {
+        if (EnArrow_IsGustCandidate(actor, play)) {
+            distanceSq = EnArrow_GustDistanceSq(&this->actor.world.pos, actor);
+            if (distanceSq >= 0.0f) {
+                block = (BgIceGeneric*)actor;
+                if ((block->canReset != NULL) && block->canReset(block, play)) {
+                    if ((bestTarget == NULL) || (distanceSq < bestDistanceSq) ||
+                        ((distanceSq == bestDistanceSq) && (block->dyna.bgId < bestTarget->dyna.bgId))) {
+                        bestTarget = block;
+                        bestDistanceSq = distanceSq;
+                    }
+                }
+            }
+        }
+        actor = actor->next;
+    }
+
+    return bestTarget;
+}
+
+// Temporary target marker for Milestone 6.1 playtesting only.
+static void EnArrow_ShowGustTarget(BgIceGeneric* target, PlayState* play) {
+    static Vec3f velocity = { 0.0f, 0.8f, 0.0f };
+    static Vec3f accel = { 0.0f, 0.03f, 0.0f };
+    static Color_RGBA8 primColor = { 255, 255, 255, 0 };
+    static Color_RGBA8 envColor = { 100, 200, 0, 0 };
+    Vec3f pos;
+    s32 i;
+
+    for (i = 0; i < 12; i++) {
+        pos = target->dyna.actor.world.pos;
+        pos.x += Rand_CenteredFloat(28.0f);
+        pos.y += ICE_BLOCK_HEIGHT + 30.0f + Rand_ZeroFloat(20.0f);
+        pos.z += Rand_CenteredFloat(28.0f);
+        EffectSsKiraKira_SpawnDispersed(play, &pos, &velocity, &accel, &primColor, &envColor, 1400, 28);
+    }
+}
+
+static void EnArrow_GustImpact(EnArrow* this, PlayState* play, s32 bgId) {
+    BgIceGeneric* target;
+
     EffectSsStone1_SpawnGust(play, &this->actor.world.pos);
     R_TRANS_FADE_FLASH_ALPHA_STEP = -1;
     SfxSource_PlaySfxAtFixedWorldPos(play, &this->actor.world.pos, 20, NA_SE_IT_EXPLOSION_ICE);
-    // Surgical target selection and reset request will be added in Milestone 6.
+    // The fallback path has no reliable collision ID: do not redirect a hit.
+    if (bgId >= 0) {
+        target = EnArrow_FindGustTarget(this, play, bgId);
+        if (target != NULL) {
+            EnArrow_ShowGustTarget(target, play);
+        }
+    }
     Actor_Kill(&this->actor);
 }
 
@@ -306,7 +420,7 @@ void EnArrow_Fly(EnArrow* this, PlayState* play) {
     if (atTouched || this->touchedPoly) {
         // Gust impacts are handled immediately by the swept collision test below.
         if (this->actor.params == ARROW_GUST) {
-            EnArrow_GustImpact(this, play);
+            EnArrow_GustImpact(this, play, -1);
             return;
         }
 
@@ -388,7 +502,7 @@ void EnArrow_Fly(EnArrow* this, PlayState* play) {
         if (this->actor.params == ARROW_GUST) {
             EnArrow_GustTrail(this, play);
             if (this->touchedPoly) {
-                EnArrow_GustImpact(this, play);
+                EnArrow_GustImpact(this, play, bgId);
                 return;
             }
         }

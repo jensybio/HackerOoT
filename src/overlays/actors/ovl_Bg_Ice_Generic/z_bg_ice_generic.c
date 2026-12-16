@@ -27,7 +27,6 @@
 #include "assets/objects/object_ice_objects/object_ice_objects.h"
 
 #define FLAGS ACTOR_FLAG_UPDATE_CULLING_DISABLED
-#define ICE_BLOCK_HALF_WIDTH 60.0f
 #define ICE_BLOCK_LOW_RAY_HEIGHT 5.0f
 #define ICE_BLOCK_HIGH_RAY_HEIGHT 30.0f
 #define ICE_BLOCK_RAY_OFFSET 50.0f
@@ -35,7 +34,6 @@
 #define ICE_BLOCK_GRID_SIZE 120.0f
 #define ICE_BLOCK_FALL_THRESHOLD 20.0f
 #define ICE_BLOCK_FALL_ACCELERATION 1.0f
-#define ICE_BLOCK_HEIGHT 60.0f
 #define ICE_BLOCK_STACK_TOLERANCE 1.0f
 #define ICE_BLOCK_RESET_DEPTH HOB_RESET_SINK_DEPTH
 #define ICE_BLOCK_RESPAWN_SPEED HOB_RESET_RISE_SPEED
@@ -52,6 +50,7 @@ void BgIceGeneric_Idle(BgIceGeneric* this, PlayState* play);
 void BgIceGeneric_Slide(BgIceGeneric* this, PlayState* play);
 void BgIceGeneric_Follow(BgIceGeneric* this, PlayState* play);
 void BgIceGeneric_Fall(BgIceGeneric* this, PlayState* play);
+static s32 BgIceGeneric_CanReset(BgIceGeneric* this, PlayState* play);
 static void BgIceGeneric_ResetSink(BgIceGeneric* this, PlayState* play);
 void BgIceGeneric_ResetRise(BgIceGeneric* this, PlayState* play);
 void BgIceGeneric_Stuck(BgIceGeneric* this, PlayState* play);
@@ -95,6 +94,7 @@ void BgIceGeneric_Init(Actor* thisx, PlayState* play) {
     this->resetOrbStart = sZeroVec;
     this->resetOrbTravelDistance = 0.0f;
     this->resetOrbTravelRatio = 0.0f;
+    this->canReset = BgIceGeneric_CanReset;
 
     this->dyna.bgId = DynaPoly_SetBgActor(play, &play->colCtx.dyna, &this->dyna.actor, colHeader);
     this->dyna.actor.params = 0;
@@ -409,7 +409,7 @@ static void BgIceGeneric_SpawnResetCylinder(BgIceGeneric* this, PlayState* play)
     }
 }
 
-static s32 BgIceGeneric_RequestReset(BgIceGeneric* this, PlayState* play) {
+static s32 BgIceGeneric_CanReset(BgIceGeneric* this, PlayState* play) {
     Actor* thisx = &this->dyna.actor;
 
     if ((this->actionFunc != BgIceGeneric_Idle) &&
@@ -430,6 +430,16 @@ static s32 BgIceGeneric_RequestReset(BgIceGeneric* this, PlayState* play) {
     } else if ((Actor_WorldDistXZToPoint(thisx, &thisx->home.pos) <= 1.0f) &&
                (thisx->world.pos.y >= thisx->home.pos.y - 1.0f) &&
                (thisx->world.pos.y <= thisx->home.pos.y + 1.0f)) {
+        return false;
+    }
+
+    return true;
+}
+
+static s32 BgIceGeneric_RequestReset(BgIceGeneric* this, PlayState* play) {
+    Actor* thisx = &this->dyna.actor;
+
+    if (!BgIceGeneric_CanReset(this, play)) {
         return false;
     }
 
