@@ -437,17 +437,20 @@ static s32 BgIceGeneric_RequestReset(BgIceGeneric* this, PlayState* play) {
     }
 
     BgIceGeneric_StartResetSink(this);
-    this->resetOrbActive = (gHobResetAesthetics == HOB_RESET_ORB);
+    this->resetOrbActive = (gHobResetAesthetics == HOB_RESET_ORB) ||
+                           (gHobResetAesthetics == HOB_RESET_ORB_VORTEX) ||
+                           (gHobResetAesthetics == HOB_RESET_ORB_COATING);
     if (this->resetOrbActive) {
         // The orb can remain visible above a block that is outside the culling volume.
         thisx->flags |= ACTOR_FLAG_DRAW_CULLING_DISABLED;
     }
 
-    if (gHobResetAesthetics == HOB_RESET_CYLINDER) {
+    if ((gHobResetAesthetics == HOB_RESET_CYLINDER) || (gHobResetAesthetics == HOB_RESET_ORB_VORTEX)) {
         BgIceGeneric_SpawnResetCylinder(this, play);
     }
 
-    if ((gHobResetAesthetics == HOB_RESET_COATING) && (thisx->child == NULL)) {
+    if (((gHobResetAesthetics == HOB_RESET_COATING) || (gHobResetAesthetics == HOB_RESET_ORB_COATING)) &&
+        (thisx->child == NULL)) {
         Actor_SpawnAsChild(&play->actorCtx, thisx, play, ACTOR_MAGIC_WIND, thisx->world.pos.x,
                            thisx->world.pos.y, thisx->world.pos.z, 0, 0, 0, MAGIC_WIND_COATING);
     }

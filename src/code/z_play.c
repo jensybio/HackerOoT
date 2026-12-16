@@ -633,7 +633,7 @@ if ((gEntranceTable[gSaveContext.save.entranceIndex].sceneId == SCENE_ZORAS_DOMA
 }
 
 HobDebugMode gHobDebugMode = HOB_DEBUG_NONE;
-HobResetAesthetics gHobResetAesthetics = HOB_RESET_ORIGINAL;
+HobResetAesthetics gHobResetAesthetics = HOB_RESET_ORB_COATING;
 
 static s32 sHobRoomResetSfxPlayed = false;
 
@@ -660,9 +660,11 @@ static const char* sHobDebugNames[] = {
 
 static const char* sHobResetAestheticsNames[] = {
     "Original",
-    "Magic Cylinder",
+    "Magic Vortex",
     "Magic Coating",
     "Magic Orb",
+    "Orb + Vortex",
+    "Orb + Coating",
 };
 
 static const char* sHobMusicNames[] = {
