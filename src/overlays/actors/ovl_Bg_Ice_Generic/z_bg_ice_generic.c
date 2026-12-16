@@ -1056,12 +1056,8 @@ void BgIceGeneric_Update(Actor* thisx, PlayState* play) {
     f32 momentum = 0.0f;
 
     // Trigger puzzle reset for eligible blocks in the current room.
-    if ((play->state.input[0].press.button & BTN_DRIGHT) &&
-        !(play->state.input[0].cur.button & BTN_L) &&
-        (gHobDebugMode == HOB_DEBUG_NONE) &&
-        (thisx->room == play->roomCtx.curRoom.num) &&
-        (this->lastMotionFrame != play->gameplayFrames) &&
-        !Player_InCsMode(play)) {
+    if (HobRoomReset_IsRequested(play) && (thisx->room == play->roomCtx.curRoom.num) &&
+        (this->lastMotionFrame != play->gameplayFrames)) {
 
         if (BgIceGeneric_RequestReset(this, play)) {
             HobRoomReset_NotifyAccepted();

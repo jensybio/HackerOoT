@@ -337,6 +337,10 @@ void Play_Destroy(GameState* thisx) {
 #endif
 }
 
+// Pending requests are promoted only at the start of a full actor update pass.
+static s32 sHobRoomResetPendingRoom = -1;
+static s32 sHobRoomResetActiveRoom = -1;
+
 void Play_Init(GameState* thisx) {
     PlayState* this = (PlayState*)thisx;
     GraphicsContext* gfxCtx = this->state.gfxCtx;
@@ -348,6 +352,9 @@ void Play_Init(GameState* thisx) {
     s32 i;
     u8 baseSceneLayer;
     s32 pad[2];
+
+    sHobRoomResetPendingRoom = -1;
+    sHobRoomResetActiveRoom = -1;
 
 #if ENABLE_HACKER_DEBUG
     gDebug.play = this;
@@ -1109,6 +1116,14 @@ void HobReset_DrawOrb(PlayState* play, Vec3f* pos, f32 scale, s32 alpha) {
     CLOSE_DISPS(play->state.gfxCtx, __FILE__, __LINE__);
 }
 
+void HobRoomReset_Request(PlayState* play) {
+    sHobRoomResetPendingRoom = play->roomCtx.curRoom.num;
+}
+
+s32 HobRoomReset_IsRequested(PlayState* play) {
+    return (sHobRoomResetActiveRoom >= 0) && (sHobRoomResetActiveRoom == play->roomCtx.curRoom.num);
+}
+
 void HobRoomReset_NotifyAccepted(void) {
     if ((gHobResetAesthetics == HOB_RESET_ORIGINAL) || sHobRoomResetSfxPlayed) {
         return;
@@ -1582,7 +1597,18 @@ void Play_Update(PlayState* this) {
                     PLAY_LOG(3637);
 
                     if (!this->haltAllActors) {
+                        // Temporary input; the player casting action will request this later.
+                        if ((input[0].press.button & BTN_DRIGHT) && !(input[0].cur.button & BTN_L) &&
+                            (gHobDebugMode == HOB_DEBUG_NONE) && !Player_InCsMode(this)) {
+                            HobRoomReset_Request(this);
+                        }
+
+                        sHobRoomResetActiveRoom = sHobRoomResetPendingRoom;
+                        sHobRoomResetPendingRoom = -1;
+
                         Actor_UpdateAll(this, &this->actorCtx);
+
+                        sHobRoomResetActiveRoom = -1;
                     }
 
                     PLAY_LOG(3643);

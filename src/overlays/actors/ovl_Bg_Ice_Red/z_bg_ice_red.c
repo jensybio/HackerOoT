@@ -190,11 +190,7 @@ void BgIceRed_Update(Actor* thisx, PlayState* play) {
     BgIceRed* this = (BgIceRed*)thisx;
 
     // Request a reset.
-    if ((play->state.input[0].press.button & BTN_DRIGHT) &&
-        !(play->state.input[0].cur.button & BTN_L) &&
-        (gHobDebugMode == HOB_DEBUG_NONE) &&
-        (thisx->room == play->roomCtx.curRoom.num) &&
-        !Player_InCsMode(play) &&
+    if (HobRoomReset_IsRequested(play) && (thisx->room == play->roomCtx.curRoom.num) &&
         !this->resetPending &&
         ((this->state == RED_ICE_MELTING) ||
          (this->state == RED_ICE_MELTED))) {

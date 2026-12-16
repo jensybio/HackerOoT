@@ -24,5 +24,7 @@ struct PlayState;
 #define HOB_RESET_COATING_ALPHA 180
 
 void HobReset_DrawOrb(struct PlayState* play, Vec3f* pos, f32 scale, s32 alpha);
+void HobRoomReset_Request(struct PlayState* play);
+s32 HobRoomReset_IsRequested(struct PlayState* play);
 
 #endif
