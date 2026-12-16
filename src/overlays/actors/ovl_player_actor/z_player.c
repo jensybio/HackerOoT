@@ -8528,8 +8528,8 @@ static void Player_ExecuteHobLinkWarp(PlayState* play, Player* this, Vec3f warpP
     Vec3f delta;
     s32 i;
 
-    // Vanilla ends this looping grotto sound by changing scenes; our warp stays in the room.
-    Audio_StopSfxById(NA_SE_OC_SECRET_HOLE_OUT);
+    // Stop the refreshed departure SFX when teleporting without a scene change.
+    Audio_StopSfxById(NA_SE_OC_SECRET_HOLE_OUT - SFX_FLAG);
     Player_ClearZTargeting(this);
     Player_SetupAction(play, this, Player_Action_HobLinkWarpArrive, 0);
     Player_ZeroSpeedXZ(this);
@@ -8589,13 +8589,16 @@ static void Player_Action_HobLinkWarpDepart(Player* this, PlayState* play) {
         // Moving ice blocks may have occupied the destination during departure.
         if (!Player_GetHobLinkWarpPos(play, this, &warpPos)) {
             HobLinkWarp_SetFade(0);
-            Audio_StopSfxById(NA_SE_OC_SECRET_HOLE_OUT);
+            Audio_StopSfxById(NA_SE_OC_SECRET_HOLE_OUT - SFX_FLAG);
             sHobLinkWarpFadeActive = false;
             func_8083C0E8(this, play);
             return;
         }
 
         Player_ExecuteHobLinkWarp(play, this, warpPos);
+    } else {
+        // Refresh the continuous SFX only while departure is active.
+        Sfx_PlaySfxCentered2(NA_SE_OC_SECRET_HOLE_OUT - SFX_FLAG);
     }
 }
 
@@ -8619,7 +8622,6 @@ static void Player_StartHobLinkWarp(PlayState* play, Player* this) {
 
     sHobLinkWarpFadeActive = true;
     HobLinkWarp_SetFade(0);
-    Sfx_PlaySfxCentered2(NA_SE_OC_SECRET_HOLE_OUT);
 }
 
 void Player_Action_Idle(Player* this, PlayState* play) {
@@ -12614,7 +12616,7 @@ void Player_Update(Actor* thisx, PlayState* play) {
 
     if (sHobLinkWarpFadeActive && (this->actionFunc != Player_Action_HobLinkWarpDepart) &&
         (this->actionFunc != Player_Action_HobLinkWarpArrive)) {
-        Audio_StopSfxById(NA_SE_OC_SECRET_HOLE_OUT);
+        Audio_StopSfxById(NA_SE_OC_SECRET_HOLE_OUT - SFX_FLAG);
         HobLinkWarp_SetFade(0);
         sHobLinkWarpFadeActive = false;
     }
