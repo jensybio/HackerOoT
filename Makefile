@@ -494,6 +494,14 @@ TEXTURE_FILES_OUT := $(foreach f,$(TEXTURE_FILES_PNG_EXTRACTED:.png=.inc.c),$(f:
                      $(foreach f,$(TEXTURE_FILES_JPG_EXTRACTED:.jpg=.jpg.inc.c),$(f:$(EXTRACTED_DIR)/%=$(BUILD_DIR)/%)) \
                      $(foreach f,$(TEXTURE_FILES_JPG_COMMITTED:.jpg=.jpg.inc.c),$(BUILD_DIR)/$f)
 
+# HoB item icons: use committed custom PNGs when present, otherwise generate placeholders.
+HOB_ICON_DIR := assets/textures/icon_item_static
+HOB_ICON_BUILD_DIR := $(BUILD_DIR)/$(HOB_ICON_DIR)
+HOB_GUST_ICON := $(HOB_ICON_BUILD_DIR)/gItemIconFaroresGustTex.rgba32.inc.c
+HOB_ROOM_RESET_ICON := $(HOB_ICON_BUILD_DIR)/gItemIconFaroresRoomResetTex.rgba32.inc.c
+HOB_ICON_GENERATOR := tools/hob/generate_item_icon.py
+TEXTURE_FILES_OUT += $(HOB_GUST_ICON) $(HOB_ROOM_RESET_ICON)
+
 # create build directories
 $(shell mkdir -p $(BUILD_DIR)/baserom \
                  $(BUILD_DIR)/assets/text \
@@ -822,6 +830,38 @@ $(BUILD_DIR)/src/overlays/%_reloc.o: $(BUILD_DIR)/spec
 	$(V)$(FADO) $$(tools/reloc_prereq $< $(notdir $*)) -n $(notdir $*) -o $(@:.o=.s) -M $(@:.o=.d)
 	$(V)$(POSTPROCESS_OBJ) $(@:.o=.s)
 	$(V)$(AS) $(ASFLAGS) $(@:.o=.s) -o $@
+
+# HoB icon source switches are tracked so adding/removing a PNG regenerates the icon.
+HOB_GUST_MODE := $(if $(wildcard $(HOB_ICON_DIR)/gItemIconFaroresGustTex.rgba32.png),png,placeholder)
+HOB_RESET_MODE := $(if $(wildcard $(HOB_ICON_DIR)/gItemIconFaroresRoomResetTex.rgba32.png),png,placeholder)
+
+$(HOB_ICON_BUILD_DIR)/.gust-source-$(HOB_GUST_MODE):
+	$(V)mkdir -p $(HOB_ICON_BUILD_DIR)
+	$(V)rm -f $(HOB_ICON_BUILD_DIR)/.gust-source-*
+	$(V)touch $@
+
+$(HOB_ICON_BUILD_DIR)/.reset-source-$(HOB_RESET_MODE):
+	$(V)mkdir -p $(HOB_ICON_BUILD_DIR)
+	$(V)rm -f $(HOB_ICON_BUILD_DIR)/.reset-source-*
+	$(V)touch $@
+
+ifeq ($(HOB_GUST_MODE),png)
+$(HOB_GUST_ICON): $(HOB_ICON_DIR)/gItemIconFaroresGustTex.rgba32.png $(HOB_ICON_BUILD_DIR)/.gust-source-png
+	$(V)tools/assets/build_from_png/build_from_png $< $(dir $@) $(HOB_ICON_DIR) $(EXTRACTED_DIR)/$(HOB_ICON_DIR)
+else
+$(HOB_GUST_ICON): $(HOB_ICON_BUILD_DIR)/gItemIconDekuNutTex.rgba32.inc.c $(HOB_ICON_GENERATOR) $(HOB_ICON_BUILD_DIR)/.gust-source-placeholder
+	$(V)$(PYTHON) $(HOB_ICON_GENERATOR) gust $< $@
+endif
+
+ifeq ($(HOB_RESET_MODE),png)
+$(HOB_ROOM_RESET_ICON): $(HOB_ICON_DIR)/gItemIconFaroresRoomResetTex.rgba32.png $(HOB_ICON_BUILD_DIR)/.reset-source-png
+	$(V)tools/assets/build_from_png/build_from_png $< $(dir $@) $(HOB_ICON_DIR) $(EXTRACTED_DIR)/$(HOB_ICON_DIR)
+else
+$(HOB_ROOM_RESET_ICON): $(BUILD_DIR)/assets/textures/icon_item_24_static/gQuestIconMedallionForestTex.rgba32.inc.c $(HOB_ICON_GENERATOR) $(HOB_ICON_BUILD_DIR)/.reset-source-placeholder
+	$(V)$(PYTHON) $(HOB_ICON_GENERATOR) room-reset $< $@
+endif
+
+$(HOB_ICON_BUILD_DIR)/icon_item_static.o: $(HOB_GUST_ICON) $(HOB_ROOM_RESET_ICON)
 
 # Assets from assets/
 

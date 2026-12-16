@@ -776,3 +776,12 @@ Gfx gPromptCursorLeftDL[10] = {
 Gfx gPromptCursorRightDL[10] = {
 #include "assets/textures/icon_item_static/gPromptCursorRightDL.inc.c"
 };
+
+// HoB item icons appended after all vanilla assets to preserve their segment offsets.
+u64 gItemIconFaroresGustTex[TEX_LEN(u64, ITEM_ICON_WIDTH, ITEM_ICON_HEIGHT, 32)] = {
+#include "assets/textures/icon_item_static/gItemIconFaroresGustTex.rgba32.inc.c"
+};
+
+u64 gItemIconFaroresRoomResetTex[TEX_LEN(u64, ITEM_ICON_WIDTH, ITEM_ICON_HEIGHT, 32)] = {
+#include "assets/textures/icon_item_static/gItemIconFaroresRoomResetTex.rgba32.inc.c"
+};

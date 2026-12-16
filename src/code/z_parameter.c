@@ -1670,6 +1670,19 @@ void func_800849EC(PlayState* play) {
     Interface_LoadItemIcon1(play, 0);
 }
 
+uintptr_t Interface_GetItemIconVrom(s32 itemId) {
+    switch (itemId) {
+        case ITEM_FARORES_GUST:
+            return (uintptr_t)_icon_item_staticSegmentRomStart + SEGMENT_OFFSET(gItemIconFaroresGustTex);
+
+        case ITEM_FARORES_ROOM_RESET:
+            return (uintptr_t)_icon_item_staticSegmentRomStart + SEGMENT_OFFSET(gItemIconFaroresRoomResetTex);
+
+        default:
+            return (uintptr_t)_icon_item_staticSegmentRomStart + (itemId * ITEM_ICON_SIZE);
+    }
+}
+
 void Interface_LoadItemIcon1(PlayState* play, u16 button) {
     InterfaceContext* interfaceCtx = &play->interfaceCtx;
 

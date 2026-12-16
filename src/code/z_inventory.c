@@ -220,8 +220,8 @@ void* gItemIcons[] = {
     gOcarinaBtnIconCRightTex, // ITEM_INVALID_6
     gOcarinaBtnIconATex,      // ITEM_INVALID_7
 
-    [ITEM_FARORES_GUST] = gItemIconDekuNutTex,
-    [ITEM_FARORES_ROOM_RESET] = gItemIconFaroresWindTex,
+    [ITEM_FARORES_GUST] = gItemIconFaroresGustTex,
+    [ITEM_FARORES_ROOM_RESET] = gItemIconFaroresRoomResetTex,
 };
 
 // Used to map item IDs to inventory slots
