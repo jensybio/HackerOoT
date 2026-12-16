@@ -14,6 +14,7 @@ typedef struct BgIceGeneric {
     /* 0x0168 */ Vec3f targetPos;
     /* 0x0174 */ struct BgIceGeneric* blockBelow;
     /* 0x0178 */ u32 lastMotionFrame;
-} BgIceGeneric; // size = 0x017C
+    /* 0x017C */ u8 resetOrbActive;
+} BgIceGeneric; // size = 0x0180
 
 #endif

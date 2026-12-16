@@ -16,6 +16,11 @@
 #include "player.h"
 #include "controller.h"
 #include "hob_debug.h"
+#include "gfx.h"
+#include "gfx_setupdl.h"
+#include "sys_matrix.h"
+
+#include "assets/objects/gameplay_keep/gameplay_keep.h"
 
 #include "assets/objects/object_ice_objects/object_ice_objects.h"
 
@@ -33,6 +38,11 @@
 #define ICE_BLOCK_RESET_DEPTH 140.0f
 #define ICE_BLOCK_RESPAWN_DEPTH 60.0f
 #define ICE_BLOCK_RESPAWN_SPEED 1.0f
+#define ICE_BLOCK_ORB_Y_OFFSET 120.0f
+#define ICE_BLOCK_ORB_SCALE 0.025f
+#define ICE_BLOCK_ORB_SINK_PEAK 0.35f
+#define ICE_BLOCK_ORB_GROW_FRAMES 40.0f
+#define ICE_BLOCK_ORB_FLASH_FRAMES 9.0f
 
 void BgIceGeneric_Init(Actor* thisx, PlayState* play);
 void BgIceGeneric_Destroy(Actor* thisx, PlayState* play);
@@ -80,6 +90,7 @@ void BgIceGeneric_Init(Actor* thisx, PlayState* play) {
 
     this->blockBelow = NULL; // NEW
     this->lastMotionFrame = play->gameplayFrames - 1;
+    this->resetOrbActive = false;
 
     this->dyna.bgId = DynaPoly_SetBgActor(play, &play->colCtx.dyna, &this->dyna.actor, colHeader);
     this->dyna.actor.params = 0;
@@ -326,9 +337,11 @@ static void BgIceGeneric_ResetRelocate(BgIceGeneric* this) {
 static void BgIceGeneric_StartResetSink(BgIceGeneric* this) {
     Actor* thisx = &this->dyna.actor;
 
-    // Keep horizontal momentum until a collision or relocation.
+    // Keep horizontal momentum and any existing downward velocity.
     this->targetPos.y = thisx->world.pos.y;
-    thisx->velocity.y = 0.0f;
+    if (this->actionFunc != BgIceGeneric_Fall) {
+        thisx->velocity.y = 0.0f;
+    }
     thisx->params = 0;
     this->actionFunc = BgIceGeneric_ResetSink;
 }
@@ -353,15 +366,17 @@ static s32 BgIceGeneric_HasFollowers(BgIceGeneric* this, PlayState* play) {
 static s32 BgIceGeneric_RequestReset(BgIceGeneric* this, PlayState* play) {
     Actor* thisx = &this->dyna.actor;
 
-    if ((this->actionFunc != BgIceGeneric_Idle) && (this->actionFunc != BgIceGeneric_Slide)) {
+    if ((this->actionFunc != BgIceGeneric_Idle) &&
+        (this->actionFunc != BgIceGeneric_Slide) &&
+        (this->actionFunc != BgIceGeneric_Fall)) {
         return false;
     }
 
-    if (thisx->velocity.y != 0.0f) {
+    if ((this->actionFunc != BgIceGeneric_Fall) && (thisx->velocity.y != 0.0f)) {
         return false;
     }
 
-    if (this->actionFunc == BgIceGeneric_Slide) {
+    if ((this->actionFunc == BgIceGeneric_Slide) || (this->actionFunc == BgIceGeneric_Fall)) {
         // Moving stacks need a coordinated reset, not an individual sink.
         if (BgIceGeneric_HasFollowers(this, play)) {
             return false;
@@ -373,6 +388,11 @@ static s32 BgIceGeneric_RequestReset(BgIceGeneric* this, PlayState* play) {
     }
 
     BgIceGeneric_StartResetSink(this);
+    this->resetOrbActive = (gHobResetAesthetics == HOB_RESET_ORB);
+    if (this->resetOrbActive) {
+        // The orb can remain visible above a block that is outside the culling volume.
+        thisx->flags |= ACTOR_FLAG_DRAW_CULLING_DISABLED;
+    }
     return true;
 }
 
@@ -738,6 +758,7 @@ void BgIceGeneric_Fall(BgIceGeneric* this, PlayState* play) {
     if (floorY <= BGCHECK_Y_MIN) {
         Math_Vec3f_Copy(&this->targetPos, &thisx->world.pos);
         thisx->speed = 0.0f;
+        thisx->velocity.y = 0.0f;
         BgIceGeneric_StartResetSink(this);
         return;
     }
@@ -851,6 +872,10 @@ void BgIceGeneric_ResetRise(BgIceGeneric* this, PlayState* play) {
         Math_Vec3f_Copy(&this->targetPos, &thisx->home.pos);
         this->actionFunc = BgIceGeneric_Idle;
         thisx->speed = 0.0f;
+        if (this->resetOrbActive) {
+            this->resetOrbActive = false;
+            thisx->flags &= ~ACTOR_FLAG_DRAW_CULLING_DISABLED;
+        }
     }
 }
 
@@ -965,11 +990,94 @@ void BgIceGeneric_Update(Actor* thisx, PlayState* play) {
     }
 }
 
+// Render the vanilla Farore pointer at a fixed phase height, following the block in X/Z.
+static void BgIceGeneric_DrawResetOrb(BgIceGeneric* this, PlayState* play) {
+    Actor* thisx = &this->dyna.actor;
+    Vec3f orbPos;
+    f32 ratio;
+    f32 scale;
+    f32 progress;
+    f32 remaining;
+    f32 elapsed;
+    f32 flash;
+    s32 alpha = 255;
+
+    if (!this->resetOrbActive) {
+        return;
+    }
+
+    orbPos.x = thisx->world.pos.x;
+    orbPos.z = thisx->world.pos.z;
+
+    if (this->actionFunc == BgIceGeneric_ResetSink) {
+        orbPos.y = this->targetPos.y + ICE_BLOCK_ORB_Y_OFFSET;
+        progress = (this->targetPos.y - thisx->world.pos.y) / ICE_BLOCK_RESET_DEPTH;
+
+        if (progress < ICE_BLOCK_ORB_SINK_PEAK) {
+            ratio = progress / ICE_BLOCK_ORB_SINK_PEAK;
+        } else {
+            ratio = (1.0f - progress) / (1.0f - ICE_BLOCK_ORB_SINK_PEAK);
+        }
+    } else if (this->actionFunc == BgIceGeneric_ResetRise) {
+        orbPos.y = thisx->home.pos.y + ICE_BLOCK_ORB_Y_OFFSET;
+        remaining = thisx->home.pos.y - thisx->world.pos.y;
+        elapsed = (ICE_BLOCK_RESPAWN_DEPTH - remaining) / ICE_BLOCK_RESPAWN_SPEED;
+        ratio = elapsed / ICE_BLOCK_ORB_GROW_FRAMES;
+
+        if (ratio > 1.0f) {
+            ratio = 1.0f;
+        }
+
+        // Vanilla Warp Flash, without movement toward the camera.
+        if (remaining < ICE_BLOCK_ORB_FLASH_FRAMES * ICE_BLOCK_RESPAWN_SPEED) {
+            flash = ICE_BLOCK_ORB_FLASH_FRAMES - (remaining / ICE_BLOCK_RESPAWN_SPEED);
+            ratio = 1.0f + flash * 0.2f;
+            alpha = 255 - (s32)(flash * 30.0f);
+        }
+    } else {
+        return;
+    }
+
+    if ((ratio <= 0.0f) || (alpha <= 0)) {
+        return;
+    }
+
+    scale = ICE_BLOCK_ORB_SCALE * ratio;
+
+    OPEN_DISPS(play->state.gfxCtx, __FILE__, __LINE__);
+
+    POLY_XLU_DISP = Gfx_SetupDL(POLY_XLU_DISP, SETUPDL_25);
+
+    Matrix_Push();
+    Matrix_Translate(orbPos.x, orbPos.y, orbPos.z, MTXMODE_NEW);
+    Matrix_Scale(scale, scale, scale, MTXMODE_APPLY);
+    Matrix_Mult(&play->billboardMtxF, MTXMODE_APPLY);
+    Matrix_Push();
+
+    gDPPipeSync(POLY_XLU_DISP++);
+    gDPSetPrimColor(POLY_XLU_DISP++, 128, 128, 255, 255, 200, alpha);
+    gDPSetEnvColor(POLY_XLU_DISP++, 100, 200, 0, 255);
+
+    Matrix_RotateZ(BINANG_TO_RAD_ALT2((play->gameplayFrames * 1500) & 0xFFFF), MTXMODE_APPLY);
+    MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, play->state.gfxCtx, __FILE__, __LINE__);
+    gSPDisplayList(POLY_XLU_DISP++, gEffFlash1DL);
+
+    Matrix_Pop();
+    Matrix_RotateZ(BINANG_TO_RAD_ALT2(~((play->gameplayFrames * 1200) & 0xFFFF)), MTXMODE_APPLY);
+    MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, play->state.gfxCtx, __FILE__, __LINE__);
+    gSPDisplayList(POLY_XLU_DISP++, gEffFlash1DL);
+
+    Matrix_Pop();
+
+    CLOSE_DISPS(play->state.gfxCtx, __FILE__, __LINE__);
+}
+
 void BgIceGeneric_Draw(Actor* thisx, PlayState* play) {
     s32 pad;
     BgIceGeneric* this = (BgIceGeneric*)thisx;
 
     Gfx_DrawDListOpa(play, object_ice_objects_DL_000190);
+    BgIceGeneric_DrawResetOrb(this, play);
 }
 
 
