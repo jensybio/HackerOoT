@@ -10,6 +10,7 @@
 #include "libu64/debug.h"
 #include "gfx.h"
 #include "gfx_setupdl.h"
+#include "hob_reset.h"
 #include "ichain.h"
 #include "regs.h"
 #include "sfx.h"
@@ -171,7 +172,7 @@ void EnArrow_Shoot(EnArrow* this, PlayState* play) {
     Player* player = GET_PLAYER(play);
 
     if (this->actor.parent == NULL) {
-        if ((this->actor.params != ARROW_NUT) && (player->unk_A73 == 0)) {
+        if ((this->actor.params != ARROW_NUT) && (this->actor.params != ARROW_GUST) && (player->unk_A73 == 0)) {
             Actor_Kill(&this->actor);
             return;
         }
@@ -275,6 +276,12 @@ void EnArrow_Fly(EnArrow* this, PlayState* play) {
                 (this->collider.base.atFlags & AT_HIT);
 
     if (atTouched || this->touchedPoly) {
+        // Gust uses the nut trajectory but has no vanilla stun or impact effects.
+        if (this->actor.params == ARROW_GUST) {
+            Actor_Kill(&this->actor);
+            return;
+        }
+
         if (this->actor.params >= ARROW_SEED) {
             if (atTouched) {
                 this->actor.world.pos.x = (this->actor.world.pos.x + this->actor.prevPos.x) * 0.5f;
@@ -343,7 +350,9 @@ void EnArrow_Fly(EnArrow* this, PlayState* play) {
         if ((this->touchedPoly =
                  BgCheck_ProjectileLineTest(&play->colCtx, &this->actor.prevPos, &this->actor.world.pos, &hitPoint,
                                             &this->actor.wallPoly, true, true, true, true, &bgId))) {
-            func_8002F9EC(play, &this->actor, this->actor.wallPoly, bgId, &hitPoint);
+            if (this->actor.params != ARROW_GUST) {
+                func_8002F9EC(play, &this->actor, this->actor.wallPoly, bgId, &hitPoint);
+            }
             Math_Vec3f_Copy(&posCopy, &this->actor.world.pos);
             Math_Vec3f_Copy(&this->actor.world.pos, &hitPoint);
         }
@@ -469,6 +478,13 @@ void EnArrow_Draw(Actor* thisx, PlayState* play) {
     EnArrow* this = (EnArrow*)thisx;
     u8 alpha;
     f32 scale;
+
+    if (this->actor.params == ARROW_GUST) {
+        if (this->actor.speed != 0.0f) {
+            HobReset_DrawOrb(play, &this->actor.world.pos, 0.018f, 255);
+        }
+        return;
+    }
 
     if (this->actor.params <= ARROW_0E) {
         Gfx_SetupDL_25Opa(play->state.gfxCtx);

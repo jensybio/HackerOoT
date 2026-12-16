@@ -14035,7 +14035,9 @@ void Player_Action_8084E604(Player* this, PlayState* play) {
         func_8083A098(this, &gPlayerAnim_link_normal_light_bom_end, play);
     } else if (LinkAnimation_OnFrame(&this->skelAnime, 3.0f)) {
         if (this->av2.actionVar2 == HOB_THROW_GUST) {
-            // Gust projectile will be spawned here in Milestone 5.
+            Actor_Spawn(&play->actorCtx, play, ACTOR_EN_ARROW, this->bodyPartsPos[PLAYER_BODYPART_R_HAND].x,
+                        this->bodyPartsPos[PLAYER_BODYPART_R_HAND].y, this->bodyPartsPos[PLAYER_BODYPART_R_HAND].z, 4000,
+                        this->actor.shape.rot.y, 0, ARROW_GUST);
         } else {
             Inventory_ChangeAmmo(ITEM_DEKU_NUT, -1);
             Actor_Spawn(&play->actorCtx, play, ACTOR_EN_ARROW, this->bodyPartsPos[PLAYER_BODYPART_R_HAND].x,
