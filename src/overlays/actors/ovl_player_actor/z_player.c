@@ -52,6 +52,7 @@
 #include "skin_matrix.h"
 #include "z_debug.h"
 #include "hob_debug.h"
+#include "hob_reset.h"
 
 #include "assets/objects/gameplay_keep/gameplay_keep.h"
 #include "assets/objects/object_link_child/object_link_child.h"
@@ -362,6 +363,7 @@ void Player_Action_808505DC(Player* this, PlayState* play);
 void Player_Action_8085063C(Player* this, PlayState* play);
 void Player_Action_FaroresWindArrive(Player* this, PlayState* play);
 void Player_Action_808507F4(Player* this, PlayState* play);
+static void Player_Action_HobRoomResetCast(Player* this, PlayState* play);
 void Player_Action_HookshotFly(Player* this, PlayState* play);
 void Player_Action_80850C68(Player* this, PlayState* play);
 void Player_Action_80850E84(Player* this, PlayState* play);
@@ -8299,12 +8301,38 @@ void Player_ChooseNextIdleAnim(PlayState* play, Player* this) {
                          Animation_GetLastFrame(anim), ANIMMODE_ONCE, -6.0f);
 }
 
+typedef enum {
+    HOB_CAST_CHARGE,
+    HOB_CAST_RELEASE
+} HobRoomResetCastPhase;
+
+#define HOB_ROOM_RESET_CAST_SPEED 0.83f
+
+static void Player_StartHobRoomReset(Player* this, PlayState* play) {
+    Player_SetupAction(play, this, Player_Action_HobRoomResetCast, 0);
+    Player_ZeroSpeedXZ(this);
+    this->yaw = this->actor.shape.rot.y;
+    this->av2.actionVar2 = HOB_CAST_CHARGE;
+
+    LinkAnimation_PlayOnceSetSpeed(play, &this->skelAnime, &gPlayerAnim_link_magic_tame, HOB_ROOM_RESET_CAST_SPEED);
+}
+
 void Player_Action_Idle(Player* this, PlayState* play) {
     s32 idleAnimResult = Player_CheckForIdleAnim(this);
     s32 animDone = LinkAnimation_Update(play, &this->skelAnime);
     f32 speedTarget;
     s16 yawTarget;
     s16 yawDiff;
+
+    // Temporary input for the Room Reset spell, restricted to the actual player.
+    if ((this == GET_PLAYER(play)) && (sControlInput->press.button & BTN_DRIGHT) &&
+        !(sControlInput->cur.button & BTN_L) && (gHobDebugMode == HOB_DEBUG_NONE) &&
+        !Player_InCsMode(play) && (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) &&
+        !(this->stateFlags1 & (PLAYER_STATE1_27 | PLAYER_STATE1_CARRYING_ACTOR | PLAYER_STATE1_DEAD | PLAYER_STATE1_29)) &&
+        (this->av2.fallDamageStunTimer == 0) && (this->speedXZ == 0.0f) && (this->actor.speed == 0.0f)) {
+        Player_StartHobRoomReset(this, play);
+        return;
+    }
 
     if (idleAnimResult > IDLE_ANIM_NONE) {
         Player_ProcessFidgetAnimSfxList(this, idleAnimResult - 1);
@@ -12234,7 +12262,9 @@ void Player_Update(Actor* thisx, PlayState* play) {
         Player_DetachHeldActor(play, this);
     }
 
-    if (this->stateFlags1 & (PLAYER_STATE1_5 | PLAYER_STATE1_29)) {
+    // Only the local player input is suppressed during Room Reset casting.
+    if ((this->stateFlags1 & (PLAYER_STATE1_5 | PLAYER_STATE1_29)) ||
+        (this->actionFunc == Player_Action_HobRoomResetCast)) {
         bzero(&input, sizeof(input));
     } else {
         input = play->state.input[0];
@@ -14984,6 +15014,50 @@ static LinkAnimationHeader* D_80854A70[] = {
 };
 
 static u8 D_80854A7C[] = { 70, 10, 10 };
+
+// Original vanilla magic charge and Farore cast animation sound cues.
+static AnimSfxEntry sHobResetChargeSfx[] = {
+    { NA_SE_PL_SKIP, ANIMSFX_DATA(ANIMSFX_TYPE_GENERAL, 20) },
+    { NA_SE_VO_LI_SWORD_N, ANIMSFX_DATA(ANIMSFX_TYPE_VOICE, 20) },
+    { 0, -ANIMSFX_DATA(ANIMSFX_TYPE_RUNNING, 26) },
+};
+
+static AnimSfxEntry sHobResetCastSfx[] = {
+    { 0, ANIMSFX_DATA(ANIMSFX_TYPE_WALKING, 20) },
+    { NA_SE_VO_LI_MAGIC_FROL, -ANIMSFX_DATA(ANIMSFX_TYPE_VOICE, 30) },
+};
+
+static void Player_Action_HobRoomResetCast(Player* this, PlayState* play) {
+    Player_DecelerateToZero(this);
+
+    if (!LinkAnimation_Update(play, &this->skelAnime)) {
+        if (this->av2.actionVar2 == HOB_CAST_CHARGE) {
+            Player_ProcessAnimSfxList(this, sHobResetChargeSfx);
+        } else {
+            Player_ProcessAnimSfxList(this, sHobResetCastSfx);
+        }
+        return;
+    }
+
+    switch (this->av2.actionVar2) {
+        case HOB_CAST_CHARGE:
+            LinkAnimation_PlayOnceSetSpeed(play, &this->skelAnime, &gPlayerAnim_link_magic_kaze1,
+                                           HOB_ROOM_RESET_CAST_SPEED);
+            this->av2.actionVar2 = HOB_CAST_RELEASE;
+            break;
+
+        case HOB_CAST_RELEASE:
+            // Promote the request at the next full actor update pass.
+            HobRoomReset_Request(play);
+
+            // Normal idle action handling makes the recovery interruptible.
+            func_8083A060(this, play);
+            LinkAnimation_PlayOnceSetSpeed(play, &this->skelAnime, &gPlayerAnim_link_magic_kaze3,
+                                           HOB_ROOM_RESET_CAST_SPEED);
+            this->yaw = this->actor.shape.rot.y;
+            break;
+    }
+}
 
 void Player_Action_808507F4(Player* this, PlayState* play) {
     if (LinkAnimation_Update(play, &this->skelAnime)) {

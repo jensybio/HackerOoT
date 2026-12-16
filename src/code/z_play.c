@@ -1597,12 +1597,6 @@ void Play_Update(PlayState* this) {
                     PLAY_LOG(3637);
 
                     if (!this->haltAllActors) {
-                        // Temporary input; the player casting action will request this later.
-                        if ((input[0].press.button & BTN_DRIGHT) && !(input[0].cur.button & BTN_L) &&
-                            (gHobDebugMode == HOB_DEBUG_NONE) && !Player_InCsMode(this)) {
-                            HobRoomReset_Request(this);
-                        }
-
                         sHobRoomResetActiveRoom = sHobRoomResetPendingRoom;
                         sHobRoomResetPendingRoom = -1;
 
