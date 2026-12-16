@@ -8354,10 +8354,13 @@ typedef enum {
 #define HOB_LINK_WARP_ORB_FADE_FRAMES 9
 #define HOB_LINK_WARP_ORB_SCALE 0.025f
 #define HOB_LINK_WARP_CAMERA_PITCH 0x71C
+#define HOB_LINK_WARP_FADE_OUT_FRAMES 10
+#define HOB_LINK_WARP_FADE_IN_FRAMES 10
 
 static f32 sHobLinkWarpOffset;
 static Vec3f sHobLinkWarpGroundPos;
 static s32 sHobLinkWarpOrbFadeTimer;
+static s32 sHobLinkWarpFadeActive;
 static ActorShadowFunc sHobLinkWarpShadowDraw;
 
 // Use the same button priority and disabled-item checks as the normal item handler.
@@ -8460,6 +8463,8 @@ static void Player_Action_HobLinkWarpArrive(Player* this, PlayState* play) {
     this->actor.velocity.x = this->actor.velocity.y = this->actor.velocity.z = 0.0f;
     this->pushedSpeed = 0.0f;
 
+    HobLinkWarp_SetFade(CLAMP_MIN(255 - this->av2.appearTimer * 255 / HOB_LINK_WARP_FADE_IN_FRAMES, 0));
+
     if (this->av2.appearTimer > HOB_LINK_WARP_APPEAR_FRAME) {
         this->actor.world.pos = sHobLinkWarpGroundPos;
         this->actor.world.pos.y += HOB_LINK_WARP_DROP_HEIGHT;
@@ -8517,15 +8522,10 @@ static void Player_HobLinkWarpSetCamera(PlayState* play, Player* this) {
     Camera_ResetAnim(camera);
 }
 
-static void Player_StartHobLinkWarp(PlayState* play, Player* this) {
+static void Player_ExecuteHobLinkWarp(PlayState* play, Player* this, Vec3f warpPos) {
     RespawnData* respawn = &gSaveContext.respawn[RESPAWN_MODE_DOWN];
-    Vec3f warpPos;
     Vec3f delta;
     s32 i;
-
-    if (!Player_GetHobLinkWarpPos(play, this, &warpPos)) {
-        return;
-    }
 
     Player_ClearZTargeting(this);
     Player_SetupAction(play, this, Player_Action_HobLinkWarpArrive, 0);
@@ -8561,6 +8561,50 @@ static void Player_StartHobLinkWarp(PlayState* play, Player* this) {
     this->stateFlags1 |= PLAYER_STATE1_29;
 
     Player_HobLinkWarpSetCamera(play, this);
+}
+
+// Keep Link visible and the original camera in place until the screen is fully covered.
+static void Player_Action_HobLinkWarpDepart(Player* this, PlayState* play) {
+    Vec3f warpPos;
+
+    Player_ZeroSpeedXZ(this);
+    this->actor.velocity.x = this->actor.velocity.y = this->actor.velocity.z = 0.0f;
+    this->pushedSpeed = 0.0f;
+
+    this->av2.actionVar2++;
+    HobLinkWarp_SetFade(this->av2.actionVar2 * 255 / HOB_LINK_WARP_FADE_OUT_FRAMES);
+
+    if (this->av2.actionVar2 >= HOB_LINK_WARP_FADE_OUT_FRAMES) {
+        // Moving ice blocks may have occupied the destination during departure.
+        if (!Player_GetHobLinkWarpPos(play, this, &warpPos)) {
+            HobLinkWarp_SetFade(0);
+            sHobLinkWarpFadeActive = false;
+            func_8083C0E8(this, play);
+            return;
+        }
+
+        Player_ExecuteHobLinkWarp(play, this, warpPos);
+    }
+}
+
+static void Player_StartHobLinkWarp(PlayState* play, Player* this) {
+    Vec3f warpPos;
+
+    if (!Player_GetHobLinkWarpPos(play, this, &warpPos)) {
+        return;
+    }
+
+    Player_ClearZTargeting(this);
+    Player_SetupAction(play, this, Player_Action_HobLinkWarpDepart, 0);
+    Player_ZeroSpeedXZ(this);
+    this->actor.velocity.x = this->actor.velocity.y = this->actor.velocity.z = 0.0f;
+    this->pushedSpeed = 0.0f;
+    this->av2.actionVar2 = 0;
+    this->stateFlags1 |= PLAYER_STATE1_29;
+
+    sHobLinkWarpFadeActive = true;
+    HobLinkWarp_SetFade(0);
+    Sfx_PlaySfxCentered(NA_SE_EV_LINK_WARP);
 }
 
 void Player_Action_Idle(Player* this, PlayState* play) {
@@ -10572,7 +10616,10 @@ void Player_Action_80845CA4(Player* this, PlayState* play) {
                  (Play_GetCamera(play, CAM_ID_MAIN)->stateFlags & CAM_STATE_CAM_FUNC_FINISH))) {
 
                 Camera_SetFinishedFlag(Play_GetCamera(play, CAM_ID_MAIN));
-                func_80845C68(play, gSaveContext.respawn[RESPAWN_MODE_DOWN].data);
+                // Sliding shutters register a new respawn after the walk; scene entry keeps its original point.
+                if (func_80845C68(play, gSaveContext.respawn[RESPAWN_MODE_DOWN].data) == 0) {
+                    sHobLinkWarpOffset = 0.0f;
+                }
 
                 if (!Player_ActionHandler_Talk(this, play)) {
                     func_8083CF5C(this, play);
@@ -11034,6 +11081,8 @@ void Player_Init(Actor* thisx, PlayState* play2) {
     // A newly loaded scene starts at its authored entrance, before the shutter walk.
     sHobLinkWarpOffset = HOB_LINK_WARP_OFFSET;
     sHobLinkWarpOrbFadeTimer = 0;
+    sHobLinkWarpFadeActive = false;
+    HobLinkWarp_SetFade(0);
     sHobLinkWarpShadowDraw = NULL;
 
     play->shootingGalleryStatus = play->bombchuBowlingStatus = 0;
@@ -12547,6 +12596,12 @@ void Player_Update(Actor* thisx, PlayState* play) {
     }
 
     Player_UpdateCommon(this, play, &input);
+
+    if (sHobLinkWarpFadeActive && (this->actionFunc != Player_Action_HobLinkWarpDepart) &&
+        (this->actionFunc != Player_Action_HobLinkWarpArrive)) {
+        HobLinkWarp_SetFade(0);
+        sHobLinkWarpFadeActive = false;
+    }
 
     // Restore the shadow on materialisation or if any other action interrupts the arrival.
     if ((this->actionFunc != Player_Action_HobLinkWarpArrive) && (sHobLinkWarpShadowDraw != NULL)) {

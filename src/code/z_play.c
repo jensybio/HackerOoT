@@ -338,6 +338,7 @@ void Play_Destroy(GameState* thisx) {
 }
 
 // Pending requests are promoted only at the start of a full actor update pass.
+static TransitionFade sHobLinkWarpFade;
 static s32 sHobRoomResetPendingRoom = -1;
 static s32 sHobRoomResetActiveRoom = -1;
 
@@ -353,6 +354,7 @@ void Play_Init(GameState* thisx) {
     u8 baseSceneLayer;
     s32 pad[2];
 
+    TransitionFade_Init(&sHobLinkWarpFade);
     sHobRoomResetPendingRoom = -1;
     sHobRoomResetActiveRoom = -1;
 
@@ -1114,6 +1116,11 @@ void HobReset_DrawOrb(PlayState* play, Vec3f* pos, f32 scale, s32 alpha) {
     Matrix_Pop();
 
     CLOSE_DISPS(play->state.gfxCtx, __FILE__, __LINE__);
+}
+
+// Draw-only fade: never update a scene transition or the shared flash register.
+void HobLinkWarp_SetFade(s32 alpha) {
+    TransitionFade_SetColor(&sHobLinkWarpFade, RGBA8(160, 160, 160, CLAMP(alpha, 0, 255)));
 }
 
 void HobRoomReset_Request(PlayState* play) {
@@ -2005,6 +2012,7 @@ void Play_Draw(PlayState* this) {
             }
 
             TransitionFade_Draw(&this->transitionFadeFlash, &gfxP);
+            TransitionFade_Draw(&sHobLinkWarpFade, &gfxP);
 
 #if PLATFORM_N64
             if (gVisMonoColor.a != 0)
