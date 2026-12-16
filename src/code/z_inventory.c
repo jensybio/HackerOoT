@@ -219,6 +219,9 @@ void* gItemIcons[] = {
     gOcarinaBtnIconCLeftTex,  // ITEM_INVALID_5
     gOcarinaBtnIconCRightTex, // ITEM_INVALID_6
     gOcarinaBtnIconATex,      // ITEM_INVALID_7
+
+    [ITEM_FARORES_GUST] = gItemIconDekuNutTex,
+    [ITEM_FARORES_ROOM_RESET] = gItemIconFaroresWindTex,
 };
 
 // Used to map item IDs to inventory slots
@@ -279,6 +282,9 @@ u8 gItemSlots[] = {
     SLOT_TRADE_ADULT,   // ITEM_EYEBALL_FROG
     SLOT_TRADE_ADULT,   // ITEM_EYE_DROPS
     SLOT_TRADE_ADULT,   // ITEM_CLAIM_CHECK
+
+    [ITEM_FARORES_GUST] = SLOT_FARORES_WIND,
+    [ITEM_FARORES_ROOM_RESET] = SLOT_FARORES_WIND,
 };
 
 void Inventory_ChangeEquipment(s16 equipment, u16 value) {

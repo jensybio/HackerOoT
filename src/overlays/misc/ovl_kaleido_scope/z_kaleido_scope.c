@@ -2224,7 +2224,7 @@ void KaleidoScope_UpdateNamePanel(PlayState* play) {
         ((pauseCtx->pageIndex == PAUSE_MAP) && (pauseCtx->cursorSpecialPos != 0))) {
 
         pauseCtx->namedItem = pauseCtx->cursorItem[pauseCtx->pageIndex];
-        texIndex = pauseCtx->namedItem;
+        texIndex = (pauseCtx->pageIndex == PAUSE_ITEM) ? HOB_ITEM_PLACEHOLDER(pauseCtx->namedItem) : pauseCtx->namedItem;
 
         osCreateMesgQueue(&pauseCtx->loadQueue, &pauseCtx->loadMsg, 1);
 

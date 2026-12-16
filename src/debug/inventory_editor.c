@@ -39,6 +39,24 @@ u8 InventoryEditor_GetUpgradeType(u16 slotIndex) {
     return upgradeType;
 }
 
+static u8 sHobFaroreVariants[] = {
+    ITEM_FARORES_WIND,
+    ITEM_FARORES_GUST,
+    ITEM_FARORES_ROOM_RESET,
+};
+
+static u8 InventoryEditor_CycleFarore(u8 item, s32 change) {
+    s32 i;
+    s32 count = ARRAY_COUNT(sHobFaroreVariants);
+
+    for (i = 0; i < count; i++) {
+        if (sHobFaroreVariants[i] == item) {
+            return sHobFaroreVariants[((i + change) % count + count) % count];
+        }
+    }
+    return ITEM_FARORES_WIND;
+}
+
 void InventoryEditor_SetItemFromSlot(InventoryEditor* this) {
     // update the special items values, used for `INVEDITOR_GET_VARIABLE_ITEM`
 
@@ -61,6 +79,11 @@ void InventoryEditor_SetItemFromSlot(InventoryEditor* this) {
 
         if (IS_IN_RANGE(this->common.selectedItem, ITEM_OCARINA_FAIRY, ITEM_OCARINA_OF_TIME)) {
             this->itemDebug.ocarinaType = this->common.selectedItem;
+        }
+
+        if ((this->common.selectedSlot == SLOT_FARORES_WIND) &&
+            ((this->common.selectedItem == ITEM_FARORES_WIND) || HOB_IS_CUSTOM_FARORE(this->common.selectedItem))) {
+            this->itemDebug.faroreType = this->common.selectedItem;
         }
     }
 }
@@ -596,6 +619,10 @@ void InventoryEditor_UpdateItemScreen(InventoryEditor* this) {
                 min = ITEM_OCARINA_FAIRY;
                 max = ITEM_OCARINA_OF_TIME;
                 break;
+            case SLOT_FARORES_WIND:
+                this->itemDebug.faroreType = InventoryEditor_CycleFarore(item, this->common.changeBy);
+                gSaveContext.save.info.inventory.items[slot] = this->itemDebug.faroreType;
+                break;
             default:
                 break;
         }
@@ -917,6 +944,7 @@ void InventoryEditor_Init(InventoryEditor* this) {
         this->itemDebug.adultTradeItem = ITEM_POCKET_EGG;
         this->itemDebug.hookshotType = ITEM_HOOKSHOT;
         this->itemDebug.ocarinaType = ITEM_OCARINA_FAIRY;
+        this->itemDebug.faroreType = ITEM_FARORES_WIND;
 
         for (i = 0; i < ARRAY_COUNTU(this->itemDebug.bottleItems); i++) {
             this->itemDebug.bottleItems[i] = ITEM_BOTTLE_EMPTY;

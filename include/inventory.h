@@ -19,7 +19,7 @@ extern u8 gUpgradeShifts[UPG_MAX];
 extern u16 gUpgradeCapacities[UPG_MAX][4];
 extern u32 gGsFlagsMasks[4];
 extern u32 gGsFlagsShifts[4];
-extern void* gItemIcons[0x82];
-extern u8 gItemSlots[56];
+extern void* gItemIcons[ITEM_FARORES_ROOM_RESET + 1];
+extern u8 gItemSlots[ITEM_FARORES_ROOM_RESET + 1];
 
 #endif

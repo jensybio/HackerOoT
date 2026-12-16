@@ -4,6 +4,7 @@
 #include "ultra64.h"
 #include "dma.h"
 #include "view.h"
+#include "item.h"
 
 struct PlayState;
 
@@ -20,7 +21,7 @@ extern u8 _icon_item_24_staticSegmentRomStart[];
  *
  * @param itemId An ItemId value in the range `ITEM_DEKU_STICK`..`ITEM_FISHING_POLE`
  */
-#define GET_ITEM_ICON_VROM(itemId) ((uintptr_t)_icon_item_staticSegmentRomStart + ((itemId)*ITEM_ICON_SIZE))
+#define GET_ITEM_ICON_VROM(itemId) ((uintptr_t)_icon_item_staticSegmentRomStart + (HOB_ITEM_PLACEHOLDER(itemId) * ITEM_ICON_SIZE))
 
 // A "quest icon" (gQuestIcon*Tex) is 24x24 rgba32
 #define QUEST_ICON_WIDTH 24

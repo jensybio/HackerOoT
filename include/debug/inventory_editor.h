@@ -63,6 +63,7 @@ typedef struct InvEditorItems {
     u8 adultTradeItem;
     u8 hookshotType;
     u8 ocarinaType;
+    u8 faroreType;
     u8 bottleItems[4];
 } InvEditorItems;
 
@@ -166,12 +167,16 @@ void InventoryEditor_Main(InventoryEditor* this);
 #define INVEDITOR_GET_OCARINA(invDebug) \
     (((invDebug)->common.selectedSlot == SLOT_OCARINA) ? (invDebug)->itemDebug.ocarinaType : ITEM_NONE)
 
+#define INVEDITOR_GET_FARORE(invDebug) \
+    (((invDebug)->common.selectedSlot == SLOT_FARORES_WIND) ? (invDebug)->itemDebug.faroreType : ITEM_NONE)
+
 #define INVEDITOR_GET_VARIABLE_ITEM(invDebug)                                                             \
     ((INVEDITOR_GET_BOTTLE_ITEM(invDebug) != ITEM_NONE)        ? INVEDITOR_GET_BOTTLE_ITEM(invDebug)      \
      : (INVEDITOR_GET_CHILD_TRADE_ITEM(invDebug) != ITEM_NONE) ? INVEDITOR_GET_CHILD_TRADE_ITEM(invDebug) \
      : (INVEDITOR_GET_ADULT_TRADE_ITEM(invDebug) != ITEM_NONE) ? INVEDITOR_GET_ADULT_TRADE_ITEM(invDebug) \
      : (INVEDITOR_GET_HOOKSHOT(invDebug) != ITEM_NONE)         ? INVEDITOR_GET_HOOKSHOT(invDebug)         \
      : (INVEDITOR_GET_OCARINA(invDebug) != ITEM_NONE)          ? INVEDITOR_GET_OCARINA(invDebug)          \
+     : (INVEDITOR_GET_FARORE(invDebug) != ITEM_NONE)           ? INVEDITOR_GET_FARORE(invDebug)           \
                                                                : ITEM_NONE)
 
 #define INVEDITOR_UPDATE_ITEM(invDbgCommon, min, max)                                                   \

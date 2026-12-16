@@ -2390,7 +2390,9 @@ void Player_InitItemActionWithAnim(PlayState* play, Player* this, s8 itemAction)
 }
 
 s8 Player_ItemToItemAction(s32 item) {
-    if (item >= ITEM_NONE_FE) {
+    if (HOB_IS_CUSTOM_FARORE(item)) {
+        return PLAYER_IA_NONE;
+    } else if (item >= ITEM_NONE_FE) {
         return PLAYER_IA_NONE;
     } else if (item == ITEM_SWORD_CS) {
         return PLAYER_IA_SWORD_CS;
@@ -3544,6 +3546,11 @@ void Player_UseItem(PlayState* play, Player* this, s32 item) {
     s8 itemAction;
     s32 temp;
     s32 nextAnimType;
+
+    // Inventory-only placeholders until the spell actions are connected.
+    if (HOB_IS_CUSTOM_FARORE(item)) {
+        return;
+    }
 
     itemAction = Player_ItemToItemAction(item);
 

@@ -573,6 +573,17 @@ void KaleidoScope_DrawItemSelect(PlayState* play) {
 static s16 sCButtonPosX[] = { 660, 900, 1140 };
 static s16 sCButtonPosY[] = { 1100, 920, 1100 };
 
+// Different Farore spell variants may occupy separate C buttons in the prototype.
+static s32 KaleidoScope_ItemsConflict(u16 targetItem, u16 targetSlot, u8 equippedItem, u8 equippedSlot) {
+    if (targetSlot != equippedSlot) {
+        return false;
+    }
+    if (targetSlot == SLOT_FARORES_WIND) {
+        return targetItem == equippedItem;
+    }
+    return true;
+}
+
 void KaleidoScope_UpdateItemEquip(PlayState* play) {
     static s16 D_8082A488 = 0;
     PauseContext* pauseCtx = &play->pauseCtx;
@@ -669,7 +680,9 @@ void KaleidoScope_UpdateItemEquip(PlayState* play) {
 
             if (pauseCtx->equipTargetCBtn == 0) {
 
-                if (pauseCtx->equipTargetSlot == gSaveContext.save.info.equips.cButtonSlots[1]) {
+                if (KaleidoScope_ItemsConflict(pauseCtx->equipTargetItem, pauseCtx->equipTargetSlot,
+                                               gSaveContext.save.info.equips.buttonItems[2],
+                                               gSaveContext.save.info.equips.cButtonSlots[1])) {
                     if (gSaveContext.save.info.equips.buttonItems[1] != ITEM_NONE) {
                         if ((pauseCtx->equipTargetItem >= 0xBF) && (pauseCtx->equipTargetItem <= 0xC1) &&
                             ((gSaveContext.save.info.equips.buttonItems[1] == ITEM_BOW) ||
@@ -687,7 +700,9 @@ void KaleidoScope_UpdateItemEquip(PlayState* play) {
                         gSaveContext.save.info.equips.buttonItems[2] = ITEM_NONE;
                         gSaveContext.save.info.equips.cButtonSlots[1] = SLOT_NONE;
                     }
-                } else if (pauseCtx->equipTargetSlot == gSaveContext.save.info.equips.cButtonSlots[2]) {
+                } else if (KaleidoScope_ItemsConflict(pauseCtx->equipTargetItem, pauseCtx->equipTargetSlot,
+                                               gSaveContext.save.info.equips.buttonItems[3],
+                                               gSaveContext.save.info.equips.cButtonSlots[2])) {
                     if (gSaveContext.save.info.equips.buttonItems[1] != ITEM_NONE) {
                         if ((pauseCtx->equipTargetItem >= 0xBF) && (pauseCtx->equipTargetItem <= 0xC1) &&
                             ((gSaveContext.save.info.equips.buttonItems[1] == ITEM_BOW) ||
@@ -746,7 +761,9 @@ void KaleidoScope_UpdateItemEquip(PlayState* play) {
                        pauseCtx->equipTargetSlot, gSaveContext.save.info.equips.cButtonSlots[0],
                        gSaveContext.save.info.equips.cButtonSlots[1], gSaveContext.save.info.equips.cButtonSlots[2]);
 
-                if (pauseCtx->equipTargetSlot == gSaveContext.save.info.equips.cButtonSlots[0]) {
+                if (KaleidoScope_ItemsConflict(pauseCtx->equipTargetItem, pauseCtx->equipTargetSlot,
+                                               gSaveContext.save.info.equips.buttonItems[1],
+                                               gSaveContext.save.info.equips.cButtonSlots[0])) {
                     if (gSaveContext.save.info.equips.buttonItems[2] != ITEM_NONE) {
                         if ((pauseCtx->equipTargetItem >= 0xBF) && (pauseCtx->equipTargetItem <= 0xC1) &&
                             ((gSaveContext.save.info.equips.buttonItems[2] == ITEM_BOW) ||
@@ -764,7 +781,9 @@ void KaleidoScope_UpdateItemEquip(PlayState* play) {
                         gSaveContext.save.info.equips.buttonItems[1] = ITEM_NONE;
                         gSaveContext.save.info.equips.cButtonSlots[0] = SLOT_NONE;
                     }
-                } else if (pauseCtx->equipTargetSlot == gSaveContext.save.info.equips.cButtonSlots[2]) {
+                } else if (KaleidoScope_ItemsConflict(pauseCtx->equipTargetItem, pauseCtx->equipTargetSlot,
+                                               gSaveContext.save.info.equips.buttonItems[3],
+                                               gSaveContext.save.info.equips.cButtonSlots[2])) {
                     if (gSaveContext.save.info.equips.buttonItems[2] != ITEM_NONE) {
                         if ((pauseCtx->equipTargetItem >= 0xBF) && (pauseCtx->equipTargetItem <= 0xC1) &&
                             ((gSaveContext.save.info.equips.buttonItems[2] == ITEM_BOW) ||
@@ -821,7 +840,9 @@ void KaleidoScope_UpdateItemEquip(PlayState* play) {
                        pauseCtx->equipTargetSlot, gSaveContext.save.info.equips.cButtonSlots[0],
                        gSaveContext.save.info.equips.cButtonSlots[1], gSaveContext.save.info.equips.cButtonSlots[2]);
 
-                if (pauseCtx->equipTargetSlot == gSaveContext.save.info.equips.cButtonSlots[0]) {
+                if (KaleidoScope_ItemsConflict(pauseCtx->equipTargetItem, pauseCtx->equipTargetSlot,
+                                               gSaveContext.save.info.equips.buttonItems[1],
+                                               gSaveContext.save.info.equips.cButtonSlots[0])) {
                     if (gSaveContext.save.info.equips.buttonItems[3] != ITEM_NONE) {
                         if ((pauseCtx->equipTargetItem >= 0xBF) && (pauseCtx->equipTargetItem <= 0xC1) &&
                             ((gSaveContext.save.info.equips.buttonItems[3] == ITEM_BOW) ||
@@ -839,7 +860,9 @@ void KaleidoScope_UpdateItemEquip(PlayState* play) {
                         gSaveContext.save.info.equips.buttonItems[1] = ITEM_NONE;
                         gSaveContext.save.info.equips.cButtonSlots[0] = SLOT_NONE;
                     }
-                } else if (pauseCtx->equipTargetSlot == gSaveContext.save.info.equips.cButtonSlots[1]) {
+                } else if (KaleidoScope_ItemsConflict(pauseCtx->equipTargetItem, pauseCtx->equipTargetSlot,
+                                               gSaveContext.save.info.equips.buttonItems[2],
+                                               gSaveContext.save.info.equips.cButtonSlots[1])) {
                     if (gSaveContext.save.info.equips.buttonItems[3] != ITEM_NONE) {
                         if ((pauseCtx->equipTargetItem >= 0xBF) && (pauseCtx->equipTargetItem <= 0xC1) &&
                             ((gSaveContext.save.info.equips.buttonItems[3] == ITEM_BOW) ||
