@@ -254,6 +254,33 @@ void EnArrow_CarryActor(EnArrow* this, PlayState* play) {
     }
 }
 
+static void EnArrow_GustTrail(EnArrow* this, PlayState* play) {
+    static Vec3f velocity = { 0.0f, -0.05f, 0.0f };
+    static Vec3f accel = { 0.0f, -0.025f, 0.0f };
+    static Color_RGBA8 primColor = { 255, 255, 255, 0 };
+    static Color_RGBA8 envColor = { 100, 200, 0, 0 };
+    Vec3f pos;
+    f32 ratio;
+    s32 i;
+
+    // Two samples along the actual swept segment keep the fast cast's trail connected.
+    for (i = 0; i < 2; i++) {
+        ratio = i * 0.5f;
+        pos.x = this->unk_210.x + (this->actor.world.pos.x - this->unk_210.x) * ratio + Rand_CenteredFloat(6.0f);
+        pos.y = this->unk_210.y + (this->actor.world.pos.y - this->unk_210.y) * ratio + Rand_CenteredFloat(6.0f);
+        pos.z = this->unk_210.z + (this->actor.world.pos.z - this->unk_210.z) * ratio + Rand_CenteredFloat(6.0f);
+        EffectSsKiraKira_SpawnDispersed(play, &pos, &velocity, &accel, &primColor, &envColor, 700, 12);
+    }
+}
+
+static void EnArrow_GustImpact(EnArrow* this, PlayState* play) {
+    EffectSsStone1_SpawnGust(play, &this->actor.world.pos);
+    R_TRANS_FADE_FLASH_ALPHA_STEP = -1;
+    SfxSource_PlaySfxAtFixedWorldPos(play, &this->actor.world.pos, 20, NA_SE_IT_EXPLOSION_ICE);
+    // Surgical target selection and reset request will be added in Milestone 6.
+    Actor_Kill(&this->actor);
+}
+
 void EnArrow_Fly(EnArrow* this, PlayState* play) {
     CollisionPoly* hitPoly;
     s32 bgId;
@@ -276,9 +303,9 @@ void EnArrow_Fly(EnArrow* this, PlayState* play) {
                 (this->collider.base.atFlags & AT_HIT);
 
     if (atTouched || this->touchedPoly) {
-        // Gust uses the nut trajectory but has no vanilla stun or impact effects.
+        // Gust impacts are handled immediately by the swept collision test below.
         if (this->actor.params == ARROW_GUST) {
-            Actor_Kill(&this->actor);
+            EnArrow_GustImpact(this, play);
             return;
         }
 
@@ -355,6 +382,14 @@ void EnArrow_Fly(EnArrow* this, PlayState* play) {
             }
             Math_Vec3f_Copy(&posCopy, &this->actor.world.pos);
             Math_Vec3f_Copy(&this->actor.world.pos, &hitPoint);
+        }
+
+        if (this->actor.params == ARROW_GUST) {
+            EnArrow_GustTrail(this, play);
+            if (this->touchedPoly) {
+                EnArrow_GustImpact(this, play);
+                return;
+            }
         }
 
         if (this->actor.params <= ARROW_0E) {

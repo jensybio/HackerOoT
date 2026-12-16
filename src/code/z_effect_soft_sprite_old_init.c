@@ -740,6 +740,17 @@ void EffectSsStone1_Spawn(PlayState* play, Vec3f* pos, s32 arg2) {
 
     initParams.pos = *pos;
     initParams.unk_C = arg2;
+    initParams.isGust = false;
+
+    EffectSs_Spawn(play, EFFECT_SS_STONE1, 128, &initParams);
+}
+
+void EffectSsStone1_SpawnGust(PlayState* play, Vec3f* pos) {
+    EffectSsStone1InitParams initParams;
+
+    initParams.pos = *pos;
+    initParams.unk_C = 0;
+    initParams.isGust = true;
 
     EffectSs_Spawn(play, EFFECT_SS_STONE1, 128, &initParams);
 }

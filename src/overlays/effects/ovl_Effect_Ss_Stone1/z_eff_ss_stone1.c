@@ -19,6 +19,7 @@
 #include "assets/objects/gameplay_keep/gameplay_keep.h"
 
 #define rReg0 regs[0]
+#define rIsGust regs[1]
 
 u32 EffectSsStone1_Init(PlayState* play, u32 index, EffectSs* this, void* initParamsx);
 void EffectSsStone1_Draw(PlayState* play, u32 index, EffectSs* this);
@@ -46,6 +47,18 @@ static EffStoneDrawInfo sDrawInfo[] = {
     { gUnknownEffStone1Tex, { 255, 255, 255, 255 }, { 0, 255, 255, 255 } },
 };
 
+// Same eight-frame impact animation with an independent Farore palette.
+static EffStoneDrawInfo sGustDrawInfo[] = {
+    { gUnknownEffStone8Tex, { 40, 101, 28, 255 }, { 0, 0, 0, 255 } },
+    { gUnknownEffStone7Tex, { 70, 149, 39, 255 }, { 20, 65, 0, 255 } },
+    { gUnknownEffStone6Tex, { 101, 188, 53, 255 }, { 35, 100, 0, 255 } },
+    { gUnknownEffStone5Tex, { 140, 219, 80, 255 }, { 60, 145, 0, 255 } },
+    { gUnknownEffStone4Tex, { 180, 238, 120, 255 }, { 80, 180, 0, 255 } },
+    { gUnknownEffStone3Tex, { 215, 255, 155, 255 }, { 100, 200, 0, 255 } },
+    { gUnknownEffStone2Tex, { 239, 255, 206, 255 }, { 130, 235, 40, 255 } },
+    { gUnknownEffStone1Tex, { 255, 255, 239, 255 }, { 160, 255, 90, 255 } },
+};
+
 u32 EffectSsStone1_Init(PlayState* play, u32 index, EffectSs* this, void* initParamsx) {
     EffectSsStone1InitParams* initParams = (EffectSsStone1InitParams*)initParamsx;
     Vec3f pos = initParams->pos;
@@ -54,6 +67,7 @@ u32 EffectSsStone1_Init(PlayState* play, u32 index, EffectSs* this, void* initPa
     this->vec = pos;
     this->life = 8;
     this->rReg0 = initParams->unk_C;
+    this->rIsGust = initParams->isGust;
     this->draw = EffectSsStone1_Draw;
     this->update = EffectSsStone1_Update;
 
@@ -62,7 +76,7 @@ u32 EffectSsStone1_Init(PlayState* play, u32 index, EffectSs* this, void* initPa
 
 void EffectSsStone1_Draw(PlayState* play, u32 index, EffectSs* this) {
     GraphicsContext* gfxCtx = play->state.gfxCtx;
-    EffStoneDrawInfo* drawParams = &sDrawInfo[this->life];
+    EffStoneDrawInfo* drawParams = this->rIsGust ? &sGustDrawInfo[this->life] : &sDrawInfo[this->life];
     Vec3f mfVec;
     f32 mfW;
     f32 scale;

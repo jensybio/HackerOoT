@@ -6,7 +6,8 @@
 
 typedef struct EffectSsStone1InitParams {
     /* 0x00 */ Vec3f pos;
-    /* 0x00 */ s32 unk_C;
-} EffectSsStone1InitParams; // size = 0x
+    /* 0x0C */ s32 unk_C;
+    /* 0x10 */ s32 isGust;
+} EffectSsStone1InitParams; // size = 0x14
 
 #endif
