@@ -8349,6 +8349,16 @@ typedef enum {
 #define HOB_LINK_WARP_OFFSET_STEP 20.0f
 #define HOB_LINK_WARP_MAX_FLOOR_DELTA 20.0f
 #define HOB_LINK_WARP_FLOOR_PROBE_HEIGHT 140.0f
+#define HOB_LINK_WARP_DROP_HEIGHT 60.0f
+#define HOB_LINK_WARP_APPEAR_FRAME 20
+#define HOB_LINK_WARP_ORB_FADE_FRAMES 9
+#define HOB_LINK_WARP_ORB_SCALE 0.025f
+#define HOB_LINK_WARP_CAMERA_PITCH 0x71C
+
+static f32 sHobLinkWarpOffset;
+static Vec3f sHobLinkWarpGroundPos;
+static s32 sHobLinkWarpOrbFadeTimer;
+static ActorShadowFunc sHobLinkWarpShadowDraw;
 
 // Use the same button priority and disabled-item checks as the normal item handler.
 static s32 Player_IsItemPressed(PlayState* play, s32 item) {
@@ -8391,7 +8401,7 @@ static s32 Player_GetHobLinkWarpPos(PlayState* play, Player* this, Vec3f* warpPo
         return false;
     }
 
-    for (offset = HOB_LINK_WARP_OFFSET; offset >= 0.0f; offset -= HOB_LINK_WARP_OFFSET_STEP) {
+    for (offset = sHobLinkWarpOffset; offset >= 0.0f; offset -= HOB_LINK_WARP_OFFSET_STEP) {
         candidate = respawn->pos;
         candidate.x += Math_SinS(respawn->yaw) * offset;
         candidate.z += Math_CosS(respawn->yaw) * offset;
@@ -8415,14 +8425,21 @@ static s32 Player_GetHobLinkWarpPos(PlayState* play, Player* this, Vec3f* warpPo
                                      this->ageProperties->wallCheckRadius, &poly, &bgId, &this->actor, 26.0f) ||
             BgCheck_EntitySphVsWall3(&play->colCtx, &corrected, &candidate, &candidate,
                                      this->ageProperties->wallCheckRadius, &poly, &bgId, &this->actor,
-                                     this->ageProperties->ceilingCheckHeight - 5.0f)) {
+                                     this->ageProperties->ceilingCheckHeight - 5.0f) ||
+            BgCheck_EntitySphVsWall3(&play->colCtx, &corrected, &candidate, &candidate,
+                                     this->ageProperties->wallCheckRadius, &poly, &bgId, &this->actor,
+                                     HOB_LINK_WARP_DROP_HEIGHT + 26.0f) ||
+            BgCheck_EntitySphVsWall3(&play->colCtx, &corrected, &candidate, &candidate,
+                                     this->ageProperties->wallCheckRadius, &poly, &bgId, &this->actor,
+                                     HOB_LINK_WARP_DROP_HEIGHT + this->ageProperties->ceilingCheckHeight - 5.0f)) {
             continue;
         }
 
         probe = candidate;
         probe.y += 1.0f;
         if (BgCheck_EntityCheckCeiling(&play->colCtx, &ceilingY, &probe,
-                                       this->ageProperties->ceilingCheckHeight - 1.0f, &poly, &bgId, &this->actor)) {
+                                       HOB_LINK_WARP_DROP_HEIGHT + this->ageProperties->ceilingCheckHeight - 1.0f,
+                                       &poly, &bgId, &this->actor)) {
             continue;
         }
 
@@ -8435,26 +8452,97 @@ static s32 Player_GetHobLinkWarpPos(PlayState* play, Player* this, Vec3f* warpPo
 
 void Player_ProcessSceneCollision(PlayState* play, Player* this);
 
+// Keep the arrival state independent of vanilla's persistent Farore warp point.
+static void Player_Action_HobLinkWarpArrive(Player* this, PlayState* play) {
+    s32 i;
+
+    Player_ZeroSpeedXZ(this);
+    this->actor.velocity.x = this->actor.velocity.y = this->actor.velocity.z = 0.0f;
+    this->pushedSpeed = 0.0f;
+
+    if (this->av2.appearTimer > HOB_LINK_WARP_APPEAR_FRAME) {
+        this->actor.world.pos = sHobLinkWarpGroundPos;
+        this->actor.world.pos.y += HOB_LINK_WARP_DROP_HEIGHT;
+        this->actor.prevPos = this->actor.home.pos = this->actor.world.pos;
+        this->actor.bgCheckFlags &= ~BGCHECKFLAG_GROUND;
+        this->fallStartHeight = this->actor.world.pos.y;
+        this->fallDistance = 0;
+
+        // The invisible frames skipped the limb draw callbacks. Keep collider data near the new pose.
+        for (i = 0; i < PLAYER_BODYPART_MAX; i++) {
+            this->bodyPartsPos[i].y += HOB_LINK_WARP_DROP_HEIGHT;
+        }
+
+        sHobLinkWarpOrbFadeTimer = HOB_LINK_WARP_ORB_FADE_FRAMES;
+        func_80837B9C(this, play);
+        return;
+    }
+
+    if (this->av2.appearTimer++ == HOB_LINK_WARP_APPEAR_FRAME) {
+        SfxSource_PlaySfxAtFixedWorldPos(play, &sHobLinkWarpGroundPos, 20, NA_SE_PL_MAGIC_WIND_WARP);
+        R_TRANS_FADE_FLASH_ALPHA_STEP = -1;
+    }
+}
+
+static void Player_HobLinkWarpSetCamera(PlayState* play, Player* this) {
+    Camera* camera = Play_GetCamera(play, CAM_ID_MAIN);
+    f32 distance = camera->dist;
+    f32 horizontalDistance;
+    s16 yaw = this->actor.shape.rot.y;
+
+    if (distance < 1.0f) {
+        distance = 180.0f;
+    }
+
+    Camera_RequestMode(camera, CAM_MODE_NORMAL);
+    camera->playerPosRot = Actor_GetWorldPosShapeRot(&this->actor);
+    camera->playerPosDelta.x = camera->playerPosDelta.y = camera->playerPosDelta.z = 0.0f;
+    camera->xzSpeed = camera->speedRatio = 0.0f;
+    camera->playerGroundY = this->actor.world.pos.y;
+    camera->playerToAtOffset.x = camera->playerToAtOffset.z = 0.0f;
+    camera->playerToAtOffset.y = Player_GetHeight(this);
+    Math_Vec3f_Sum(&this->actor.world.pos, &camera->playerToAtOffset, &camera->at);
+
+    // The vanilla entrance pitch and the new facing, without resetting HUD or letterbox state.
+    horizontalDistance = distance * Math_CosS(HOB_LINK_WARP_CAMERA_PITCH);
+    camera->eyeNext.x = camera->at.x - horizontalDistance * Math_SinS(yaw);
+    camera->eyeNext.y = camera->at.y + distance * Math_SinS(HOB_LINK_WARP_CAMERA_PITCH);
+    camera->eyeNext.z = camera->at.z - horizontalDistance * Math_CosS(yaw);
+    camera->eye = camera->eyeNext;
+    camera->dist = distance;
+    camera->inputDir.x = HOB_LINK_WARP_CAMERA_PITCH;
+    camera->inputDir.y = yaw;
+    camera->inputDir.z = 0;
+    camera->camDir = camera->inputDir;
+    Camera_ResetAnim(camera);
+}
+
 static void Player_StartHobLinkWarp(PlayState* play, Player* this) {
     RespawnData* respawn = &gSaveContext.respawn[RESPAWN_MODE_DOWN];
     Vec3f warpPos;
-    Vec3f cameraDelta;
-    Camera* camera;
+    Vec3f delta;
+    s32 i;
 
     if (!Player_GetHobLinkWarpPos(play, this, &warpPos)) {
         return;
     }
 
     Player_ClearZTargeting(this);
+    Player_SetupAction(play, this, Player_Action_HobLinkWarpArrive, 0);
     Player_ZeroSpeedXZ(this);
     this->actor.velocity.x = this->actor.velocity.y = this->actor.velocity.z = 0.0f;
     this->pushedSpeed = 0.0f;
+    Math_Vec3f_Diff(&warpPos, &this->actor.world.pos, &delta);
     this->actor.world.pos = warpPos;
     this->actor.prevPos = warpPos;
     this->actor.home.pos = warpPos;
     this->actor.world.rot.y = this->actor.shape.rot.y = this->yaw = respawn->yaw;
     this->fallStartHeight = warpPos.y;
     this->fallDistance = 0;
+    for (i = 0; i < PLAYER_BODYPART_MAX; i++) {
+        Math_Vec3f_Sum(&this->bodyPartsPos[i], &delta, &this->bodyPartsPos[i]);
+    }
+    Math_Vec3f_Sum(&this->actor.focus.pos, &delta, &this->actor.focus.pos);
 
     // Drop stale contacts so the old dynamic floor cannot carry Link after the warp.
     this->actor.floorBgId = BGCHECK_SCENE;
@@ -8464,19 +8552,15 @@ static void Player_StartHobLinkWarp(PlayState* play, Player* this) {
     Player_ProcessSceneCollision(play, this);
     this->actor.prevPos = this->actor.home.pos = this->actor.world.pos;
     this->fallStartHeight = this->actor.world.pos.y;
-    func_8083C0E8(this, play);
 
-    // Move the camera with Link instead of lerping across the room or restarting the HUD.
-    camera = Play_GetCamera(play, CAM_ID_MAIN);
-    Math_Vec3f_Diff(&this->actor.world.pos, &camera->playerPosRot.pos, &cameraDelta);
-    Math_Vec3f_Sum(&camera->at, &cameraDelta, &camera->at);
-    Math_Vec3f_Sum(&camera->eye, &cameraDelta, &camera->eye);
-    Math_Vec3f_Sum(&camera->eyeNext, &cameraDelta, &camera->eyeNext);
-    camera->playerPosRot = Actor_GetWorldPosShapeRot(&this->actor);
-    camera->playerPosDelta.x = camera->playerPosDelta.y = camera->playerPosDelta.z = 0.0f;
-    camera->xzSpeed = camera->speedRatio = 0.0f;
-    Camera_RequestMode(camera, CAM_MODE_NORMAL);
-    Camera_ResetAnim(camera);
+    sHobLinkWarpGroundPos = this->actor.world.pos;
+    sHobLinkWarpOrbFadeTimer = 0;
+    sHobLinkWarpShadowDraw = this->actor.shape.shadowDraw;
+    this->actor.shape.shadowDraw = NULL;
+    this->av2.appearTimer = 0;
+    this->stateFlags1 |= PLAYER_STATE1_29;
+
+    Player_HobLinkWarpSetCamera(play, this);
 }
 
 void Player_Action_Idle(Player* this, PlayState* play) {
@@ -10524,6 +10608,8 @@ void Player_Action_80845EF8(Player* this, PlayState* play) {
             Camera_SetFinishedFlag(Play_GetCamera(play, CAM_ID_MAIN));
             Play_SetupRespawnPoint(play, RESPAWN_MODE_DOWN,
                                    PLAYER_PARAMS(PLAYER_START_MODE_IDLE, PLAYER_START_BG_CAM_DEFAULT));
+            // The room-door animation already moved Link into the room.
+            sHobLinkWarpOffset = 0.0f;
         }
         return;
     }
@@ -10944,6 +11030,11 @@ void Player_Init(Actor* thisx, PlayState* play2) {
     s32 startMode;
     s32 respawnFlag;
     s32 respawnMode;
+
+    // A newly loaded scene starts at its authored entrance, before the shutter walk.
+    sHobLinkWarpOffset = HOB_LINK_WARP_OFFSET;
+    sHobLinkWarpOrbFadeTimer = 0;
+    sHobLinkWarpShadowDraw = NULL;
 
     play->shootingGalleryStatus = play->bombchuBowlingStatus = 0;
 
@@ -12351,7 +12442,8 @@ void Player_UpdateCommon(Player* this, PlayState* play, Input* input) {
 
         Collider_UpdateCylinder(&this->actor, &this->cylinder);
 
-        if (!(this->stateFlags2 & PLAYER_STATE2_14)) {
+        if (!(this->stateFlags2 & PLAYER_STATE2_14) &&
+            (this->actionFunc != Player_Action_HobLinkWarpArrive)) {
             if (!(this->stateFlags1 & (PLAYER_STATE1_DEAD | PLAYER_STATE1_13 | PLAYER_STATE1_14 | PLAYER_STATE1_23))) {
                 CollisionCheck_SetOC(play, &play->colChkCtx, &this->cylinder.base);
             }
@@ -12435,6 +12527,10 @@ void Player_Update(Actor* thisx, PlayState* play) {
         Player_DetachHeldActor(play, this);
     }
 
+    if (sHobLinkWarpOrbFadeTimer > 0) {
+        sHobLinkWarpOrbFadeTimer--;
+    }
+
     // Only the local player input is suppressed during Room Reset casting.
     if ((this->stateFlags1 & (PLAYER_STATE1_5 | PLAYER_STATE1_29)) ||
         (this->actionFunc == Player_Action_HobRoomResetCast)) {
@@ -12451,6 +12547,14 @@ void Player_Update(Actor* thisx, PlayState* play) {
     }
 
     Player_UpdateCommon(this, play, &input);
+
+    // Restore the shadow on materialisation or if any other action interrupts the arrival.
+    if ((this->actionFunc != Player_Action_HobLinkWarpArrive) && (sHobLinkWarpShadowDraw != NULL)) {
+        if (this->actor.shape.shadowDraw == NULL) {
+            this->actor.shape.shadowDraw = sHobLinkWarpShadowDraw;
+        }
+        sHobLinkWarpShadowDraw = NULL;
+    }
 
 #if DEBUG_FEATURES
 skip_update:;
@@ -12556,6 +12660,28 @@ void Player_DrawGameplay(PlayState* play, Player* this, s32 lod, Gfx* cullDList,
 void Player_Draw(Actor* thisx, PlayState* play2) {
     PlayState* play = play2;
     Player* this = (Player*)thisx;
+
+    // The shared orb renderer does not depend on the vanilla Farore respawn slot.
+    if ((this == GET_PLAYER(play)) &&
+        ((this->actionFunc == Player_Action_HobLinkWarpArrive) || (sHobLinkWarpOrbFadeTimer > 0))) {
+        Vec3f orbPos = sHobLinkWarpGroundPos;
+        f32 scale = HOB_LINK_WARP_ORB_SCALE;
+        s32 alpha = 255;
+
+        orbPos.y += LINK_IS_ADULT ? 80.0f : 60.0f;
+        if (this->actionFunc != Player_Action_HobLinkWarpArrive) {
+            s32 elapsed = HOB_LINK_WARP_ORB_FADE_FRAMES + 1 - sHobLinkWarpOrbFadeTimer;
+
+            scale *= 1.0f + elapsed * 0.2f;
+            alpha = CLAMP_MIN(255 - elapsed * 30, 0);
+        }
+        HobReset_DrawOrb(play, &orbPos, scale, alpha);
+    }
+
+    // Action-based visibility cannot leave Link invisible after an interrupted warp.
+    if (this->actionFunc == Player_Action_HobLinkWarpArrive) {
+        return;
+    }
 
     OPEN_DISPS(play->state.gfxCtx, "../z_player.c", 19346);
 
