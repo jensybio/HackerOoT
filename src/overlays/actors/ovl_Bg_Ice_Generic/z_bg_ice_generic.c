@@ -16,6 +16,8 @@
 #include "player.h"
 #include "controller.h"
 #include "hob_debug.h"
+#include "hob_reset.h"
+#include "overlays/actors/ovl_Magic_Wind/z_magic_wind.h"
 #include "gfx.h"
 #include "gfx_setupdl.h"
 #include "sys_matrix.h"
@@ -36,9 +38,8 @@
 #define ICE_BLOCK_HEIGHT 60.0f
 #define ICE_BLOCK_STACK_TOLERANCE 1.0f
 #define ICE_BLOCK_RESET_DEPTH 140.0f
-#define ICE_BLOCK_RESET_SINK_FRAMES 17
-#define ICE_BLOCK_RESPAWN_DEPTH 60.0f
 #define ICE_BLOCK_RESPAWN_SPEED 1.0f
+#define ICE_BLOCK_RESPAWN_DEPTH (HOB_RESET_RISE_FRAMES * ICE_BLOCK_RESPAWN_SPEED)
 #define ICE_BLOCK_ORB_Y_OFFSET 120.0f
 #define ICE_BLOCK_ORB_SCALE 0.025f
 #define ICE_BLOCK_ORB_TRAVEL_SPEED 20.0f
@@ -363,7 +364,7 @@ static void BgIceGeneric_StartResetSink(BgIceGeneric* this) {
         thisx->velocity.y = 0.0f;
     }
     thisx->params = 0;
-    this->resetSinkTimer = ICE_BLOCK_RESET_SINK_FRAMES;
+    this->resetSinkTimer = HOB_RESET_SINK_FRAMES;
     this->actionFunc = BgIceGeneric_ResetSink;
 }
 
@@ -382,6 +383,21 @@ static s32 BgIceGeneric_HasFollowers(BgIceGeneric* this, PlayState* play) {
     }
 
     return false;
+}
+
+static void BgIceGeneric_SpawnResetCylinder(BgIceGeneric* this, PlayState* play) {
+    Actor* thisx = &this->dyna.actor;
+    MagicWind* wind;
+
+    wind = (MagicWind*)Actor_Spawn(&play->actorCtx, play, ACTOR_MAGIC_WIND, thisx->world.pos.x,
+                                  thisx->world.pos.y, thisx->world.pos.z, 0, 0, 0, MAGIC_WIND_ROOM_RESET);
+
+    if (wind != NULL) {
+        wind->resetHome = thisx->home.pos;
+        wind->resetSpeed = thisx->speed;
+        wind->resetYaw = this->dyna.unk_158;
+        wind->resetStartFrame = play->gameplayFrames;
+    }
 }
 
 static s32 BgIceGeneric_RequestReset(BgIceGeneric* this, PlayState* play) {
@@ -413,6 +429,10 @@ static s32 BgIceGeneric_RequestReset(BgIceGeneric* this, PlayState* play) {
     if (this->resetOrbActive) {
         // The orb can remain visible above a block that is outside the culling volume.
         thisx->flags |= ACTOR_FLAG_DRAW_CULLING_DISABLED;
+    }
+
+    if (gHobResetAesthetics == HOB_RESET_CYLINDER) {
+        BgIceGeneric_SpawnResetCylinder(this, play);
     }
     return true;
 }
@@ -1104,7 +1124,7 @@ static void BgIceGeneric_DrawResetOrb(BgIceGeneric* this, PlayState* play) {
         orbPos.z = thisx->world.pos.z;
 
         progress = (this->targetPos.y - thisx->world.pos.y) / ICE_BLOCK_RESET_DEPTH;
-        timeProgress = 1.0f - ((f32)this->resetSinkTimer / ICE_BLOCK_RESET_SINK_FRAMES);
+        timeProgress = 1.0f - ((f32)this->resetSinkTimer / HOB_RESET_SINK_FRAMES);
         ratio = progress;
 
         if (ratio < timeProgress) {
