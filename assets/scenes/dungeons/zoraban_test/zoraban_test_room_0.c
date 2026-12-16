@@ -4,7 +4,7 @@
  * Header Child Day (Default)
 */
 #define LENGTH_ZORABAN_TEST_ROOM_0_HEADER00_OBJECTLIST 2
-#define LENGTH_ZORABAN_TEST_ROOM_0_HEADER00_ACTORLIST 4
+#define LENGTH_ZORABAN_TEST_ROOM_0_HEADER00_ACTORLIST 5
 SceneCmd zoraban_test_room_0_header00[] = {
     SCENE_CMD_ROOM_SHAPE(&zoraban_test_room_0_shapeHeader),
     SCENE_CMD_ECHO_SETTINGS(0x00),
@@ -46,10 +46,18 @@ ActorEntry zoraban_test_room_0_header00_actorList[LENGTH_ZORABAN_TEST_ROOM_0_HEA
         /* Parameters */ 0x0000
     },
 
+    // Custom Actor
+    {
+        /* Actor ID   */ ACTOR_BG_ICE_RED,
+        /* Position   */ { -240, -70, -660 },
+        /* Rotation   */ { DEG_TO_BINANG(0.000), DEG_TO_BINANG(0.000), DEG_TO_BINANG(0.000) },
+        /* Parameters */ 0x0000
+    },
+
     // Dungeon Switches
     {
         /* Actor ID   */ ACTOR_OBJ_SWITCH,
-        /* Position   */ { 240, -70, -660 },
+        /* Position   */ { 240, -70, -900 },
         /* Rotation   */ { DEG_TO_BINANG(0.000), DEG_TO_BINANG(270.000), DEG_TO_BINANG(0.000) },
         /* Parameters */ 0x120
     },
