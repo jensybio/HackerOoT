@@ -908,7 +908,9 @@ void BgIceGeneric_Update(Actor* thisx, PlayState* play) {
         (this->lastMotionFrame != play->gameplayFrames) &&
         !Player_InCsMode(play)) {
 
-        BgIceGeneric_RequestReset(this, play);
+        if (BgIceGeneric_RequestReset(this, play)) {
+            HobRoomReset_NotifyAccepted();
+        }
     }
 
     // Capture the action that will actually run, after a reset request.

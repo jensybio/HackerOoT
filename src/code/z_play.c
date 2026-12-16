@@ -633,6 +633,9 @@ if ((gEntranceTable[gSaveContext.save.entranceIndex].sceneId == SCENE_ZORAS_DOMA
 }
 
 HobDebugMode gHobDebugMode = HOB_DEBUG_NONE;
+HobResetAesthetics gHobResetAesthetics = HOB_RESET_ORIGINAL;
+
+static s32 sHobRoomResetSfxPlayed = false;
 
 static s32 sHobDebugSelection = 0;
 static s32 sHobMusicIndex = 0;
@@ -652,6 +655,14 @@ static const char* sHobDebugNames[] = {
     "Free Flight",
     "Animation Viewer",
     "Music Viewer",
+    "Reset Aesthetics",
+};
+
+static const char* sHobResetAestheticsNames[] = {
+    "Original",
+    "Magic Cylinder",
+    "Magic Coating",
+    "Magic Orb",
 };
 
 static const char* sHobMusicNames[] = {
@@ -666,7 +677,7 @@ static const u16 sHobMusicIds[] = {
     NA_BGM_ZORA_DOMAIN,
 };
 
-#define HOB_DEBUG_MENU_COUNT 3
+#define HOB_DEBUG_MENU_COUNT ARRAY_COUNT(sHobDebugNames)
 #define HOB_DEBUG_MUSIC_COUNT 3
 
 static const char* HobDebug_GetSongName(s32 songIndex) {
@@ -800,6 +811,28 @@ static void HobDebug_Update(PlayState* play) {
 
             if (input->press.button & BTN_B) {
                 gHobDebugMode = HOB_DEBUG_NONE;
+            }
+
+            consumedButtons = BTN_DUP | BTN_DDOWN |
+                              BTN_DLEFT | BTN_DRIGHT |
+                              BTN_A | BTN_B;
+            break;
+
+        case HOB_DEBUG_RESET_AESTHETICS:
+            if (input->press.button & BTN_DLEFT) {
+                gHobResetAesthetics =
+                    (gHobResetAesthetics + HOB_RESET_AESTHETICS_COUNT - 1)
+                    % HOB_RESET_AESTHETICS_COUNT;
+            }
+
+            if (input->press.button & BTN_DRIGHT) {
+                gHobResetAesthetics =
+                    (gHobResetAesthetics + 1)
+                    % HOB_RESET_AESTHETICS_COUNT;
+            }
+
+            if (input->press.button & (BTN_A | BTN_B)) {
+                gHobDebugMode = HOB_DEBUG_MENU;
             }
 
             consumedButtons = BTN_DUP | BTN_DDOWN |
@@ -958,6 +991,21 @@ void HobDebug_Draw(GfxPrint* printer) {
             GfxPrint_Printf(printer, "Animation Viewer");
             break;
 
+        case HOB_DEBUG_RESET_AESTHETICS:
+            GfxPrint_SetPos(printer, 3, 8);
+            GfxPrint_SetColor(printer, 100, 220, 255, 255);
+            GfxPrint_Printf(printer, "Reset Aesthetics");
+
+            GfxPrint_SetPos(printer, 3, 10);
+            GfxPrint_SetColor(printer, 255, 220, 80, 255);
+            GfxPrint_Printf(printer, "< %s >", sHobResetAestheticsNames[gHobResetAesthetics]);
+
+            GfxPrint_SetPos(printer, 3, 12);
+            GfxPrint_SetColor(printer, 255, 255, 255, 255);
+            GfxPrint_Printf(printer, "SFX: %s",
+                            gHobResetAesthetics == HOB_RESET_ORIGINAL ? "None" : "Magic Wind Warp");
+            break;
+
         case HOB_DEBUG_MUSIC:
             GfxPrint_SetPos(printer, 3, 8);
             GfxPrint_Printf(printer, "Music Viewer");
@@ -1021,11 +1069,22 @@ void HobDebug_Draw(GfxPrint* printer) {
     }
 }
 
+// Individual accepted block requests share one Room Reset sound per update.
+void HobRoomReset_NotifyAccepted(void) {
+    if ((gHobResetAesthetics == HOB_RESET_ORIGINAL) || sHobRoomResetSfxPlayed) {
+        return;
+    }
+
+    SFX_PLAY_CENTERED(NA_SE_PL_MAGIC_WIND_WARP);
+    sHobRoomResetSfxPlayed = true;
+}
+
 void Play_Update(PlayState* this) {
     Input* input = this->state.input;
     s32 isPaused = IS_PAUSED(&this->pauseCtx);
     s32 pad1;
 
+    sHobRoomResetSfxPlayed = false;
     HobDebug_Update(this);
 
 #if DEBUG_FEATURES
