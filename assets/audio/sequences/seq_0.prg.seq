@@ -13821,6 +13821,9 @@ CHAN_5EC1:
 /* 0x5EC1 [0xD8 0x00               ] */ vibdepth    0
 /* 0x5EC3 [0xE5 0x00               ] */ reverbidx   0
 /* 0x5EC5 [0x90                    ] */ dellayer    0
+/* HoB: clear additional layers from the previous ocarina-bank SFX. */
+                                       dellayer    1
+                                       dellayer    2
 #if !OOT_PAL_N64
 /* 0x5EC6 [0xCC 0x00               ] */ ldi         0
 /* 0x5EC8 [0x76                    ] */ stio        IO_PORT_6
@@ -13846,6 +13849,9 @@ CHAN_5EDC:
 /* 0x5EE1 [0x71                    ] */ stio        IO_PORT_1
 CHAN_5EE2:
 /* 0x5EE2 [0x90                    ] */ dellayer    0
+/* HoB: grotto exit uses three indefinitely looping layers. */
+                                       dellayer    1
+                                       dellayer    2
 /* 0x5EE3 [0xF4 0xC6               ] */ rjump       CHAN_5EAB
 
 #define DEFINE_SFX(lblName, sfxId, priority, decay, rand, flags) \
