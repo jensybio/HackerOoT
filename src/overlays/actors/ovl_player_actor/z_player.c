@@ -528,6 +528,8 @@ static s16 sControlStickAngle = 0;
 static s16 sControlStickWorldYaw = 0;
 static s32 sUpperBodyIsBusy = false; // see `Player_UpdateUpperBody`
 static s32 sFloorType = FLOOR_TYPE_0;
+// Independent of locomotion actions, which reset av2 on each transition.
+static s32 sHobLinkWarpDepartTimer = -1;
 static f32 sWaterSpeedFactor = 1.0f;    // Set to 0.5f in water, 1.0f otherwise. Influences different speed values.
 static f32 sInvWaterSpeedFactor = 1.0f; // Inverse of `sWaterSpeedFactor` (1.0f / sWaterSpeedFactor)
 static u32 sTouchedWallFlags = 0;
@@ -3576,8 +3578,7 @@ void Player_UseItem(PlayState* play, Player* this, s32 item) {
         return;
     }
 
-    // Room Reset is handled by its own full-body idle action.
-    // Link Warp is handled by the full-body idle action as well.
+    // Room Reset has its own full-body idle action; Link Warp uses native locomotion.
     if ((item == ITEM_FARORES_ROOM_RESET) || (item == ITEM_FARORES_LINK_WARP)) {
         return;
     }
@@ -7172,7 +7173,7 @@ void func_8083DC54(Player* this, PlayState* play) {
         return;
     }
 
-    if (sFloorType == FLOOR_TYPE_11) {
+    if ((sFloorType == FLOOR_TYPE_11) || ((this == GET_PLAYER(play)) && (sHobLinkWarpDepartTimer >= 0))) {
         Math_SmoothStepToS(&this->actor.focus.rot.x, -20000, 10, 4000, 800);
     } else {
         sp46 = 0;
@@ -8566,55 +8567,94 @@ static void Player_ExecuteHobLinkWarp(PlayState* play, Player* this, Vec3f warpP
     Player_HobLinkWarpSetCamera(play, this);
 }
 
-// Keep Link visible and the original camera in place until the screen is fully covered.
-static void Player_Action_HobLinkWarpDepart(Player* this, PlayState* play) {
-    Vec3f warpPos;
-
-    Player_ZeroSpeedXZ(this);
-    this->actor.velocity.x = this->actor.velocity.y = this->actor.velocity.z = 0.0f;
-    this->pushedSpeed = 0.0f;
-
-    // Play the authored look-up animation, then hold the look-up idle pose.
-    if (LinkAnimation_Update(play, &this->skelAnime)) {
-        Player_AnimPlayLoop(play, this, &gPlayerAnim_Link_ue_wait);
-    }
-
-    this->av2.actionVar2++;
-    HobLinkWarp_SetFade(this->av2.actionVar2 * 255 / HOB_LINK_WARP_FADE_OUT_FRAMES);
-
-    if (this->av2.actionVar2 >= HOB_LINK_WARP_FADE_OUT_FRAMES) {
-        // Moving ice blocks may have occupied the destination during departure.
-        if (!Player_GetHobLinkWarpPos(play, this, &warpPos)) {
-            HobLinkWarp_SetFade(0);
-            Audio_StopSfxById(NA_SE_OC_SECRET_HOLE_OUT);
-            sHobLinkWarpFadeActive = false;
-            func_8083C0E8(this, play);
-            return;
-        }
-
-        Player_ExecuteHobLinkWarp(play, this, warpPos);
-    }
+// Only ordinary unmounted ground locomotion may continue during departure.
+static s32 Player_HobLinkWarpLocomotion(Player* this) {
+    return (this->actionFunc == Player_Action_Idle) || (this->actionFunc == Player_Action_80842180);
 }
 
-static void Player_StartHobLinkWarp(PlayState* play, Player* this) {
+static s32 Player_CanContinueHobLinkWarp(PlayState* play, Player* this) {
+    return Player_HobLinkWarpLocomotion(this) && (this->actor.parent == NULL) &&
+           (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) &&
+           !(this->stateFlags1 & (PLAYER_STATE1_0 | PLAYER_STATE1_23 | PLAYER_STATE1_27 |
+                                  PLAYER_STATE1_CARRYING_ACTOR | PLAYER_STATE1_DEAD)) &&
+           !(this->stateFlags3 & PLAYER_STATE3_2) &&
+           (this->csAction == PLAYER_CSACTION_NONE) && (play->csCtx.state == CS_STATE_IDLE) &&
+           (play->transitionTrigger == TRANS_TRIGGER_OFF) && (play->activeCamId == CAM_ID_MAIN) &&
+           (gSaveContext.save.info.playerData.health != 0) &&
+           ((this->actionFunc != Player_Action_Idle) || (this->av2.fallDamageStunTimer == 0));
+}
+
+static s32 Player_TryStartHobLinkWarp(PlayState* play, Player* this) {
     Vec3f warpPos;
 
-    if (!Player_GetHobLinkWarpPos(play, this, &warpPos)) {
-        return;
+    if ((sHobLinkWarpDepartTimer >= 0) || !Player_IsItemPressed(play, ITEM_FARORES_LINK_WARP) ||
+        !Player_CanContinueHobLinkWarp(play, this) || (sControlInput->cur.button & BTN_L) ||
+        (gHobDebugMode != HOB_DEBUG_NONE) || Player_InCsMode(play) || func_8008F128(this) ||
+        !Player_CanUpdateItems(this) ||
+        ((this->heldItemAction != this->itemAction) && !(this->stateFlags1 & PLAYER_STATE1_SHIELDING)) ||
+        (play->shootingGalleryStatus != 0) || (play->bombchuBowlingStatus != 0) ||
+        (gSaveContext.timerState == TIMER_STATE_STOP) ||
+        (this->stateFlags1 & (PLAYER_STATE1_29 | PLAYER_STATE1_START_CHANGING_HELD_ITEM)) ||
+        !Player_GetHobLinkWarpPos(play, this, &warpPos)) {
+        return false;
     }
 
     Player_ClearZTargeting(this);
-    Player_SetupAction(play, this, Player_Action_HobLinkWarpDepart, 0);
-    Player_AnimChangeOnceMorph(play, this, &gPlayerAnim_Link_miageru);
-    Player_ZeroSpeedXZ(this);
-    this->actor.velocity.x = this->actor.velocity.y = this->actor.velocity.z = 0.0f;
-    this->pushedSpeed = 0.0f;
-    this->av2.actionVar2 = 0;
-    this->stateFlags1 |= PLAYER_STATE1_29;
 
+    // If Link happens to be fidgeting, return to the ordinary idle pose, not a walk animation.
+    if ((this->actionFunc == Player_Action_Idle) && (Player_CheckForIdleAnim(this) > IDLE_ANIM_NONE)) {
+        Player_AnimChangeOnceMorph(play, this, Player_GetIdleAnim(this));
+        this->stateFlags2 &= ~PLAYER_STATE2_IDLE_FIDGET;
+    }
+
+    // Leave speed, current locomotion action, and gait phase intact.
+    // Neutral input and the usual vanilla action will perform the deceleration and walk-end.
+    this->stateFlags1 |= PLAYER_STATE1_29;
+    sHobLinkWarpDepartTimer = 0;
     sHobLinkWarpFadeActive = true;
     HobLinkWarp_SetFade(0);
     Sfx_PlaySfxCentered2(NA_SE_OC_SECRET_HOLE_OUT);
+    return true;
+}
+
+static void Player_CancelHobLinkWarpDeparture(Player* this) {
+    sHobLinkWarpDepartTimer = -1;
+    sHobLinkWarpFadeActive = false;
+    HobLinkWarp_SetFade(0);
+    Audio_StopSfxById(NA_SE_OC_SECRET_HOLE_OUT);
+    // Do not clear a lock owned by a new, unrelated action or a real scene transition.
+    if (Player_HobLinkWarpLocomotion(this) && (this->csAction == PLAYER_CSACTION_NONE) &&
+        !(this->stateFlags1 & (PLAYER_STATE1_0 | PLAYER_STATE1_DEAD))) {
+        this->stateFlags1 &= ~PLAYER_STATE1_29;
+    }
+}
+
+static void Player_UpdateHobLinkWarpDeparture(PlayState* play, Player* this, s32 startedThisFrame) {
+    Vec3f warpPos;
+
+    if (!Player_CanContinueHobLinkWarp(play, this)) {
+        Player_CancelHobLinkWarpDeparture(this);
+        return;
+    }
+
+    // Walking -> idle calls Player_SetupAction, which clears this flag.
+    this->stateFlags1 |= PLAYER_STATE1_29;
+    if (startedThisFrame) {
+        return;
+    }
+
+    sHobLinkWarpDepartTimer++;
+    HobLinkWarp_SetFade(sHobLinkWarpDepartTimer * 255 / HOB_LINK_WARP_FADE_OUT_FRAMES);
+
+    if (sHobLinkWarpDepartTimer >= HOB_LINK_WARP_FADE_OUT_FRAMES) {
+        if (!Player_GetHobLinkWarpPos(play, this, &warpPos)) {
+            Player_CancelHobLinkWarpDeparture(this);
+            return;
+        }
+
+        sHobLinkWarpDepartTimer = -1;
+        Player_ExecuteHobLinkWarp(play, this, warpPos);
+    }
 }
 
 void Player_Action_Idle(Player* this, PlayState* play) {
@@ -8624,9 +8664,8 @@ void Player_Action_Idle(Player* this, PlayState* play) {
     s16 yawTarget;
     s16 yawDiff;
 
-    // Room Reset and Link Warp are full-body idle actions, not upper-body held-item actions.
-    if ((this == GET_PLAYER(play)) &&
-        (Player_IsItemPressed(play, ITEM_FARORES_ROOM_RESET) || Player_IsItemPressed(play, ITEM_FARORES_LINK_WARP)) &&
+    // Room Reset remains a full-body idle action.
+    if ((this == GET_PLAYER(play)) && Player_IsItemPressed(play, ITEM_FARORES_ROOM_RESET) &&
         !(sControlInput->cur.button & BTN_L) && (gHobDebugMode == HOB_DEBUG_NONE) &&
         !Player_InCsMode(play) && !func_8008F128(this) && Player_CanUpdateItems(this) &&
         ((this->heldItemAction == this->itemAction) || (this->stateFlags1 & PLAYER_STATE1_SHIELDING)) &&
@@ -8637,11 +8676,7 @@ void Player_Action_Idle(Player* this, PlayState* play) {
         (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) &&
         !(this->stateFlags1 & (PLAYER_STATE1_27 | PLAYER_STATE1_CARRYING_ACTOR | PLAYER_STATE1_DEAD | PLAYER_STATE1_29)) &&
         (this->av2.fallDamageStunTimer == 0) && (this->speedXZ == 0.0f) && (this->actor.speed == 0.0f)) {
-        if (Player_IsItemPressed(play, ITEM_FARORES_LINK_WARP)) {
-            Player_StartHobLinkWarp(play, this);
-        } else {
-            Player_StartHobRoomReset(this, play);
-        }
+        Player_StartHobRoomReset(this, play);
         return;
     }
 
@@ -8661,7 +8696,12 @@ void Player_Action_Idle(Player* this, PlayState* play) {
                 (this->skelAnime.jointTable[0].y + ((this->av2.fallDamageStunTimer & 1) * 80)) - 40;
         } else {
             Player_FinishAnimMovement(this);
-            Player_ChooseNextIdleAnim(play, this);
+            if ((this == GET_PLAYER(play)) && (sHobLinkWarpDepartTimer >= 0)) {
+                this->stateFlags2 &= ~PLAYER_STATE2_IDLE_FIDGET;
+                Player_AnimPlayOnce(play, this, Player_GetIdleAnim(this));
+            } else {
+                Player_ChooseNextIdleAnim(play, this);
+            }
         }
     }
 
@@ -11091,6 +11131,7 @@ void Player_Init(Actor* thisx, PlayState* play2) {
     // A newly loaded scene starts at its authored entrance, before the shutter walk.
     sHobLinkWarpOffset = HOB_LINK_WARP_OFFSET;
     sHobLinkWarpOrbFadeTimer = 0;
+    sHobLinkWarpDepartTimer = -1;
     sHobLinkWarpFadeActive = false;
     HobLinkWarp_SetFade(0);
     sHobLinkWarpShadowDraw = NULL;
@@ -12131,6 +12172,7 @@ static f32 sFloorConveyorSpeeds[CONVEYOR_SPEED_MAX - 1] = {
 
 void Player_UpdateCommon(Player* this, PlayState* play, Input* input) {
     s32 pad;
+    s32 hobLinkWarpStarted = false;
 
     sControlInput = input;
 
@@ -12420,6 +12462,17 @@ void Player_UpdateCommon(Player* this, PlayState* play, Input* input) {
                                PLAYER_STATE2_14 | PLAYER_STATE2_DO_ACTION_ENTER | PLAYER_STATE2_22 | PLAYER_STATE2_26);
         this->stateFlags3 &= ~PLAYER_STATE3_4;
 
+        if (this == GET_PLAYER(play)) {
+            if ((sHobLinkWarpDepartTimer >= 0) && !Player_CanContinueHobLinkWarp(play, this)) {
+                Player_CancelHobLinkWarpDeparture(this);
+            }
+            hobLinkWarpStarted = Player_TryStartHobLinkWarp(play, this);
+            if (sHobLinkWarpDepartTimer >= 0) {
+                this->stateFlags1 |= PLAYER_STATE1_29;
+                bzero(input, sizeof(*input));
+            }
+        }
+
         func_80847298(this);
         Player_ProcessControlStick(play, this);
 
@@ -12436,6 +12489,10 @@ void Player_UpdateCommon(Player* this, PlayState* play, Input* input) {
 
         if (!(this->stateFlags3 & PLAYER_STATE3_2)) {
             this->actionFunc(this, play);
+        }
+
+        if ((this == GET_PLAYER(play)) && (sHobLinkWarpDepartTimer >= 0)) {
+            Player_UpdateHobLinkWarpDeparture(play, this, hobLinkWarpStarted);
         }
 
         Player_UpdateCamAndSeqModes(play, this);
@@ -12590,9 +12647,9 @@ void Player_Update(Actor* thisx, PlayState* play) {
         sHobLinkWarpOrbFadeTimer--;
     }
 
-    // Only the local player input is suppressed during Room Reset casting.
+    // Suppress local input while casting or allowing native locomotion to stop for Link Warp.
     if ((this->stateFlags1 & (PLAYER_STATE1_5 | PLAYER_STATE1_29)) ||
-        (this->actionFunc == Player_Action_HobRoomResetCast)) {
+        (this->actionFunc == Player_Action_HobRoomResetCast) || (sHobLinkWarpDepartTimer >= 0)) {
         bzero(&input, sizeof(input));
     } else {
         input = play->state.input[0];
@@ -12607,7 +12664,11 @@ void Player_Update(Actor* thisx, PlayState* play) {
 
     Player_UpdateCommon(this, play, &input);
 
-    if (sHobLinkWarpFadeActive && (this->actionFunc != Player_Action_HobLinkWarpDepart) &&
+    if ((sHobLinkWarpDepartTimer >= 0) && !Player_CanContinueHobLinkWarp(play, this)) {
+        Player_CancelHobLinkWarpDeparture(this);
+    }
+
+    if (sHobLinkWarpFadeActive && (sHobLinkWarpDepartTimer < 0) &&
         (this->actionFunc != Player_Action_HobLinkWarpArrive)) {
         Audio_StopSfxById(NA_SE_OC_SECRET_HOLE_OUT);
         HobLinkWarp_SetFade(0);
@@ -12728,9 +12789,9 @@ void Player_Draw(Actor* thisx, PlayState* play2) {
     Player* this = (Player*)thisx;
 
     // Vanilla Farore grows linearly for 40 frames, even though departure is covered after 20.
-    if ((this == GET_PLAYER(play)) && (this->actionFunc == Player_Action_HobLinkWarpDepart)) {
+    if ((this == GET_PLAYER(play)) && (sHobLinkWarpDepartTimer >= 0)) {
         Vec3f orbPos = this->actor.world.pos;
-        f32 ratio = CLAMP_MAX((this->av2.actionVar2 + 1) / (f32)HOB_LINK_WARP_ORB_GROW_FRAMES, 1.0f);
+        f32 ratio = CLAMP_MAX((sHobLinkWarpDepartTimer + 1) / (f32)HOB_LINK_WARP_ORB_GROW_FRAMES, 1.0f);
 
         orbPos.y += LINK_IS_ADULT ? 80.0f : 60.0f;
         HobReset_DrawOrb(play, &orbPos, HOB_LINK_WARP_ORB_SCALE * ratio, 255);
