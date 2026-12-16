@@ -12,7 +12,8 @@ typedef void (*MagicWindFunc)(struct MagicWind* this, struct PlayState* play);
 typedef enum {
     MAGIC_WIND_GROW = 0,
     MAGIC_WIND_SHRINK = 1,
-    MAGIC_WIND_ROOM_RESET = 2
+    MAGIC_WIND_ROOM_RESET = 2,
+    MAGIC_WIND_COATING = 3
 } MagicWindMode;
 
 typedef struct MagicWind {

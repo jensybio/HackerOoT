@@ -37,7 +37,7 @@
 #define ICE_BLOCK_FALL_ACCELERATION 1.0f
 #define ICE_BLOCK_HEIGHT 60.0f
 #define ICE_BLOCK_STACK_TOLERANCE 1.0f
-#define ICE_BLOCK_RESET_DEPTH 140.0f
+#define ICE_BLOCK_RESET_DEPTH HOB_RESET_SINK_DEPTH
 #define ICE_BLOCK_RESPAWN_SPEED 1.0f
 #define ICE_BLOCK_RESPAWN_DEPTH (HOB_RESET_RISE_FRAMES * ICE_BLOCK_RESPAWN_SPEED)
 #define ICE_BLOCK_ORB_Y_OFFSET 120.0f
@@ -103,10 +103,22 @@ void BgIceGeneric_Init(Actor* thisx, PlayState* play) {
     this->dyna.actor.params = 0;
 }
 
+static void BgIceGeneric_RemoveCoating(Actor* thisx) {
+    Actor* child = thisx->child;
+
+    if ((child != NULL) && (child->id == ACTOR_MAGIC_WIND) && (child->params == MAGIC_WIND_COATING) &&
+        (child->parent == thisx)) {
+        thisx->child = NULL;
+        child->parent = NULL;
+        Actor_Kill(child);
+    }
+}
+
 void BgIceGeneric_Destroy(Actor* thisx, PlayState* play) {
     s32 pad;
     BgIceGeneric* this = (BgIceGeneric*)thisx;
 
+    BgIceGeneric_RemoveCoating(thisx);
     DynaPoly_DeleteBgActor(play, &play->colCtx.dyna, this->dyna.bgId);
 }
 
@@ -433,6 +445,11 @@ static s32 BgIceGeneric_RequestReset(BgIceGeneric* this, PlayState* play) {
 
     if (gHobResetAesthetics == HOB_RESET_CYLINDER) {
         BgIceGeneric_SpawnResetCylinder(this, play);
+    }
+
+    if ((gHobResetAesthetics == HOB_RESET_COATING) && (thisx->child == NULL)) {
+        Actor_SpawnAsChild(&play->actorCtx, thisx, play, ACTOR_MAGIC_WIND, thisx->world.pos.x,
+                           thisx->world.pos.y, thisx->world.pos.z, 0, 0, 0, MAGIC_WIND_COATING);
     }
     return true;
 }
@@ -988,6 +1005,7 @@ void BgIceGeneric_ResetRise(BgIceGeneric* this, PlayState* play) {
             this->resetOrbActive = false;
             thisx->flags &= ~ACTOR_FLAG_DRAW_CULLING_DISABLED;
         }
+        BgIceGeneric_RemoveCoating(thisx);
     }
 }
 

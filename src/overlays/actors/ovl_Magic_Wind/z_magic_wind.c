@@ -19,6 +19,7 @@
 #include "z_lib.h"
 #include "sys_matrix.h"
 #include "segmented_address.h"
+#include "overlays/actors/ovl_Bg_Ice_Generic/z_bg_ice_generic.h"
 
 #define FLAGS (ACTOR_FLAG_UPDATE_CULLING_DISABLED | ACTOR_FLAG_UPDATE_DURING_OCARINA)
 
@@ -46,6 +47,30 @@ ActorProfile Magic_Wind_Profile = {
 };
 
 #include "assets/overlays/ovl_Magic_Wind/ovl_Magic_Wind.c"
+
+// World-space shell: two units outside every face of a 120 x 120 x 60 block.
+#define COAT_VTX(x, y, z, s, t) { { { x, y, z }, 0, { s, t }, { 255, 255, 255, 255 } } }
+static Vtx sCoatingVtx[] = {
+    // Top
+    COAT_VTX( 62, 62,  62,    0, 2048), COAT_VTX( 62, 62, -62, 2048, 2048),
+    COAT_VTX(-62, 62, -62, 2048,    0), COAT_VTX(-62, 62,  62,    0,    0),
+    // Right
+    COAT_VTX( 62, -2, -62,    0, 1024), COAT_VTX( 62, 62, -62,    0,    0),
+    COAT_VTX( 62, 62,  62, 2048,    0), COAT_VTX( 62, -2,  62, 2048, 1024),
+    // Back
+    COAT_VTX(-62, -2, -62,    0, 1024), COAT_VTX(-62, 62, -62,    0,    0),
+    COAT_VTX( 62, 62, -62, 2048,    0), COAT_VTX( 62, -2, -62, 2048, 1024),
+    // Left
+    COAT_VTX(-62, -2,  62,    0, 1024), COAT_VTX(-62, 62,  62,    0,    0),
+    COAT_VTX(-62, 62, -62, 2048,    0), COAT_VTX(-62, -2, -62, 2048, 1024),
+    // Front
+    COAT_VTX( 62, -2,  62,    0, 1024), COAT_VTX( 62, 62,  62,    0,    0),
+    COAT_VTX(-62, 62,  62, 2048,    0), COAT_VTX(-62, -2,  62, 2048, 1024),
+    // Bottom
+    COAT_VTX(-62, -2,  62,    0, 2048), COAT_VTX(-62, -2, -62,    0,    0),
+    COAT_VTX( 62, -2, -62, 2048,    0), COAT_VTX( 62, -2,  62, 2048, 2048),
+};
+#undef COAT_VTX
 
 static u8 sAlphaUpdVals[] = {
     0x00, 0x03, 0x04, 0x07, 0x09, 0x0A, 0x0D, 0x0F, 0x11, 0x12, 0x15, 0x16, 0x19, 0x1B, 0x1C, 0x1F, 0x21, 0x23,
@@ -85,9 +110,41 @@ static void MagicWind_RoomReset(MagicWind* this, PlayState* play) {
     SkelCurve_Update(play, &this->skelCurve);
 }
 
+// Detach both references before either actor can be freed.
+static void MagicWind_DetachCoating(Actor* thisx) {
+    if ((thisx->parent != NULL) && (thisx->parent->child == thisx)) {
+        thisx->parent->child = NULL;
+    }
+    thisx->parent = NULL;
+}
+
+static void MagicWind_Coating(MagicWind* this, PlayState* play) {
+    Actor* thisx = &this->actor;
+    Actor* parent = thisx->parent;
+    u32 elapsed = play->gameplayFrames - this->resetStartFrame + 1;
+
+    if ((parent == NULL) || (parent->update == NULL) || (elapsed >= HOB_RESET_TOTAL_FRAMES)) {
+        MagicWind_DetachCoating(thisx);
+        Actor_Kill(thisx);
+        return;
+    }
+
+    this->resetAge = elapsed;
+    Math_Vec3f_Copy(&thisx->world.pos, &parent->world.pos);
+}
+
 void MagicWind_Init(Actor* thisx, PlayState* play) {
     MagicWind* this = (MagicWind*)thisx;
     Player* player = GET_PLAYER(play);
+
+    if (thisx->params == MAGIC_WIND_COATING) {
+        this->resetAge = 0;
+        this->resetStartFrame = play->gameplayFrames;
+        thisx->flags |= ACTOR_FLAG_DRAW_CULLING_DISABLED;
+        SkelCurve_Clear(&this->skelCurve);
+        MagicWind_SetupAction(this, MagicWind_Coating);
+        return;
+    }
 
     if (!SkelCurve_Init(play, &this->skelCurve, &sSkel, &sAnim)) {
         PRINTF(T("Magic_Wind_Actor_ct():コンストラクト失敗\n", "Magic_Wind_Actor_ct(): Construct failed\n"));
@@ -125,6 +182,11 @@ void MagicWind_Init(Actor* thisx, PlayState* play) {
 
 void MagicWind_Destroy(Actor* thisx, PlayState* play) {
     MagicWind* this = (MagicWind*)thisx;
+    if (thisx->params == MAGIC_WIND_COATING) {
+        MagicWind_DetachCoating(thisx);
+        return;
+    }
+
     SkelCurve_Destroy(play, &this->skelCurve);
     if (thisx->params != MAGIC_WIND_ROOM_RESET) {
         Magic_Reset(play);
@@ -189,7 +251,7 @@ void MagicWind_Shrink(MagicWind* this, PlayState* play) {
 void MagicWind_Update(Actor* thisx, PlayState* play) {
     MagicWind* this = (MagicWind*)thisx;
 
-    if (thisx->params == MAGIC_WIND_ROOM_RESET) {
+    if ((thisx->params == MAGIC_WIND_ROOM_RESET) || (thisx->params == MAGIC_WIND_COATING)) {
         this->actionFunc(this, play);
         return;
     }
@@ -332,13 +394,97 @@ static void MagicWind_DrawRoomReset(MagicWind* this, PlayState* play) {
     }
 }
 
+static u8 MagicWind_GetCoatingAlpha(MagicWind* this) {
+    f32 ratio = 1.0f;
+
+    if (this->resetAge < HOB_RESET_COATING_GROW_FRAMES) {
+        ratio = (f32)this->resetAge / HOB_RESET_COATING_GROW_FRAMES;
+    } else if (this->resetAge > HOB_RESET_TOTAL_FRAMES - HOB_RESET_COATING_FADE_FRAMES) {
+        ratio = (f32)(HOB_RESET_TOTAL_FRAMES - this->resetAge) / HOB_RESET_COATING_FADE_FRAMES;
+    }
+
+    return ratio * HOB_RESET_COATING_ALPHA;
+}
+
+static void MagicWind_DrawCoating(MagicWind* this, PlayState* play) {
+    Actor* parent = this->actor.parent;
+    BgIceGeneric* block;
+    GraphicsContext* gfxCtx = play->state.gfxCtx;
+    u8 alpha = MagicWind_GetCoatingAlpha(this);
+    u32 frame = play->gameplayFrames;
+    s32 i;
+
+    if ((parent == NULL) || (parent->update == NULL) || (alpha == 0)) {
+        return;
+    }
+
+    // A fast-falling block may be hidden while waiting for synchronized relocate.
+    // Hide its shell as well, using the same stopping depth as the block.
+    if (parent->id == ACTOR_BG_ICE_GENERIC) {
+        block = (BgIceGeneric*)parent;
+        if ((block->resetSinkTimer > 0) && (parent->world.pos.y <= block->targetPos.y - HOB_RESET_SINK_DEPTH)) {
+            return;
+        }
+    }
+
+    OPEN_DISPS(gfxCtx, __FILE__, __LINE__);
+
+    POLY_XLU_DISP = Gfx_SetupDL(POLY_XLU_DISP, SETUPDL_25);
+
+    // Read the parent's final position for this frame, including relocation.
+    Matrix_Push();
+    Matrix_Translate(parent->world.pos.x, parent->world.pos.y, parent->world.pos.z, MTXMODE_NEW);
+    MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, __FILE__, __LINE__);
+
+    gDPPipeSync(POLY_XLU_DISP++);
+    gDPSetCycleType(POLY_XLU_DISP++, G_CYC_2CYCLE);
+    gDPSetTextureLUT(POLY_XLU_DISP++, G_TT_NONE);
+    gDPSetPrimColor(POLY_XLU_DISP++, 0, 128, 225, 255, 190, alpha);
+    gDPSetEnvColor(POLY_XLU_DISP++, 100, 200, 0, 255);
+
+    // Both scrolling tiles read the same original 64 x 64 I8 Farore texture.
+    gDPLoadTextureBlock(POLY_XLU_DISP++, sTex, G_IM_FMT_I, G_IM_SIZ_8b, 64, 64, 0,
+                        G_TX_WRAP, G_TX_WRAP, 6, 6, G_TX_NOLOD, G_TX_NOLOD);
+    gDPTileSync(POLY_XLU_DISP++);
+    gDPSetTile(POLY_XLU_DISP++, G_IM_FMT_I, G_IM_SIZ_8b, 8, 0, 1, 0,
+               G_TX_WRAP, 6, 0, G_TX_WRAP, 6, 0);
+
+    gSPSegment(POLY_XLU_DISP++, 8,
+               Gfx_TwoTexScroll(gfxCtx, G_TX_RENDERTILE, (frame * 9) & 0xFF,
+                                0xFF - ((frame * 15) & 0xFF), 64, 64, 1,
+                                (frame * 15) & 0xFF, 0xFF - ((frame * 30) & 0xFF), 64, 64));
+    gSPDisplayList(POLY_XLU_DISP++, 0x08000000);
+
+    gDPPipeSync(POLY_XLU_DISP++);
+    gDPSetCombineLERP(POLY_XLU_DISP++,
+                      TEXEL0, TEXEL1, PRIM_LOD_FRAC, TEXEL1,
+                      TEXEL0, TEXEL1, PRIM_LOD_FRAC, TEXEL1,
+                      PRIMITIVE, ENVIRONMENT, COMBINED, ENVIRONMENT,
+                      COMBINED, 0, PRIMITIVE, 0);
+    gDPSetRenderMode(POLY_XLU_DISP++, G_RM_FOG_SHADE_A, G_RM_AA_ZB_XLU_SURF2);
+
+    gSPClearGeometryMode(POLY_XLU_DISP++, G_LIGHTING | G_TEXTURE_GEN | G_TEXTURE_GEN_LINEAR | G_CULL_FRONT);
+    gSPSetGeometryMode(POLY_XLU_DISP++, G_CULL_BACK | G_FOG);
+    gSPTexture(POLY_XLU_DISP++, 0xFFFF, 0xFFFF, 0, G_TX_RENDERTILE, G_ON);
+
+    gSPVertex(POLY_XLU_DISP++, sCoatingVtx, ARRAY_COUNT(sCoatingVtx), 0);
+    for (i = 0; i < ARRAY_COUNT(sCoatingVtx); i += 4) {
+        gSP2Triangles(POLY_XLU_DISP++, i, i + 1, i + 2, 0, i, i + 2, i + 3, 0);
+    }
+
+    Matrix_Pop();
+    CLOSE_DISPS(gfxCtx, __FILE__, __LINE__);
+}
+
 void MagicWind_Draw(Actor* thisx, PlayState* play) {
     GraphicsContext* gfxCtx = play->state.gfxCtx;
     MagicWind* this = (MagicWind*)thisx;
 
     OPEN_DISPS(gfxCtx, "../z_magic_wind.c", 661);
 
-    if (thisx->params == MAGIC_WIND_ROOM_RESET) {
+    if (thisx->params == MAGIC_WIND_COATING) {
+        MagicWind_DrawCoating(this, play);
+    } else if (thisx->params == MAGIC_WIND_ROOM_RESET) {
         POLY_XLU_DISP = Gfx_SetupDL(POLY_XLU_DISP, SETUPDL_25);
         MagicWind_DrawRoomReset(this, play);
     } else if (this->actionFunc != MagicWind_WaitForTimer) {
