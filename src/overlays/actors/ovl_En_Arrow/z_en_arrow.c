@@ -12,6 +12,7 @@
 #include "gfx_setupdl.h"
 #include "hob_reset.h"
 #include "ichain.h"
+#include "rand.h"
 #include "regs.h"
 #include "sfx.h"
 #include "sys_math.h"
