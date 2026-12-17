@@ -654,6 +654,13 @@ HobLocomotionScheme gHobLocomotionScheme = HOB_LOCOMOTION_STEERING;
 s32 gHobLocomotionBody = true;
 s32 gHobLocomotionFootsteps = true;
 s32 gHobLocomotionHeadBob = 100;
+s32 gHobLocomotionHeadLook = 100;
+s32 gHobHeadLookMode;
+s32 gHobHeadLookCalibrated;
+s16 gHobHeadLookTargetPitch;
+s16 gHobHeadLookTargetYaw;
+s16 gHobHeadLookPitch;
+s16 gHobHeadLookYaw;
 s32 gHobFpStrafeActive = false;
 // 0: no sample, 1: provisional drawn pose, 2: neutral idle sample.
 s32 gHobNeutralEyeValid = 0;
@@ -702,7 +709,7 @@ static const char* sHobLocomotionNames[] = {
     "Free Strafe", "Steering + Z-Strafe",
 };
 static const char* sHobLocomotionRows[] = {
-    "Scheme", "Body Animations", "Footstep SFX", "Natural Head Bob",
+    "Scheme", "Body Animations", "Footstep SFX", "Natural Head Bob", "Natural Head Look",
 };
 // END NEW
 
@@ -1005,10 +1012,10 @@ static void HobDebug_Update(PlayState* play) {
             break;
         case HOB_DEBUG_LOCOMOTION_LAB:
             if (input->press.button & BTN_DUP) {
-                sHobLocomotionRow = (sHobLocomotionRow + 3) % 4;
+                sHobLocomotionRow = (sHobLocomotionRow + 4) % 5;
             }
             if (input->press.button & BTN_DDOWN) {
-                sHobLocomotionRow = (sHobLocomotionRow + 1) % 4;
+                sHobLocomotionRow = (sHobLocomotionRow + 1) % 5;
             }
             if (input->press.button & (BTN_DLEFT | BTN_DRIGHT)) {
                 switch (sHobLocomotionRow) {
@@ -1024,6 +1031,10 @@ static void HobDebug_Update(PlayState* play) {
                         break;
                     case 3:
                         gHobLocomotionHeadBob = CLAMP(gHobLocomotionHeadBob +
+                            ((input->press.button & BTN_DLEFT) ? -5 : 5), 0, 100);
+                        break;
+                    case 4:
+                        gHobLocomotionHeadLook = CLAMP(gHobLocomotionHeadLook +
                             ((input->press.button & BTN_DLEFT) ? -5 : 5), 0, 100);
                         break;
                 }
@@ -1249,7 +1260,7 @@ void HobDebug_Draw(GfxPrint* printer) {
             GfxPrint_SetPos(printer, 3, 8);
             GfxPrint_SetColor(printer, 100, 220, 255, 255);
             GfxPrint_Printf(printer, "First Person Locomotion");
-            for (i = 0; i < 4; i++) {
+            for (i = 0; i < 5; i++) {
                 const char* value;
                 if (i == 0) {
                     value = sHobLocomotionNames[gHobLocomotionScheme];
@@ -1263,9 +1274,9 @@ void HobDebug_Draw(GfxPrint* printer) {
                 } else {
                     GfxPrint_SetColor(printer, 255, 255, 255, 255);
                 }
-                if (i == 3) {
+                if (i >= 3) {
                     GfxPrint_Printf(printer, "%s %s: %d%%", i == sHobLocomotionRow ? ">" : " ",
-                                    sHobLocomotionRows[i], gHobLocomotionHeadBob);
+                                    sHobLocomotionRows[i], i == 3 ? gHobLocomotionHeadBob : gHobLocomotionHeadLook);
                 } else {
                     GfxPrint_Printf(printer, "%s %s: %s", i == sHobLocomotionRow ? ">" : " ",
                                     sHobLocomotionRows[i], value);
@@ -1279,7 +1290,7 @@ void HobDebug_Draw(GfxPrint* printer) {
             GfxPrint_SetPos(printer, 3, 22);
             GfxPrint_Printf(printer, "Z held: free strafe");
             GfxPrint_SetPos(printer, 3, 23);
-            GfxPrint_Printf(printer, "L: center pitch");
+            GfxPrint_Printf(printer, "Z release: center pitch");
             break;
         // END NEW
 

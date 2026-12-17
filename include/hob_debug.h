@@ -58,6 +58,15 @@ extern HobLocomotionScheme gHobLocomotionScheme;
 extern s32 gHobLocomotionBody;
 extern s32 gHobLocomotionFootsteps;
 extern s32 gHobLocomotionHeadBob; // percentage, 0-100
+extern s32 gHobLocomotionHeadLook; // percentage, 0-100
+
+// Camera-only head animation sample. Mode: 0 off, 1 neutral, 2 fidget.
+extern s32 gHobHeadLookMode;
+extern s32 gHobHeadLookCalibrated;
+extern s16 gHobHeadLookTargetPitch;
+extern s16 gHobHeadLookTargetYaw;
+extern s16 gHobHeadLookPitch;
+extern s16 gHobHeadLookYaw;
 extern s32 gHobFpStrafeActive;
 extern s32 gHobNeutralEyeValid;
 extern f32 gHobNeutralEyeX;

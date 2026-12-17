@@ -12,6 +12,7 @@
 #include "player.h"
 #include "save.h"
 #include "skin_matrix.h"
+#include "hob_debug.h"
 
 #include "assets/objects/gameplay_keep/gameplay_keep.h"
 #include "assets/objects/object_link_boy/object_link_boy.h"
@@ -1637,6 +1638,46 @@ void Player_DrawHookshotReticle(PlayState* play, Player* this, f32 arg2) {
 // Coordinates of the player focus position, in the head limb's own model space.
 Vec3f sPlayerFocusOffsetFromHead = { 1100.0f, -700.0f, 0.0f };
 
+// NEW: calibrate the head's local forward vector against the player-controlled
+// view in ordinary idle. Freeze that reference during a fidget. The actual
+// head matrix includes the skeleton's waist, upper body and head rotations.
+static Vec3f sHobNeutralHeadForward;
+
+static void HobHeadLook_Sample(Player* this) {
+    MtxF m;
+    Vec3f forward;
+    Vec3f origin = { 0.0f, 0.0f, 0.0f };
+    s16 pitch = this->actor.focus.rot.x;
+    s16 yaw = this->actor.focus.rot.y;
+    f32 cosPitch = Math_CosS(pitch);
+
+    Matrix_Get(&m);
+    if (gHobHeadLookMode == 1) {
+        forward.x = Math_SinS(yaw) * cosPitch;
+        forward.y = -Math_SinS(pitch);
+        forward.z = Math_CosS(yaw) * cosPitch;
+
+        // Transpose of the rotational basis maps world forward into head space.
+        // Link's uniform model scale does not affect the resulting direction.
+        sHobNeutralHeadForward.x = m.xx * forward.x + m.yx * forward.y + m.zx * forward.z;
+        sHobNeutralHeadForward.y = m.xy * forward.x + m.yy * forward.y + m.zy * forward.z;
+        sHobNeutralHeadForward.z = m.xz * forward.x + m.yz * forward.y + m.zz * forward.z;
+        gHobHeadLookCalibrated = true;
+    } else if ((gHobHeadLookMode == 2) && gHobHeadLookCalibrated) {
+        // Transform the calibrated direction, without the head translation.
+        forward.x = m.xx * sHobNeutralHeadForward.x + m.xy * sHobNeutralHeadForward.y +
+                    m.xz * sHobNeutralHeadForward.z;
+        forward.y = m.yx * sHobNeutralHeadForward.x + m.yy * sHobNeutralHeadForward.y +
+                    m.yz * sHobNeutralHeadForward.z;
+        forward.z = m.zx * sHobNeutralHeadForward.x + m.zy * sHobNeutralHeadForward.y +
+                    m.zz * sHobNeutralHeadForward.z;
+
+        gHobHeadLookTargetYaw = (s16)(Math_Vec3f_Yaw(&origin, &forward) - yaw);
+        gHobHeadLookTargetPitch = (s16)(Math_Vec3f_Pitch(&origin, &forward) - pitch);
+    }
+}
+// END NEW
+
 f32 sMeleeWeaponLengths[] = {
     0.0f,    // not a melee weapon
     4000.0f, // Master Sword
@@ -1882,6 +1923,11 @@ void Player_PostLimbDrawGameplay(PlayState* play, s32 limbIndex, Gfx** dList, Ve
             }
         } else if (limbIndex == PLAYER_LIMB_HEAD) {
             Matrix_MultVec3f(&sPlayerFocusOffsetFromHead, &this->actor.focus.pos);
+            // NEW: skip other actors and reflected draws.
+            if ((this == GET_PLAYER(play)) && (this->actor.scale.y > 0.0f) && gHobHeadLookMode) {
+                HobHeadLook_Sample(this);
+            }
+            // END NEW
         } else {
             // Position of Link's foot, in the foot limb's own model space.
             static Vec3f sLeftRightFootLimbModelFootPos[] = {

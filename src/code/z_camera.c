@@ -4425,6 +4425,18 @@ s32 Camera_Subj3(Camera* camera) {
     }
     // END NEW
 
+    // NEW: add idle head rotation to the camera, never to actor.focus.
+    if (gHobLocomotionHeadLook && HobInput_UsesDpadItems() &&
+        (camera->camId == CAM_ID_MAIN) && (camera->mode == CAM_MODE_FIRST_PERSON) &&
+        (camera->player == GET_PLAYER(camera->play)) && (camera->player->unk_6AD == 1)) {
+        f32 weight = gHobLocomotionHeadLook * 0.01f;
+        s32 pitch = sp60.rot.x + (s16)(gHobHeadLookPitch * weight);
+
+        sp60.rot.x = CLAMP(pitch, -0x3F00, 0x3F00);
+        sp60.rot.y += (s16)(gHobHeadLookYaw * weight);
+    }
+    // END NEW
+
     if (camera->play->view.unk_124 == 0) {
         camera->play->view.unk_124 = camera->camId | 0x50;
         return true;
