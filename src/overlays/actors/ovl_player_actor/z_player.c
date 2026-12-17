@@ -388,6 +388,21 @@ static Input* sControlInput;
 // NEW: physical camera input, captured before gameplay translation.
 static u16 sHobCameraHeld;
 static u16 sHobCameraPress;
+static s32 sHobCameraBoost;
+static s32 sHobLookUpdated;
+static s32 sHobLookMode;
+static s32 sHobLookFrames;
+static s32 sHobLookBoostFrames;
+static f32 sHobLookPitchDir;
+static f32 sHobLookYawDir;
+
+static void Player_HobResetLook(void) {
+    sHobLookMode = 0;
+    sHobLookFrames = 0;
+    sHobLookBoostFrames = 0;
+    sHobLookPitchDir = 0.0f;
+    sHobLookYawDir = 0.0f;
+}
 // END NEW
 
 #pragma increment_block_number "gc-eu:192 gc-eu-mq:192 gc-jp:192 gc-jp-ce:192 gc-jp-mq:192 gc-us:192 gc-us-mq:192" \
@@ -12644,6 +12659,8 @@ void Player_Update(Actor* thisx, PlayState* play) {
     if (this == GET_PLAYER(play)) {
         sHobCameraHeld = 0;
         sHobCameraPress = 0;
+        sHobCameraBoost = false;
+        sHobLookUpdated = false;
     }
     // END NEW
 
@@ -12700,6 +12717,16 @@ void Player_Update(Actor* thisx, PlayState* play) {
                 sHobCameraPress = HobInput_GetCameraButtons(input.press.button);
             }
             HobInput_Remap(&input);
+
+            // R belongs to the camera while inspecting or aiming, not to the shield.
+            if (Player_HobUsesCameraControls(this, play) &&
+                ((this->unk_6AD == 1) || (this->unk_6AD == 2))) {
+                sHobCameraBoost = (gHobDebugMode == HOB_DEBUG_NONE) && (input.cur.button & BTN_R);
+                input.cur.button &= ~BTN_R;
+                input.prev.button &= ~BTN_R;
+                input.press.button &= ~BTN_R;
+                input.rel.button &= ~BTN_R;
+            }
         }
         // END NEW
 
@@ -12735,6 +12762,11 @@ void Player_Update(Actor* thisx, PlayState* play) {
 #if DEBUG_FEATURES
 skip_update:;
 #endif
+    // NEW: discard acceleration when leaving look mode or skipping its update.
+    if ((this == GET_PLAYER(play)) && (!sHobLookUpdated || (this->unk_6AD != sHobLookMode))) {
+        Player_HobResetLook();
+    }
+    // END NEW
     {
         s32 pad;
 
@@ -12975,33 +13007,85 @@ void Player_Destroy(Actor* thisx, PlayState* play) {
     gSaveContext.save.linkAge = play->linkAgeOnLoad;
 }
 
-// NEW: fixed angular increments, independent of stick deflection.
-// Binary angles: 65536 units per revolution.
-#define HOB_FREE_LOOK_STEP 546
-#define HOB_AIM_LOOK_STEP 256
+// NEW: shared digital free look and weapon aiming.
+// Binary angles: 65536 units per revolution; values are per 20 Hz gameplay update.
+#define HOB_LOOK_START_STEP 137.0f
+#define HOB_LOOK_NORMAL_STEP 546.0f
+#define HOB_LOOK_BOOST_STEP 1092.0f
+#define HOB_LOOK_ACCEL_FRAMES 4
+#define HOB_LOOK_DIRECTION_BLEND 0.5f
+#define HOB_LOOK_DIAGONAL_SCALE 0.70710678f
 #define HOB_FREE_LOOK_PITCH_LIMIT 14564
 
 static void Player_HobUpdateLook(Player* this, s32 weaponAim) {
     u16 buttons = (sControlInput->cur.button & BTN_L) ? 0 : sHobCameraHeld;
-    s32 step = weaponAim ? HOB_AIM_LOOK_STEP : HOB_FREE_LOOK_STEP;
+    f32 pitchDir = ((buttons & BTN_CDOWN) != 0) - ((buttons & BTN_CUP) != 0);
+    f32 yawDir = ((buttons & BTN_CLEFT) != 0) - ((buttons & BTN_CRIGHT) != 0);
+    f32 directionLength;
+    f32 speed;
+    f32 ramp;
+    f32 boostRamp;
     s32 pitchLimit = weaponAim ? ((this->stateFlags1 & PLAYER_STATE1_23) ? 3500 : 14000)
                                : HOB_FREE_LOOK_PITCH_LIMIT;
-    s32 pitch = this->actor.focus.rot.x;
-    s32 yawStep = 0;
+    s32 pitch;
+    s32 yawStep;
     s32 relativeYaw;
 
-    if (buttons & BTN_CUP) {
-        pitch -= step;
+    if (sHobLookUpdated) {
+        return;
     }
-    if (buttons & BTN_CDOWN) {
-        pitch += step;
+    sHobLookUpdated = true;
+
+    if (sHobLookMode != this->unk_6AD) {
+        Player_HobResetLook();
+        sHobLookMode = this->unk_6AD;
     }
-    if (buttons & BTN_CLEFT) {
-        yawStep += step;
+
+    // Stop immediately on release (or opposing directions); never recenter the view.
+    if ((pitchDir == 0.0f) && (yawDir == 0.0f)) {
+        Player_HobResetLook();
+        return;
     }
-    if (buttons & BTN_CRIGHT) {
-        yawStep -= step;
+
+    if ((pitchDir != 0.0f) && (yawDir != 0.0f)) {
+        pitchDir *= HOB_LOOK_DIAGONAL_SCALE;
+        yawDir *= HOB_LOOK_DIAGONAL_SCALE;
     }
+
+    // Blend adjacent directions, but respond immediately to a deliberate reversal.
+    if ((sHobLookFrames == 0) ||
+        ((sHobLookPitchDir * pitchDir + sHobLookYawDir * yawDir) < 0.0f)) {
+        sHobLookPitchDir = pitchDir;
+        sHobLookYawDir = yawDir;
+    } else {
+        sHobLookPitchDir += (pitchDir - sHobLookPitchDir) * HOB_LOOK_DIRECTION_BLEND;
+        sHobLookYawDir += (yawDir - sHobLookYawDir) * HOB_LOOK_DIRECTION_BLEND;
+        directionLength = sqrtf(SQ(sHobLookPitchDir) + SQ(sHobLookYawDir));
+        if (directionLength > 0.0f) {
+            sHobLookPitchDir /= directionLength;
+            sHobLookYawDir /= directionLength;
+        }
+    }
+
+    if (sHobCameraBoost) {
+        if (sHobLookBoostFrames < HOB_LOOK_ACCEL_FRAMES) {
+            sHobLookBoostFrames++;
+        }
+    } else if (sHobLookBoostFrames > 0) {
+        sHobLookBoostFrames--;
+    }
+
+    ramp = (f32)sHobLookFrames / HOB_LOOK_ACCEL_FRAMES;
+    boostRamp = (f32)sHobLookBoostFrames / HOB_LOOK_ACCEL_FRAMES;
+    speed = HOB_LOOK_START_STEP + ramp * (HOB_LOOK_NORMAL_STEP - HOB_LOOK_START_STEP +
+                                         boostRamp * (HOB_LOOK_BOOST_STEP - HOB_LOOK_NORMAL_STEP));
+
+    if (sHobLookFrames < HOB_LOOK_ACCEL_FRAMES) {
+        sHobLookFrames++;
+    }
+
+    pitch = this->actor.focus.rot.x + (s32)(sHobLookPitchDir * speed);
+    yawStep = (s32)(sHobLookYawDir * speed);
 
     this->actor.focus.rot.x = CLAMP(pitch, -pitchLimit, pitchLimit);
     if (weaponAim) {
@@ -13161,7 +13245,8 @@ void Player_Action_8084B1D8(Player* this, PlayState* play) {
         Player_UpdateHostileLockOn(this) || (this->focusActor != NULL) ||
         (func_8083AD4C(play, this) == CAM_MODE_NORMAL) ||
         (((this->unk_6AD == 2) &&
-          (CHECK_BTN_ANY(sControlInput->press.button, BTN_A | BTN_B | BTN_R) || Player_FriendlyLockOnOrParallel(this) ||
+          (CHECK_BTN_ANY(sControlInput->press.button, BTN_A | BTN_B | (hobCameraControls ? 0 : BTN_R)) ||
+           Player_FriendlyLockOnOrParallel(this) ||
            (!func_8002DD78(this) && !func_808334B4(this)))) ||
          ((this->unk_6AD == 1) &&
           (hobCameraControls ? Player_HobPerspectivePressed(BTN_CDOWN)
