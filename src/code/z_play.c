@@ -848,6 +848,15 @@ void HobInput_Remap(Input* input) {
 }
 // END NEW
 
+// NEW: use the same debug reservations for individual gameplay consumers.
+u16 HobInput_GetGameplayPress(const Input* input) {
+    Input mappedInput = *input;
+
+    HobInput_Remap(&mappedInput);
+    return mappedInput.press.button;
+}
+// END NEW
+
 static void HobDebug_Update(PlayState* play) {
     Input* input = &play->state.input[0];
     u16 consumedButtons = 0;
@@ -1747,7 +1756,9 @@ void Play_Update(PlayState* this) {
             PLAY_LOG(3677);
 
             if (this->viewpoint != VIEWPOINT_NONE) {
-                if (CHECK_BTN_ALL(input[0].press.button, BTN_CUP)) {
+                // NEW: scene viewpoint follows the selected gameplay scheme.
+                if (CHECK_BTN_ALL(HobInput_GetGameplayPress(&input[0]), BTN_CUP)) {
+                    // END NEW
                     if (IS_PAUSED(&this->pauseCtx)) {
                         PRINTF(VT_FGCOL(CYAN) T("カレイドスコープ中につき視点変更を禁止しております\n",
                                                 "Changing viewpoint is prohibited due to the kaleidoscope\n") VT_RST);

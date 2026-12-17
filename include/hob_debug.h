@@ -47,6 +47,10 @@ u16 HobInput_RemapButtons(u16 buttons);
 void HobInput_Remap(Input* input);
 // END NEW
 
+// NEW
+u16 HobInput_GetGameplayPress(const Input* input);
+// END NEW
+
 void HobRoomReset_NotifyAccepted(void);
 
 void HobDebug_Draw(GfxPrint* printer);

@@ -12,6 +12,7 @@
 #include "play_state.h"
 #include "save.h"
 #include "debug.h"
+#include "hob_debug.h"
 
 #include "assets/textures/parameter_static/parameter_static.h"
 
@@ -424,13 +425,17 @@ void KaleidoScope_DrawItemSelect(PlayState* play) {
 
                 if (!IS_INV_EDITOR_ACTIVE && (pauseCtx->debugState == PAUSE_DEBUG_STATE_CLOSED) &&
                     (pauseCtx->state == PAUSE_STATE_MAIN) && (pauseCtx->mainState == PAUSE_MAIN_STATE_IDLE)) {
-                    if (CHECK_BTN_ANY(input->press.button, BTN_CLEFT | BTN_CDOWN | BTN_CRIGHT)) {
+                    // NEW: route equipping only; the Inventory Editor keeps physical input.
+                    u16 equipButtons = HobInput_GetGameplayPress(input);
+                    // END NEW
+
+                    if (CHECK_BTN_ANY(equipButtons, BTN_CLEFT | BTN_CDOWN | BTN_CRIGHT)) {
                         if (CHECK_AGE_REQ_SLOT(cursorSlot) && (cursorItem != ITEM_SOLD_OUT)) {
-                            if (CHECK_BTN_ALL(input->press.button, BTN_CLEFT)) {
+                            if (CHECK_BTN_ALL(equipButtons, BTN_CLEFT)) {
                                 pauseCtx->equipTargetCBtn = 0;
-                            } else if (CHECK_BTN_ALL(input->press.button, BTN_CDOWN)) {
+                            } else if (CHECK_BTN_ALL(equipButtons, BTN_CDOWN)) {
                                 pauseCtx->equipTargetCBtn = 1;
-                            } else if (CHECK_BTN_ALL(input->press.button, BTN_CRIGHT)) {
+                            } else if (CHECK_BTN_ALL(equipButtons, BTN_CRIGHT)) {
                                 pauseCtx->equipTargetCBtn = 2;
                             }
 

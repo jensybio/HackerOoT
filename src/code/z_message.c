@@ -25,6 +25,7 @@
 #include "play_state.h"
 #include "player.h"
 #include "save.h"
+#include "hob_debug.h"
 
 #include "assets/textures/parameter_static/parameter_static.h"
 
@@ -418,22 +419,40 @@ void Message_UpdateOcarinaMemoryGame(PlayState* play) {
     Message_ResetOcarinaNoteState();
 }
 
-u8 Message_ShouldAdvance(PlayState* play) {
+// NEW
+static u16 Message_GetAdvanceButtons(PlayState* play) {
     Input* input = &play->state.input[0];
+    MessageContext* msgCtx = &play->msgCtx;
 
-    if (CHECK_BTN_ALL(input->press.button, BTN_A) || CHECK_BTN_ALL(input->press.button, BTN_B) ||
-        CHECK_BTN_ALL(input->press.button, BTN_CUP)) {
+    // Keep the original controls in Ocarina sessions and song confirmation.
+    if (((msgCtx->msgMode >= MSGMODE_OCARINA_STARTING) &&
+         (msgCtx->msgMode < MSGMODE_TEXT_AWAIT_NEXT)) ||
+        ((msgCtx->msgMode == MSGMODE_TEXT_DONE) &&
+         (msgCtx->textboxEndType == TEXTBOX_ENDTYPE_2_CHOICE) &&
+         (msgCtx->ocarinaMode == OCARINA_MODE_01))) {
+        return input->press.button;
+    }
+
+    return HobInput_GetGameplayPress(input);
+}
+// END NEW
+
+u8 Message_ShouldAdvance(PlayState* play) {
+    u16 buttons = Message_GetAdvanceButtons(play);
+
+    if (CHECK_BTN_ALL(buttons, BTN_A) || CHECK_BTN_ALL(buttons, BTN_B) ||
+        CHECK_BTN_ALL(buttons, BTN_CUP)) {
         SFX_PLAY_CENTERED(NA_SE_SY_MESSAGE_PASS);
     }
-    return CHECK_BTN_ALL(input->press.button, BTN_A) || CHECK_BTN_ALL(input->press.button, BTN_B) ||
-           CHECK_BTN_ALL(input->press.button, BTN_CUP);
+    return CHECK_BTN_ALL(buttons, BTN_A) || CHECK_BTN_ALL(buttons, BTN_B) ||
+           CHECK_BTN_ALL(buttons, BTN_CUP);
 }
 
 u8 Message_ShouldAdvanceSilent(PlayState* play) {
-    Input* input = &play->state.input[0];
+    u16 buttons = Message_GetAdvanceButtons(play);
 
-    return CHECK_BTN_ALL(input->press.button, BTN_A) || CHECK_BTN_ALL(input->press.button, BTN_B) ||
-           CHECK_BTN_ALL(input->press.button, BTN_CUP);
+    return CHECK_BTN_ALL(buttons, BTN_A) || CHECK_BTN_ALL(buttons, BTN_B) ||
+           CHECK_BTN_ALL(buttons, BTN_CUP);
 }
 
 /**

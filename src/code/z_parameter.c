@@ -26,6 +26,7 @@
 #include "player.h"
 #include "save.h"
 #include "debug.h"
+#include "hob_debug.h"
 
 #include "assets/textures/parameter_static/parameter_static.h"
 #include "assets/textures/do_action_static/do_action_static.h"
@@ -3195,6 +3196,11 @@ void Interface_DrawItemButtons(PlayState* play) {
     Player* player = GET_PLAYER(play);
     PauseContext* pauseCtx = &play->pauseCtx;
     s16 temp; // Used as both an alpha value and a button index
+    // NEW: keep the original textures/positions, tint item and Navi buttons in D-pad mode.
+    s16 cButtonR = gHobControllerScheme == HOB_CONTROLLER_EXPERIMENTAL_A ? 160 : R_C_BTN_COLOR(0);
+    s16 cButtonG = gHobControllerScheme == HOB_CONTROLLER_EXPERIMENTAL_A ? 160 : R_C_BTN_COLOR(1);
+    s16 cButtonB = gHobControllerScheme == HOB_CONTROLLER_EXPERIMENTAL_A ? 160 : R_C_BTN_COLOR(2);
+    // END NEW
 #if OOT_PAL
     s16 texCoordScale;
     s16 width;
@@ -3215,7 +3221,7 @@ void Interface_DrawItemButtons(PlayState* play) {
 
     // C-Left Button Color & Texture
     gDPPipeSync(OVERLAY_DISP++);
-    gDPSetPrimColor(OVERLAY_DISP++, 0, 0, R_C_BTN_COLOR(0), R_C_BTN_COLOR(1), R_C_BTN_COLOR(2),
+    gDPSetPrimColor(OVERLAY_DISP++, 0, 0, cButtonR, cButtonG, cButtonB,
                     interfaceCtx->cLeftAlpha);
     gSPTextureRectangle(OVERLAY_DISP++, WIDE_INCR((R_ITEM_BTN_X(1) << 2), WIDE_CLEFT_SHIFT), R_ITEM_BTN_Y(1) << 2,
                         WIDE_INCR(((R_ITEM_BTN_X(1) + R_ITEM_BTN_WIDTH(1)) << 2), WIDE_CLEFT_SHIFT - 29),
@@ -3223,7 +3229,7 @@ void Interface_DrawItemButtons(PlayState* play) {
                         WIDE_DIV(R_ITEM_BTN_DD(1), WIDE_GET_RATIO) << 1, R_ITEM_BTN_DD(1) << 1);
 
     // C-Down Button Color & Texture
-    gDPSetPrimColor(OVERLAY_DISP++, 0, 0, R_C_BTN_COLOR(0), R_C_BTN_COLOR(1), R_C_BTN_COLOR(2),
+    gDPSetPrimColor(OVERLAY_DISP++, 0, 0, cButtonR, cButtonG, cButtonB,
                     interfaceCtx->cDownAlpha);
     gSPTextureRectangle(OVERLAY_DISP++, WIDE_INCR((R_ITEM_BTN_X(2) << 2), WIDE_CDOWN_SHIFT), R_ITEM_BTN_Y(2) << 2,
                         WIDE_INCR(((R_ITEM_BTN_X(2) + R_ITEM_BTN_WIDTH(2)) << 2), WIDE_CDOWN_SHIFT - 29),
@@ -3231,7 +3237,7 @@ void Interface_DrawItemButtons(PlayState* play) {
                         WIDE_DIV(R_ITEM_BTN_DD(2), WIDE_GET_RATIO) << 1, R_ITEM_BTN_DD(2) << 1);
 
     // C-Right Button Color & Texture
-    gDPSetPrimColor(OVERLAY_DISP++, 0, 0, R_C_BTN_COLOR(0), R_C_BTN_COLOR(1), R_C_BTN_COLOR(2),
+    gDPSetPrimColor(OVERLAY_DISP++, 0, 0, cButtonR, cButtonG, cButtonB,
                     interfaceCtx->cRightAlpha);
     gSPTextureRectangle(OVERLAY_DISP++, WIDE_INCR((R_ITEM_BTN_X(3) << 2), WIDE_CRIGHT_SHIFT), R_ITEM_BTN_Y(3) << 2,
                         WIDE_INCR(((R_ITEM_BTN_X(3) + R_ITEM_BTN_WIDTH(3)) << 2), WIDE_CRIGHT_SHIFT - 29),
@@ -3315,7 +3321,7 @@ void Interface_DrawItemButtons(PlayState* play) {
                 temp = interfaceCtx->healthAlpha;
             }
 
-            gDPSetPrimColor(OVERLAY_DISP++, 0, 0, R_C_BTN_COLOR(0), R_C_BTN_COLOR(1), R_C_BTN_COLOR(2), temp);
+            gDPSetPrimColor(OVERLAY_DISP++, 0, 0, cButtonR, cButtonG, cButtonB, temp);
             gDPSetCombineMode(OVERLAY_DISP++, G_CC_MODULATEIA_PRIM, G_CC_MODULATEIA_PRIM);
             gSPTextureRectangle(OVERLAY_DISP++, WIDE_INCR((R_C_UP_BTN_X << 2), WIDE_CUP_SHIFT - 5), R_C_UP_BTN_Y << 2,
                                 WIDE_INCR(((R_C_UP_BTN_X + 16) << 2), WIDE_CUP_SHIFT - 20), (R_C_UP_BTN_Y + 16) << 2,
@@ -3357,13 +3363,13 @@ void Interface_DrawItemButtons(PlayState* play) {
     for (temp = 1; temp < 4; temp++) {
         if (gSaveContext.save.info.equips.buttonItems[temp] > 0xF0) {
             if (temp == 1) {
-                gDPSetPrimColor(OVERLAY_DISP++, 0, 0, R_C_BTN_COLOR(0), R_C_BTN_COLOR(1), R_C_BTN_COLOR(2),
+                gDPSetPrimColor(OVERLAY_DISP++, 0, 0, cButtonR, cButtonG, cButtonB,
                                 interfaceCtx->cLeftAlpha);
             } else if (temp == 2) {
-                gDPSetPrimColor(OVERLAY_DISP++, 0, 0, R_C_BTN_COLOR(0), R_C_BTN_COLOR(1), R_C_BTN_COLOR(2),
+                gDPSetPrimColor(OVERLAY_DISP++, 0, 0, cButtonR, cButtonG, cButtonB,
                                 interfaceCtx->cDownAlpha);
             } else {
-                gDPSetPrimColor(OVERLAY_DISP++, 0, 0, R_C_BTN_COLOR(0), R_C_BTN_COLOR(1), R_C_BTN_COLOR(2),
+                gDPSetPrimColor(OVERLAY_DISP++, 0, 0, cButtonR, cButtonG, cButtonB,
                                 interfaceCtx->cRightAlpha);
             }
 
