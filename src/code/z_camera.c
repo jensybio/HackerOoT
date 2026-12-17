@@ -4406,6 +4406,14 @@ s32 Camera_Subj3(Camera* camera) {
     sp60 = Actor_GetFocus(&camera->player->actor);
     playerHeight = Player_GetHeight(camera->player);
 
+    // NEW: gameplay-based perspective owns look angles, not player focus.
+    if (gHobFirstPersonActive && (camera->camId == CAM_ID_MAIN) &&
+        (camera->player == GET_PLAYER(camera->play)) && (camera->player->unk_6AD == 0)) {
+        sp60.rot.x = gHobFirstPersonPitch;
+        sp60.rot.y = gHobFirstPersonYaw;
+    }
+    // END NEW
+
     // NEW: blend actual head-limb motion against a measured standing focus.
     // At 100% this leaves the original camera path untouched.
     if ((gHobLocomotionHeadBob < 100) && gHobNeutralEyeValid && HobInput_UsesDpadItems() &&
@@ -8118,6 +8126,14 @@ Vec3s Camera_Update(Camera* camera) {
 
     player = camera->play->cameraPtrs[CAM_ID_MAIN]->player;
 
+    // NEW: relinquish ownership even on the camera's early-return paths.
+    if ((camera->camId == CAM_ID_MAIN) && gHobFirstPersonActive &&
+        ((camera->status != CAM_STAT_ACTIVE) || (camera->play->activeCamId != CAM_ID_MAIN) ||
+         (camera->play->transitionMode != TRANS_MODE_OFF) || (camera->play->csCtx.state != CS_STATE_IDLE))) {
+        gHobFirstPersonActive = false;
+    }
+    // END NEW
+
     if (ENABLE_DEBUG_CAM_UPDATE) {
         PRINTF("camera: in %x\n", camera);
     }
@@ -8219,6 +8235,17 @@ Vec3s Camera_Update(Camera* camera) {
                sCameraSettings[camera->setting].cameraModes[camera->mode].funcIdx, camera->stateFlags);
     }
 
+    // NEW: a scene/water/bg setting can change after Player_Update. Only
+    // advertise active gameplay first person if the actual camera uses Subj3.
+    if (camera->camId == CAM_ID_MAIN && gHobFirstPersonActive &&
+        (!gHobGameplayPerspective || !gHobFirstPersonRequested ||
+         (camera->status != CAM_STAT_ACTIVE) || (camera->play->activeCamId != CAM_ID_MAIN) ||
+         (camera->player != GET_PLAYER(camera->play)) || (camera->player->unk_6AD != 0) ||
+         (camera->mode != CAM_MODE_FIRST_PERSON) || (sOOBTimer >= 200) ||
+         (sCameraSettings[camera->setting].cameraModes[camera->mode].funcIdx != CAM_FUNC_SUBJ3))) {
+        gHobFirstPersonActive = false;
+    }
+    // END NEW
     if (sOOBTimer < 200) {
         sCameraFunctions[sCameraSettings[camera->setting].cameraModes[camera->mode].funcIdx](camera);
     } else if (camera->player != NULL) {
@@ -8342,6 +8369,15 @@ Vec3s Camera_Update(Camera* camera) {
         camera->inputDir.y = eyeAtAngle.yaw;
         camera->inputDir.z = 0;
     }
+
+    // NEW: native movement uses the intentional view direction, even while
+    // the camera is interpolating into first person.
+    if (gHobFirstPersonActive && (camera->camId == CAM_ID_MAIN)) {
+        camera->inputDir.x = -gHobFirstPersonPitch;
+        camera->inputDir.y = gHobFirstPersonYaw;
+        camera->inputDir.z = 0;
+    }
+    // END NEW
 
     if (PREG(81)) {
         PRINTF("dir  (%d) %d(%f) %d(%f) 0(0) \n", sUpdateCameraDirection, camera->inputDir.x,
@@ -8608,6 +8644,13 @@ s32 Camera_CheckValidMode(Camera* camera, s16 mode) {
         return mode | 0x80000000;
     }
 }
+
+// NEW: some settings map first person to a different camera function.
+s32 Camera_HobSupportsGameplayFirstPerson(Camera* camera) {
+    return Camera_CheckValidMode(camera, CAM_MODE_FIRST_PERSON) &&
+           (sCameraSettings[camera->setting].cameraModes[CAM_MODE_FIRST_PERSON].funcIdx == CAM_FUNC_SUBJ3);
+}
+// END NEW
 
 s16 Camera_RequestSettingImpl(Camera* camera, s16 requestedSetting, s16 flags) {
     if (camera->behaviorFlags & CAM_BEHAVIOR_SETTING_CHECK_PRIORITY) {

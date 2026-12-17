@@ -655,6 +655,13 @@ s32 gHobLocomotionBody = true;
 s32 gHobLocomotionFootsteps = true;
 s32 gHobLocomotionHeadBob = 100;
 s32 gHobLocomotionHeadLook = 100;
+// NEW: choose the experiment by default; inspection remains selectable.
+s32 gHobGameplayPerspective = true;
+s32 gHobFirstPersonRequested = false;
+s32 gHobFirstPersonActive = false;
+s16 gHobFirstPersonYaw;
+s16 gHobFirstPersonPitch;
+// END NEW
 s32 gHobHeadLookMode;
 s32 gHobHeadLookCalibrated;
 s16 gHobHeadLookTargetPitch;
@@ -709,7 +716,7 @@ static const char* sHobLocomotionNames[] = {
     "Free Strafe", "Steering + Z-Strafe",
 };
 static const char* sHobLocomotionRows[] = {
-    "Scheme", "Body Animations", "Footstep SFX", "Natural Head Bob", "Natural Head Look",
+    "Scheme", "Body Animations", "Footstep SFX", "Natural Head Bob", "Natural Head Look", "Architecture",
 };
 // END NEW
 
@@ -1012,10 +1019,10 @@ static void HobDebug_Update(PlayState* play) {
             break;
         case HOB_DEBUG_LOCOMOTION_LAB:
             if (input->press.button & BTN_DUP) {
-                sHobLocomotionRow = (sHobLocomotionRow + 4) % 5;
+                sHobLocomotionRow = (sHobLocomotionRow + 5) % 6;
             }
             if (input->press.button & BTN_DDOWN) {
-                sHobLocomotionRow = (sHobLocomotionRow + 1) % 5;
+                sHobLocomotionRow = (sHobLocomotionRow + 1) % 6;
             }
             if (input->press.button & (BTN_DLEFT | BTN_DRIGHT)) {
                 switch (sHobLocomotionRow) {
@@ -1036,6 +1043,11 @@ static void HobDebug_Update(PlayState* play) {
                     case 4:
                         gHobLocomotionHeadLook = CLAMP(gHobLocomotionHeadLook +
                             ((input->press.button & BTN_DLEFT) ? -5 : 5), 0, 100);
+                        break;
+                    case 5:
+                        gHobGameplayPerspective = !gHobGameplayPerspective;
+                        gHobFirstPersonRequested = false;
+                        gHobFirstPersonActive = false;
                         break;
                 }
             }
@@ -1260,7 +1272,7 @@ void HobDebug_Draw(GfxPrint* printer) {
             GfxPrint_SetPos(printer, 3, 8);
             GfxPrint_SetColor(printer, 100, 220, 255, 255);
             GfxPrint_Printf(printer, "First Person Locomotion");
-            for (i = 0; i < 5; i++) {
+            for (i = 0; i < 6; i++) {
                 const char* value;
                 if (i == 0) {
                     value = sHobLocomotionNames[gHobLocomotionScheme];
@@ -1274,7 +1286,11 @@ void HobDebug_Draw(GfxPrint* printer) {
                 } else {
                     GfxPrint_SetColor(printer, 255, 255, 255, 255);
                 }
-                if (i >= 3) {
+                if (i == 5) {
+                    GfxPrint_Printf(printer, "%s %s: %s", i == sHobLocomotionRow ? ">" : " ",
+                                    sHobLocomotionRows[i],
+                                    gHobGameplayPerspective ? "Gameplay 3.1" : "Inspection 2.2.4");
+                } else if (i >= 3) {
                     GfxPrint_Printf(printer, "%s %s: %d%%", i == sHobLocomotionRow ? ">" : " ",
                                     sHobLocomotionRows[i], i == 3 ? gHobLocomotionHeadBob : gHobLocomotionHeadLook);
                 } else {
@@ -1282,15 +1298,21 @@ void HobDebug_Draw(GfxPrint* printer) {
                                     sHobLocomotionRows[i], value);
                 }
             }
-            GfxPrint_SetPos(printer, 3, 20);
+            GfxPrint_SetPos(printer, 3, 22);
             GfxPrint_SetColor(printer, 255, 255, 255, 255);
             GfxPrint_Printf(printer, "D-up/down: select");
-            GfxPrint_SetPos(printer, 3, 21);
-            GfxPrint_Printf(printer, "D-left/right: change");
-            GfxPrint_SetPos(printer, 3, 22);
-            GfxPrint_Printf(printer, "Z held: free strafe");
             GfxPrint_SetPos(printer, 3, 23);
-            GfxPrint_Printf(printer, "Z release: center pitch");
+            GfxPrint_Printf(printer, "D-left/right: change");
+            GfxPrint_SetPos(printer, 3, 24);
+            if (gHobGameplayPerspective) {
+                GfxPrint_Printf(printer, "3.1: native movement/actions");
+                GfxPrint_SetPos(printer, 3, 25);
+                GfxPrint_Printf(printer, "2.2.4 options: inspection only");
+            } else {
+                GfxPrint_Printf(printer, "Z held: free strafe");
+                GfxPrint_SetPos(printer, 3, 25);
+                GfxPrint_Printf(printer, "Z release: center pitch");
+            }
             break;
         // END NEW
 

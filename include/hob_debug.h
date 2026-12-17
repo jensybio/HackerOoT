@@ -60,6 +60,14 @@ extern s32 gHobLocomotionFootsteps;
 extern s32 gHobLocomotionHeadBob; // percentage, 0-100
 extern s32 gHobLocomotionHeadLook; // percentage, 0-100
 
+// NEW: gameplay-based perspective experiment, independent of unk_6AD.
+extern s32 gHobGameplayPerspective;
+extern s32 gHobFirstPersonRequested;
+extern s32 gHobFirstPersonActive;
+extern s16 gHobFirstPersonYaw;
+extern s16 gHobFirstPersonPitch;
+// END NEW
+
 // Camera-only head animation sample. Mode: 0 off, 1 neutral, 2 fidget.
 extern s32 gHobHeadLookMode;
 extern s32 gHobHeadLookCalibrated;

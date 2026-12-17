@@ -6415,7 +6415,7 @@ s32 Player_ActionHandler_0(Player* this, PlayState* play) {
     }
 
     // NEW: explicit perspective command, independent of the Navi button.
-    if (hobCameraControls && Player_HobPerspectivePressed(BTN_CUP) &&
+    if (hobCameraControls && !gHobGameplayPerspective && Player_HobPerspectivePressed(BTN_CUP) &&
         (this->focusActor == NULL) && !Player_CheckHostileLockOn(this) &&
         !((this->naviTextId < 0) && ((ABS(this->naviTextId) & 0xFF00) != 0x200)) &&
         !Player_InCsMode(play) && (play->csCtx.state == CS_STATE_IDLE) &&
@@ -11221,6 +11221,8 @@ void Player_Init(Actor* thisx, PlayState* play2) {
     // A newly loaded scene starts at its authored entrance, before the shutter walk.
     sHobLinkWarpOffset = HOB_LINK_WARP_OFFSET;
     gHobNeutralEyeValid = 0;
+    // NEW: keep the requested perspective across scene loads.
+    gHobFirstPersonActive = false;
     gHobHeadLookMode = 0;
     gHobHeadLookCalibrated = false;
     gHobHeadLookTargetPitch = gHobHeadLookTargetYaw = 0;
@@ -11947,6 +11949,32 @@ void Player_ProcessSceneCollision(PlayState* play, Player* this) {
     }
 }
 
+// NEW: retain vanilla action/camera selection, then substitute a compatible
+// first-person camera for ordinary gameplay. Never write unk_6AD here.
+static s32 Player_HobCanUseGameplayPerspective(PlayState* play, Player* this) {
+    return gHobGameplayPerspective && HobInput_UsesDpadItems() && (this == GET_PLAYER(play)) &&
+           (this->unk_6AD == 0) && !Player_InCsMode(play) &&
+           (play->csCtx.state == CS_STATE_IDLE) && (play->activeCamId == CAM_ID_MAIN) &&
+           (play->transitionMode == TRANS_MODE_OFF) &&
+           (R_SCENE_CAM_TYPE != SCENE_CAM_TYPE_FIXED_SHOP_VIEWPOINT) &&
+           (R_SCENE_CAM_TYPE != SCENE_CAM_TYPE_FIXED_TOGGLE_VIEWPOINT);
+}
+
+static s32 Player_HobCanOverrideCameraMode(s32 camMode) {
+    switch (camMode) {
+        case CAM_MODE_NORMAL:
+        case CAM_MODE_JUMP:
+        case CAM_MODE_FREE_FALL:
+        case CAM_MODE_WALL_CLIMB:
+        case CAM_MODE_LEDGE_HANG:
+        case CAM_MODE_PUSH_PULL:
+            return true;
+        default:
+            return false;
+    }
+}
+// END NEW
+
 void Player_UpdateCamAndSeqModes(PlayState* play, Player* this) {
     u8 seqMode;
     s32 pad;
@@ -11955,6 +11983,12 @@ void Player_UpdateCamAndSeqModes(PlayState* play, Player* this) {
 
     if (this->actor.category == ACTORCAT_PLAYER) {
         seqMode = SEQ_MODE_DEFAULT;
+
+        // NEW: recompute actual ownership on every native camera selection.
+        if (this == GET_PLAYER(play)) {
+            gHobFirstPersonActive = false;
+        }
+        // END NEW
 
         if (this->csAction != PLAYER_CSACTION_NONE) {
             Camera_RequestMode(Play_GetCamera(play, CAM_ID_MAIN), CAM_MODE_NORMAL);
@@ -12018,7 +12052,23 @@ void Player_UpdateCamAndSeqModes(PlayState* play, Player* this) {
                 }
             }
 
-            Camera_RequestMode(Play_GetCamera(play, CAM_ID_MAIN), camMode);
+            // NEW: substitute only a compatible mode; native special cameras
+            // and item/aim states retain priority.
+            if (gHobFirstPersonRequested && Player_HobCanUseGameplayPerspective(play, this) &&
+                Player_HobCanOverrideCameraMode(camMode) &&
+                Camera_HobSupportsGameplayFirstPerson(Play_GetCamera(play, CAM_ID_MAIN)) &&
+                !(Play_GetCamera(play, CAM_ID_MAIN)->stateFlags & CAM_STATE_LOCK_MODE)) {
+                Camera* camera = Play_GetCamera(play, CAM_ID_MAIN);
+
+                Camera_RequestMode(camera, CAM_MODE_FIRST_PERSON);
+                gHobFirstPersonActive = (camera->mode == CAM_MODE_FIRST_PERSON);
+                if (!gHobFirstPersonActive) {
+                    Camera_RequestMode(camera, camMode);
+                }
+            } else {
+                Camera_RequestMode(Play_GetCamera(play, CAM_ID_MAIN), camMode);
+            }
+            // END NEW
         } else {
             // First person mode
             seqMode = SEQ_MODE_STILL;
@@ -12701,6 +12751,61 @@ void Player_UpdateCommon(Player* this, PlayState* play, Input* input) {
 s32 Player_UpdateNoclip(Player* this, PlayState* play);
 #endif
 
+// NEW: minimal independent camera controls for the 3.1 architecture test.
+// This intentionally leaves movement, Z-targeting and item inputs to vanilla.
+static void Player_HobGameplayPerspectiveInput(PlayState* play, Player* this, Input* input) {
+    s32 toggle;
+    s32 pitchStep;
+    s32 yawStep;
+
+    if (!gHobGameplayPerspective || !HobInput_UsesDpadItems()) {
+        gHobFirstPersonRequested = false;
+        gHobFirstPersonActive = false;
+        return;
+    }
+    if ((gHobDebugMode != HOB_DEBUG_NONE) || (this->textboxBtnCooldownTimer != 0) ||
+        !Player_HobCanUseGameplayPerspective(play, this)) {
+        return;
+    }
+
+    toggle = (gHobControllerScheme == HOB_CONTROLLER_EXPERIMENTAL_B)
+                 ? sHobPerspectiveToggle
+                 : ((input->cur.button & BTN_L) &&
+                    (sHobCameraPress & (gHobFirstPersonRequested ? BTN_CDOWN : BTN_CUP)));
+    if (toggle) {
+        gHobFirstPersonRequested = !gHobFirstPersonRequested;
+        Sfx_PlaySfxCentered(NA_SE_SY_CAMERA_ZOOM_UP);
+        if (gHobFirstPersonRequested) {
+            gHobFirstPersonYaw = this->actor.shape.rot.y;
+            gHobFirstPersonPitch = 0;
+        } else {
+            gHobFirstPersonActive = false;
+        }
+        return;
+    }
+
+    if (!gHobFirstPersonRequested || !gHobFirstPersonActive) {
+        return;
+    }
+    if (sHobAnalogAvailable) {
+        yawStep = sHobAnalogX * -16;
+        pitchStep = sHobAnalogY * -16;
+    } else {
+        u16 buttons = ((gHobControllerScheme == HOB_CONTROLLER_EXPERIMENTAL_A) &&
+                       (input->cur.button & BTN_L)) ? 0 : sHobCameraHeld;
+        yawStep = (((buttons & BTN_CLEFT) != 0) - ((buttons & BTN_CRIGHT) != 0)) * 546;
+        pitchStep = (((buttons & BTN_CDOWN) != 0) - ((buttons & BTN_CUP) != 0)) * 546;
+    }
+
+    gHobFirstPersonYaw += yawStep;
+    gHobFirstPersonPitch = CLAMP((s32)gHobFirstPersonPitch + pitchStep, -14564, 14564);
+
+    // Movement reads camera inputDir during this same Player_Update.
+    Play_GetCamera(play, CAM_ID_MAIN)->inputDir.y = gHobFirstPersonYaw;
+    Play_GetCamera(play, CAM_ID_MAIN)->inputDir.x = -gHobFirstPersonPitch;
+}
+// END NEW
+
 void Player_Update(Actor* thisx, PlayState* play) {
     Player* this = (Player*)thisx;
     s32 dogParams;
@@ -12789,6 +12894,9 @@ void Player_Update(Actor* thisx, PlayState* play) {
                 sHobCameraHeld = HobInput_GetCameraButtons(input.cur.button);
                 sHobCameraPress = HobInput_GetCameraButtons(input.press.button);
             }
+            // NEW: gameplay perspective reads raw input before item remapping.
+            Player_HobGameplayPerspectiveInput(play, this, &input);
+            // END NEW
             // NEW: only an actual release of an active first-person strafe
             // recenters pitch. A state/camera change alone is not a release.
             if (Player_HobIsFirstPersonLocomotion(this, play) && gHobFpStrafeActive &&
@@ -13072,7 +13180,12 @@ void Player_Draw(Actor* thisx, PlayState* play2) {
         func_8002EBCC(&this->actor, play, 0);
         func_8002ED80(&this->actor, play, 0);
 
-        if (this->unk_6AD != 0) {
+        if ((this == GET_PLAYER(play)) && gHobFirstPersonActive &&
+            (play->activeCamId == CAM_ID_MAIN) && (GET_ACTIVE_CAM(play)->mode == CAM_MODE_FIRST_PERSON)) {
+            // NEW: reuse vanilla's hidden-body inspection rendering without
+            // entering the inspection action state.
+            overrideLimbDraw = Player_OverrideLimbDrawGameplayFirstPerson;
+        } else if (this->unk_6AD != 0) {
             Vec3f projectedHeadPos;
 
             SkinMatrix_Vec3fMtxFMultXYZ(&play->viewProjectionMtxF, &this->actor.focus.pos, &projectedHeadPos);
@@ -13671,6 +13784,7 @@ void Player_Action_8084B1D8(Player* this, PlayState* play) {
     }
 
     if ((this->csAction != PLAYER_CSACTION_NONE) || (this->unk_6AD == 0) || (this->unk_6AD >= 4) ||
+        (hobFirstPersonMovement && gHobGameplayPerspective) ||
         Player_UpdateHostileLockOn(this) || (this->focusActor != NULL) ||
         (func_8083AD4C(play, this) == CAM_MODE_NORMAL) ||
         (((this->unk_6AD == 2) &&
