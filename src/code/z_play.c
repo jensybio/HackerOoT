@@ -803,20 +803,27 @@ static void HobDebug_PlayMusic(void) {
 #define HOB_INPUT_DPAD_MASK (BTN_DUP | BTN_DDOWN | BTN_DLEFT | BTN_DRIGHT)
 #define HOB_INPUT_C_MASK (BTN_CUP | BTN_CDOWN | BTN_CLEFT | BTN_CRIGHT)
 
-// Physical D-pad buttons reserved by debug stay blocked until release.
-static u16 sHobInputBlockedDpad = 0;
-static u16 sHobInputSuppressedDpad = 0;
+// Direction buttons reserved by debug stay blocked until release.
+static u16 sHobInputBlockedDirections = 0;
+static u16 sHobInputSuppressedDirections = 0;
 
 static void HobInput_UpdateDebugReservations(Input* input) {
-    sHobInputSuppressedDpad = sHobInputBlockedDpad;
+    u16 reserveMask = 0;
 
-    if ((gHobDebugMode != HOB_DEBUG_NONE) || (input->cur.button & BTN_L)) {
-        sHobInputSuppressedDpad |= (input->cur.button | input->prev.button |
-                                   input->press.button | input->rel.button) & HOB_INPUT_DPAD_MASK;
+    sHobInputSuppressedDirections = sHobInputBlockedDirections;
+
+    if (gHobDebugMode != HOB_DEBUG_NONE) {
+        reserveMask = HOB_INPUT_DPAD_MASK | HOB_INPUT_C_MASK;
+    } else if (input->cur.button & BTN_L) {
+        // L+D-pad is reserved for debug; L+C is a perspective command.
+        reserveMask = HOB_INPUT_DPAD_MASK;
     }
 
+    sHobInputSuppressedDirections |= (input->cur.button | input->prev.button |
+                                     input->press.button | input->rel.button) & reserveMask;
+
     // Suppress the release edge this frame, but allow the next fresh press.
-    sHobInputBlockedDpad = sHobInputSuppressedDpad & input->cur.button;
+    sHobInputBlockedDirections = sHobInputSuppressedDirections & input->cur.button;
 }
 
 u16 HobInput_RemapButtons(u16 buttons) {
@@ -836,7 +843,7 @@ void HobInput_Remap(Input* input) {
         return;
     }
 
-    blockedDpad = sHobInputSuppressedDpad;
+    blockedDpad = sHobInputSuppressedDirections & HOB_INPUT_DPAD_MASK;
     if (gHobDebugMode != HOB_DEBUG_NONE) {
         blockedDpad |= HOB_INPUT_DPAD_MASK;
     }
@@ -854,6 +861,16 @@ u16 HobInput_GetGameplayPress(const Input* input) {
 
     HobInput_Remap(&mappedInput);
     return mappedInput.press.button;
+}
+
+// Physical C inputs are separate from the translated item/Navi channel.
+u16 HobInput_GetCameraButtons(u16 buttons) {
+    if ((gHobControllerScheme != HOB_CONTROLLER_EXPERIMENTAL_A) ||
+        (gHobDebugMode != HOB_DEBUG_NONE)) {
+        return 0;
+    }
+
+    return buttons & HOB_INPUT_C_MASK & ~sHobInputSuppressedDirections;
 }
 // END NEW
 

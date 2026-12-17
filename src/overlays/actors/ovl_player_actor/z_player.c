@@ -385,6 +385,11 @@ static s32 sSavedCurrentMask;
 static Vec3f sInteractWallCheckResult;
 static Input* sControlInput;
 
+// NEW: physical camera input, captured before gameplay translation.
+static u16 sHobCameraHeld;
+static u16 sHobCameraPress;
+// END NEW
+
 #pragma increment_block_number "gc-eu:192 gc-eu-mq:192 gc-jp:192 gc-jp-ce:192 gc-jp-mq:192 gc-us:192 gc-us-mq:192" \
                                "ique-cn:160 ntsc-1.0:128 ntsc-1.1:128 ntsc-1.2:128 pal-1.0:128 pal-1.1:128"
 
@@ -6337,17 +6342,44 @@ s32 func_8083B8F4(Player* this, PlayState* play) {
     return 0;
 }
 
+// NEW
+static s32 Player_HobUsesCameraControls(Player* this, PlayState* play) {
+    return (this == GET_PLAYER(play)) && (gHobControllerScheme == HOB_CONTROLLER_EXPERIMENTAL_A);
+}
+
+static s32 Player_HobPerspectivePressed(u16 button) {
+    return (sControlInput->cur.button & BTN_L) && (sHobCameraPress & button);
+}
+// END NEW
+
 s32 Player_ActionHandler_0(Player* this, PlayState* play) {
+    s32 hobCameraControls = Player_HobUsesCameraControls(this, play);
+
     if (this->unk_6AD != 0) {
         Player_ActionHandler_13(this, play);
         return 1;
     }
 
+    // NEW: explicit perspective command, independent of the Navi button.
+    if (hobCameraControls && Player_HobPerspectivePressed(BTN_CUP) &&
+        (this->focusActor == NULL) && !Player_CheckHostileLockOn(this) &&
+        !((this->naviTextId < 0) && ((ABS(this->naviTextId) & 0xFF00) != 0x200)) &&
+        !Player_InCsMode(play) && (play->csCtx.state == CS_STATE_IDLE) &&
+        (play->activeCamId == CAM_ID_MAIN) &&
+        (R_SCENE_CAM_TYPE != SCENE_CAM_TYPE_FIXED_SHOP_VIEWPOINT) &&
+        (R_SCENE_CAM_TYPE != SCENE_CAM_TYPE_FIXED_TOGGLE_VIEWPOINT)) {
+        if (!func_8083B8F4(this, play)) {
+            Sfx_PlaySfxCentered(NA_SE_SY_ERROR);
+        }
+        return 0;
+    }
+    // END NEW
+
     if ((this->focusActor != NULL) &&
         (ACTOR_FLAGS_CHECK_ALL(this->focusActor, ACTOR_FLAG_ATTENTION_ENABLED | ACTOR_FLAG_TALK_WITH_C_UP) ||
          (this->focusActor->naviEnemyId != NAVI_ENEMY_NONE))) {
         this->stateFlags2 |= PLAYER_STATE2_21;
-    } else if ((this->naviTextId == 0) && !Player_CheckHostileLockOn(this) &&
+    } else if (!hobCameraControls && (this->naviTextId == 0) && !Player_CheckHostileLockOn(this) &&
                CHECK_BTN_ALL(sControlInput->press.button, BTN_CUP) &&
                (R_SCENE_CAM_TYPE != SCENE_CAM_TYPE_FIXED_SHOP_VIEWPOINT) &&
                (R_SCENE_CAM_TYPE != SCENE_CAM_TYPE_FIXED_TOGGLE_VIEWPOINT) && !func_8083B8F4(this, play)) {
@@ -12608,6 +12640,13 @@ void Player_Update(Actor* thisx, PlayState* play) {
     s32 pad;
     Input input;
 
+    // NEW: no physical camera input during noclip or suppressed gameplay frames.
+    if (this == GET_PLAYER(play)) {
+        sHobCameraHeld = 0;
+        sHobCameraPress = 0;
+    }
+    // END NEW
+
 #if IS_NO_CLIP_ENABLED
     if (!Player_UpdateNoclip(this, play)) {
         goto skip_update;
@@ -12654,8 +12693,12 @@ void Player_Update(Actor* thisx, PlayState* play) {
     } else {
         input = play->state.input[0];
 
-        // NEW: translate only Link's local gameplay input, never the physical pad.
+        // NEW: capture the physical C channel before translating item/Navi input.
         if (this == GET_PLAYER(play)) {
+            if (this->textboxBtnCooldownTimer == 0) {
+                sHobCameraHeld = HobInput_GetCameraButtons(input.cur.button);
+                sHobCameraPress = HobInput_GetCameraButtons(input.press.button);
+            }
             HobInput_Remap(&input);
         }
         // END NEW
@@ -12932,11 +12975,56 @@ void Player_Destroy(Actor* thisx, PlayState* play) {
     gSaveContext.save.linkAge = play->linkAgeOnLoad;
 }
 
+// NEW: fixed angular increments, independent of stick deflection.
+// Binary angles: 65536 units per revolution.
+#define HOB_FREE_LOOK_STEP 546
+#define HOB_AIM_LOOK_STEP 256
+#define HOB_FREE_LOOK_PITCH_LIMIT 14564
+
+static void Player_HobUpdateLook(Player* this, s32 weaponAim) {
+    u16 buttons = (sControlInput->cur.button & BTN_L) ? 0 : sHobCameraHeld;
+    s32 step = weaponAim ? HOB_AIM_LOOK_STEP : HOB_FREE_LOOK_STEP;
+    s32 pitchLimit = weaponAim ? ((this->stateFlags1 & PLAYER_STATE1_23) ? 3500 : 14000)
+                               : HOB_FREE_LOOK_PITCH_LIMIT;
+    s32 pitch = this->actor.focus.rot.x;
+    s32 yawStep = 0;
+    s32 relativeYaw;
+
+    if (buttons & BTN_CUP) {
+        pitch -= step;
+    }
+    if (buttons & BTN_CDOWN) {
+        pitch += step;
+    }
+    if (buttons & BTN_CLEFT) {
+        yawStep += step;
+    }
+    if (buttons & BTN_CRIGHT) {
+        yawStep -= step;
+    }
+
+    this->actor.focus.rot.x = CLAMP(pitch, -pitchLimit, pitchLimit);
+    if (weaponAim) {
+        // Preserve the original weapon/mounted-aim yaw constraints.
+        relativeYaw = (s16)(this->actor.focus.rot.y - this->actor.shape.rot.y);
+        relativeYaw += yawStep;
+        this->actor.focus.rot.y = this->actor.shape.rot.y + CLAMP(relativeYaw, -19114, 19114);
+    } else {
+        this->actor.focus.rot.y += yawStep;
+    }
+}
+// END NEW
+
 s16 func_8084ABD8(PlayState* play, Player* this, s32 arg2, s16 arg3) {
     s32 temp1;
     s16 temp2;
     s16 temp3;
 
+    // NEW: only change actual first-person inspection/aim states, not third-person locomotion.
+    if (Player_HobUsesCameraControls(this, play) && ((this->unk_6AD == 1) || (this->unk_6AD == 2))) {
+        Player_HobUpdateLook(this, this->unk_6AD == 2);
+    } else
+    // END NEW
     if (!func_8002DD78(this) && !func_808334B4(this) && !arg2) {
         temp2 = sControlInput->rel.stick_y * 240.0f;
         Math_SmoothStepToS(&this->actor.focus.rot.x, temp2, 14, 4000, 30);
@@ -13056,6 +13144,8 @@ void func_8084B158(PlayState* play, Player* this, Input* input, f32 arg3) {
 }
 
 void Player_Action_8084B1D8(Player* this, PlayState* play) {
+    s32 hobCameraControls = Player_HobUsesCameraControls(this, play);
+
     if (this->stateFlags1 & PLAYER_STATE1_27) {
         func_8084B000(this);
         func_8084AEEC(this, &this->speedXZ, 0, this->actor.shape.rot.y);
@@ -13074,8 +13164,9 @@ void Player_Action_8084B1D8(Player* this, PlayState* play) {
           (CHECK_BTN_ANY(sControlInput->press.button, BTN_A | BTN_B | BTN_R) || Player_FriendlyLockOnOrParallel(this) ||
            (!func_8002DD78(this) && !func_808334B4(this)))) ||
          ((this->unk_6AD == 1) &&
-          CHECK_BTN_ANY(sControlInput->press.button,
-                        BTN_A | BTN_B | BTN_R | BTN_CUP | BTN_CDOWN | BTN_CLEFT | BTN_CRIGHT)))) {
+          (hobCameraControls ? Player_HobPerspectivePressed(BTN_CDOWN)
+                             : CHECK_BTN_ANY(sControlInput->press.button,
+                                             BTN_A | BTN_B | BTN_R | BTN_CUP | BTN_CDOWN | BTN_CLEFT | BTN_CRIGHT))))) {
         func_8083C148(this, play);
         Sfx_PlaySfxCentered(NA_SE_SY_CAMERA_ZOOM_UP);
     } else if ((DECR(this->av2.actionVar2) == 0) || (this->unk_6AD != 2)) {

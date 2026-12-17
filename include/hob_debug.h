@@ -49,6 +49,7 @@ void HobInput_Remap(Input* input);
 
 // NEW
 u16 HobInput_GetGameplayPress(const Input* input);
+u16 HobInput_GetCameraButtons(u16 buttons);
 // END NEW
 
 void HobRoomReset_NotifyAccepted(void);
