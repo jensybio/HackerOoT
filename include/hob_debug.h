@@ -9,7 +9,11 @@ typedef enum {
     HOB_DEBUG_FREE_FLIGHT,
     HOB_DEBUG_ANIMATION,
     HOB_DEBUG_MUSIC,
-    HOB_DEBUG_RESET_AESTHETICS
+    HOB_DEBUG_RESET_AESTHETICS,
+
+    // NEW
+    HOB_DEBUG_CONTROLLER_SCHEME
+    // END NEW
 } HobDebugMode;
 
 typedef enum {
@@ -22,8 +26,20 @@ typedef enum {
     HOB_RESET_AESTHETICS_COUNT
 } HobResetAesthetics;
 
+// NEW
+typedef enum {
+    HOB_CONTROLLER_VANILLA,
+    HOB_CONTROLLER_EXPERIMENTAL_A,
+    HOB_CONTROLLER_SCHEME_COUNT
+} HobControllerScheme;
+// END NEW
+
 extern HobDebugMode gHobDebugMode;
 extern HobResetAesthetics gHobResetAesthetics;
+
+// NEW
+extern HobControllerScheme gHobControllerScheme;
+// END NEW
 
 void HobRoomReset_NotifyAccepted(void);
 

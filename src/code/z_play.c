@@ -647,6 +647,10 @@ if ((gEntranceTable[gSaveContext.save.entranceIndex].sceneId == SCENE_ZORAS_DOMA
 HobDebugMode gHobDebugMode = HOB_DEBUG_NONE;
 HobResetAesthetics gHobResetAesthetics = HOB_RESET_ORB_COATING;
 
+// NEW
+HobControllerScheme gHobControllerScheme = HOB_CONTROLLER_VANILLA;
+// END NEW
+
 static s32 sHobRoomResetSfxPlayed = false;
 
 static s32 sHobDebugSelection = 0;
@@ -668,7 +672,18 @@ static const char* sHobDebugNames[] = {
     "Animation Viewer",
     "Music Viewer",
     "Reset Aesthetics",
+
+    // NEW
+    "Controller Scheme",
+    // END NEW
 };
+
+// NEW
+static const char* sHobControllerSchemeNames[] = {
+    "Vanilla",
+    "Experimental A",
+};
+// END NEW
 
 static const char* sHobResetAestheticsNames[] = {
     "Original",
@@ -858,6 +873,31 @@ static void HobDebug_Update(PlayState* play) {
                               BTN_A | BTN_B;
             break;
 
+        // NEW
+        case HOB_DEBUG_CONTROLLER_SCHEME:
+            if (input->press.button & BTN_DLEFT) {
+                gHobControllerScheme =
+                    (gHobControllerScheme +
+                     HOB_CONTROLLER_SCHEME_COUNT - 1)
+                    % HOB_CONTROLLER_SCHEME_COUNT;
+            }
+
+            if (input->press.button & BTN_DRIGHT) {
+                gHobControllerScheme =
+                    (gHobControllerScheme + 1)
+                    % HOB_CONTROLLER_SCHEME_COUNT;
+            }
+
+            if (input->press.button & (BTN_A | BTN_B)) {
+                gHobDebugMode = HOB_DEBUG_MENU;
+            }
+
+            consumedButtons = BTN_DUP | BTN_DDOWN |
+                              BTN_DLEFT | BTN_DRIGHT |
+                              BTN_A | BTN_B;
+            break;
+        // END NEW
+
         case HOB_DEBUG_MUSIC:
             if (input->press.button & BTN_DUP) {
                 sHobSelectedChannel--;
@@ -1023,6 +1063,22 @@ void HobDebug_Draw(GfxPrint* printer) {
             GfxPrint_Printf(printer, "SFX: %s",
                             gHobResetAesthetics == HOB_RESET_ORIGINAL ? "None" : "Magic Wind Warp");
             break;
+
+        // NEW
+        case HOB_DEBUG_CONTROLLER_SCHEME:
+            GfxPrint_SetPos(printer, 3, 8);
+            GfxPrint_SetColor(printer, 100, 220, 255, 255);
+            GfxPrint_Printf(printer, "Controller Scheme");
+
+            GfxPrint_SetPos(printer, 3, 10);
+            GfxPrint_SetColor(printer, 255, 220, 80, 255);
+            GfxPrint_Printf(
+                printer,
+                "< %s >",
+                sHobControllerSchemeNames[gHobControllerScheme]
+            );
+            break;
+        // END NEW
 
         case HOB_DEBUG_MUSIC:
             GfxPrint_SetPos(printer, 3, 8);
