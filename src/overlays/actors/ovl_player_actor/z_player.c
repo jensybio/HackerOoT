@@ -393,8 +393,8 @@ static s32 sHobAnalogAvailable;
 static s32 sHobPerspectiveToggle;
 static s32 sHobStrafeHeld;
 static s32 sHobStrafeReserved;
-static s32 sHobMoveReferenceActive;
-static s16 sHobMoveReferenceYaw;
+static s32 sHobCenterPitchActive;
+static s32 sHobCenterPitchPressed;
 static s32 sHobLocomotionAnimFamily;
 static s32 sHobLocomotionAnimActive;
 static s32 sHobLocomotionBodyWasEnabled;
@@ -11220,6 +11220,11 @@ void Player_Init(Actor* thisx, PlayState* play2) {
 
     // A newly loaded scene starts at its authored entrance, before the shutter walk.
     sHobLinkWarpOffset = HOB_LINK_WARP_OFFSET;
+    gHobNeutralEyeValid = 0;
+    gHobFpStrafeActive = false;
+    sHobCenterPitchActive = false;
+    sHobLocomotionAnimActive = false;
+    sHobStrafeReserved = false;
     sHobLinkWarpOrbFadeTimer = 0;
     sHobLinkWarpDepartTimer = -1;
     sHobLinkWarpFadeActive = false;
@@ -12706,6 +12711,7 @@ void Player_Update(Actor* thisx, PlayState* play) {
         sHobAnalogAvailable = false;
         sHobPerspectiveToggle = false;
         sHobStrafeHeld = false;
+        sHobCenterPitchPressed = false;
         if (!(play->state.input[0].cur.button & BTN_Z)) {
             sHobStrafeReserved = false;
         }
@@ -12779,6 +12785,14 @@ void Player_Update(Actor* thisx, PlayState* play) {
                 sHobCameraHeld = HobInput_GetCameraButtons(input.cur.button);
                 sHobCameraPress = HobInput_GetCameraButtons(input.press.button);
             }
+            // NEW: L centers pitch, independently of Z. Preserve A's L+C chords.
+            if (Player_HobIsFirstPersonLocomotion(this, play) &&
+                (gHobDebugMode == HOB_DEBUG_NONE) && (this->textboxBtnCooldownTimer == 0) &&
+                (input.press.button & BTN_L) &&
+                ((gHobControllerScheme != HOB_CONTROLLER_EXPERIMENTAL_A) || !sHobCameraHeld)) {
+                sHobCenterPitchPressed = true;
+            }
+            // END NEW
             HobInput_Remap(&input);
 
             // NEW: reserve Z only for ordinary experimental first-person movement.
@@ -12843,9 +12857,20 @@ skip_update:;
     if ((this == GET_PLAYER(play)) && (!sHobLookUpdated || (this->unk_6AD != sHobLookMode))) {
         Player_HobResetLook();
     }
-    if ((this == GET_PLAYER(play)) && !Player_HobIsFirstPersonLocomotion(this, play)) {
-        sHobMoveReferenceActive = false;
-        sHobLocomotionAnimActive = false;
+    if (this == GET_PLAYER(play)) {
+        s32 strafeActive = Player_HobIsFirstPersonLocomotion(this, play) && sHobStrafeHeld &&
+                           (gHobDebugMode == HOB_DEBUG_NONE) &&
+                           (this->csAction == PLAYER_CSACTION_NONE) && (play->csCtx.state == CS_STATE_IDLE) &&
+                           (play->activeCamId == CAM_ID_MAIN) && (play->transitionMode == TRANS_MODE_OFF);
+        if (strafeActive && !gHobFpStrafeActive) {
+            Sfx_PlaySfxCentered(play->roomCtx.curRoom.type == ROOM_TYPE_DUNGEON ?
+                                    NA_SE_SY_ATTENTION_URGENCY : NA_SE_SY_ATTENTION_ON);
+        }
+        gHobFpStrafeActive = strafeActive;
+        if (!Player_HobIsFirstPersonLocomotion(this, play)) {
+            sHobCenterPitchActive = false;
+            sHobLocomotionAnimActive = false;
+        }
     }
     // END NEW
     {
@@ -13048,6 +13073,31 @@ void Player_Draw(Actor* thisx, PlayState* play2) {
 
         Player_DrawGameplay(play, this, lod, gCullBackDList, overrideLimbDraw);
 
+        // NEW: sample the real head-limb focus in player-local coordinates.
+        // Prefer a neutral standing idle; use the first drawn pose only as a fallback.
+        if ((this == GET_PLAYER(play)) && (gHobNeutralEyeValid < 2)) {
+            s32 neutral = (this->speedXZ == 0.0f) && (this->actor.speed == 0.0f) &&
+                          (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) &&
+                          !(this->stateFlags1 & (PLAYER_STATE1_23 | PLAYER_STATE1_27)) &&
+                          (this->actor.shape.rot.x == 0) &&
+                          (Player_CheckForIdleAnim(this) == IDLE_ANIM_DEFAULT) &&
+                          !(this->stateFlags2 & PLAYER_STATE2_IDLE_FIDGET) &&
+                          (ABS(this->actor.focus.rot.x) < 600) &&
+                          (ABS((s16)(this->actor.focus.rot.y - this->actor.shape.rot.y)) < 600);
+            if (neutral || !gHobNeutralEyeValid) {
+                f32 dx = this->actor.focus.pos.x - this->actor.world.pos.x;
+                f32 dz = this->actor.focus.pos.z - this->actor.world.pos.z;
+                f32 sinYaw = Math_SinS(this->actor.shape.rot.y);
+                f32 cosYaw = Math_CosS(this->actor.shape.rot.y);
+
+                gHobNeutralEyeX = dx * cosYaw - dz * sinYaw;
+                gHobNeutralEyeY = this->actor.focus.pos.y - this->actor.world.pos.y;
+                gHobNeutralEyeZ = dx * sinYaw + dz * cosYaw;
+                gHobNeutralEyeValid = neutral ? 2 : 1;
+            }
+        }
+        // END NEW
+
         if (this->invincibilityTimer > 0) {
             POLY_OPA_DISP = Play_SetFog(play, POLY_OPA_DISP);
         }
@@ -13249,39 +13299,36 @@ static void Player_HobUpdateLook(Player* this, s32 weaponAim) {
 }
 // END NEW
 
-// NEW: adjust horizontal free look with the selected locomotion scheme.
-static void Player_HobLocomotionLook(Player* this, PlayState* play, s16 previousLookYaw) {
-    s16 targetYaw;
+// NEW: steering and independent vertical recentering for grounded free look.
+static void Player_HobLocomotionLook(Player* this, PlayState* play) {
     s32 rightLookActive = sHobAnalogAvailable ? (sHobAnalogX != 0) :
         ((sHobCameraHeld & (BTN_CLEFT | BTN_CRIGHT)) != 0);
+    s32 pitchInput = sHobAnalogAvailable ? (sHobAnalogY != 0) :
+        ((sHobCameraHeld & (BTN_CUP | BTN_CDOWN)) != 0);
 
     if (!Player_HobIsFirstPersonLocomotion(this, play) || (gHobDebugMode != HOB_DEBUG_NONE) ||
-        sHobStrafeHeld || (this->csAction != PLAYER_CSACTION_NONE) ||
-        (play->csCtx.state != CS_STATE_IDLE) || (play->transitionMode != TRANS_MODE_OFF)) {
-        sHobMoveReferenceActive = false;
+        (this->csAction != PLAYER_CSACTION_NONE) || (play->csCtx.state != CS_STATE_IDLE) ||
+        (play->transitionMode != TRANS_MODE_OFF) || (play->activeCamId != CAM_ID_MAIN)) {
+        sHobCenterPitchActive = false;
         return;
     }
 
-    if (gHobLocomotionScheme == HOB_LOCOMOTION_STEERING) {
-        sHobMoveReferenceActive = false;
-        if (!rightLookActive) {
-            this->actor.focus.rot.y += sControlInput->rel.stick_x * -16;
+    if (sHobCenterPitchPressed) {
+        sHobCenterPitchActive = true;
+    }
+    if (pitchInput || ((gHobControllerScheme == HOB_CONTROLLER_EXPERIMENTAL_A) &&
+                      (sControlInput->cur.button & BTN_L) && sHobCameraHeld)) {
+        sHobCenterPitchActive = false;
+    }
+    if (sHobCenterPitchActive) {
+        Math_SmoothStepToS(&this->actor.focus.rot.x, 0, 4, 1800, 30);
+        if (this->actor.focus.rot.x == 0) {
+            sHobCenterPitchActive = false;
         }
-    } else if (gHobLocomotionScheme == HOB_LOCOMOTION_DIRECTIONAL) {
-        if (sControlStickMagnitude < 20.0f) {
-            sHobMoveReferenceActive = false;
-        } else {
-            if (!sHobMoveReferenceActive) {
-                sHobMoveReferenceYaw = this->actor.focus.rot.y;
-                sHobMoveReferenceActive = true;
-            } else {
-                sHobMoveReferenceYaw += (s16)(this->actor.focus.rot.y - previousLookYaw);
-            }
-            targetYaw = sHobMoveReferenceYaw + sControlStickAngle;
-            Math_ScaledStepToS(&this->actor.focus.rot.y, targetYaw, REG(27));
-        }
-    } else {
-        sHobMoveReferenceActive = false;
+    }
+
+    if ((gHobLocomotionScheme == HOB_LOCOMOTION_STEERING) && !sHobStrafeHeld && !rightLookActive) {
+        this->actor.focus.rot.y += sControlInput->rel.stick_x * -16;
     }
 }
 // END NEW
@@ -13293,10 +13340,9 @@ s16 func_8084ABD8(PlayState* play, Player* this, s32 arg2, s16 arg3) {
 
     // NEW: only change actual first-person inspection/aim states, not third-person locomotion.
     if (Player_HobUsesCameraControls(this, play) && ((this->unk_6AD == 1) || (this->unk_6AD == 2))) {
-        s16 previousLookYaw = this->actor.focus.rot.y;
         Player_HobUpdateLook(this, this->unk_6AD == 2);
         if (this->unk_6AD == 1) {
-            Player_HobLocomotionLook(this, play, previousLookYaw);
+            Player_HobLocomotionLook(this, play);
         }
     } else
     // END NEW
@@ -13471,8 +13517,10 @@ static void Player_HobLocomotionAnimate(Player* this, PlayState* play) {
         if (family == HOB_BODY_SIDE) {
             this->unk_870 = this->unk_874 = relativeYaw < 0 ? 0.0f : 1.0f;
         }
+        this->stateFlags2 &= ~PLAYER_STATE2_IDLE_FIDGET;
         if (gHobLocomotionBody && (family == HOB_BODY_IDLE)) {
-            Player_AnimChangeLoopMorph(play, this, Player_GetIdleAnim(this));
+            this->idleType = PLAYER_IDLE_DEFAULT;
+            Player_AnimChangeOnceMorph(play, this, Player_GetIdleAnim(this));
         }
     }
     sHobLocomotionAnimActive = true;
@@ -13500,7 +13548,31 @@ static void Player_HobLocomotionAnimate(Player* this, PlayState* play) {
             }
         }
     } else {
-        LinkAnimation_Update(play, &this->skelAnime);
+        // Vanilla idle selection and fidget SFX, without running third-person action handlers.
+        s32 idleAnim = Player_CheckForIdleAnim(this);
+        s32 busy = (sControlStickMagnitude != 0.0f) || sHobCameraHeld ||
+                   sHobAnalogX || sHobAnalogY || sHobStrafeHeld || sHobCenterPitchActive ||
+                   sHobCenterPitchPressed || (gHobDebugMode != HOB_DEBUG_NONE) ||
+                   (this->actor.speed != 0.0f);
+
+        if ((idleAnim == IDLE_ANIM_NONE) || (busy && (idleAnim > IDLE_ANIM_NONE))) {
+            this->stateFlags2 &= ~PLAYER_STATE2_IDLE_FIDGET;
+            this->idleType = PLAYER_IDLE_DEFAULT;
+            Player_AnimChangeOnceMorph(play, this, Player_GetIdleAnim(this));
+        } else {
+            s32 done = LinkAnimation_Update(play, &this->skelAnime);
+            if (idleAnim > IDLE_ANIM_NONE) {
+                Player_ProcessFidgetAnimSfxList(this, idleAnim - 1);
+            }
+            if (done) {
+                if (busy) {
+                    this->stateFlags2 &= ~PLAYER_STATE2_IDLE_FIDGET;
+                    Player_AnimPlayOnce(play, this, Player_GetIdleAnim(this));
+                } else {
+                    Player_ChooseNextIdleAnim(play, this);
+                }
+            }
+        }
     }
     sHobLocomotionAnimTick = false;
 }
@@ -13511,7 +13583,6 @@ static void Player_HobFirstPersonMovement(Player* this, PlayState* play) {
     s16 yawTarget;
     f32 magnitude = sControlStickMagnitude;
     s16 stickAngle = sControlStickAngle;
-    s32 directional = !sHobStrafeHeld && (gHobLocomotionScheme == HOB_LOCOMOTION_DIRECTIONAL);
     s32 steering = !sHobStrafeHeld && (gHobLocomotionScheme == HOB_LOCOMOTION_STEERING);
 
     if (steering) {
@@ -13525,16 +13596,7 @@ static void Player_HobFirstPersonMovement(Player* this, PlayState* play) {
         !(this->stateFlags1 & (PLAYER_STATE1_0 | PLAYER_STATE1_5 | PLAYER_STATE1_29 | PLAYER_STATE1_DEAD)) &&
         Player_CalcSpeedAndYawForStick(play, this, &speedTarget, &yawTarget, SPEED_MODE_CURVED,
                                       magnitude, stickAngle) && (speedTarget > 0.0f)) {
-        if (directional && sHobMoveReferenceActive) {
-            yawTarget = sHobMoveReferenceYaw + stickAngle;
-            // Turn towards the selected direction before accelerating into it.
-            if (ABS((s16)(yawTarget - this->actor.focus.rot.y)) > 0x2000) {
-                Player_DecelerateToZero(this);
-                return;
-            }
-        } else {
-            yawTarget += this->actor.focus.rot.y;
-        }
+        yawTarget += this->actor.focus.rot.y;
 
         // Native side-walk reversal rule: stop before changing direction by >90 degrees.
         if ((this->speedXZ > 0.0f) && (ABS((s16)(yawTarget - this->yaw)) > 0x4000)) {

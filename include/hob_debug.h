@@ -44,7 +44,6 @@ typedef enum {
 typedef enum {
     HOB_LOCOMOTION_FREE_STRAFE,
     HOB_LOCOMOTION_STEERING,
-    HOB_LOCOMOTION_DIRECTIONAL,
     HOB_LOCOMOTION_COUNT
 } HobLocomotionScheme;
 // END NEW
@@ -58,7 +57,12 @@ extern HobAnalogResponse gHobAnalogResponse;
 extern HobLocomotionScheme gHobLocomotionScheme;
 extern s32 gHobLocomotionBody;
 extern s32 gHobLocomotionFootsteps;
-extern s32 gHobLocomotionHeadBob;
+extern s32 gHobLocomotionHeadBob; // percentage, 0-100
+extern s32 gHobFpStrafeActive;
+extern s32 gHobNeutralEyeValid;
+extern f32 gHobNeutralEyeX;
+extern f32 gHobNeutralEyeY;
+extern f32 gHobNeutralEyeZ;
 // END NEW
 
 // NEW

@@ -4406,12 +4406,22 @@ s32 Camera_Subj3(Camera* camera) {
     sp60 = Actor_GetFocus(&camera->player->actor);
     playerHeight = Player_GetHeight(camera->player);
 
-    // NEW: stabilize only the camera's local focus, never the actor's real focus.
-    if (!gHobLocomotionHeadBob && HobInput_UsesDpadItems() &&
+    // NEW: blend actual head-limb motion against a measured standing focus.
+    // At 100% this leaves the original camera path untouched.
+    if ((gHobLocomotionHeadBob < 100) && gHobNeutralEyeValid && HobInput_UsesDpadItems() &&
         (camera->camId == CAM_ID_MAIN) && (camera->mode == CAM_MODE_FIRST_PERSON) &&
         (camera->player == GET_PLAYER(camera->play)) && (camera->player->unk_6AD == 1)) {
-        sp60.pos = camera->player->actor.world.pos;
-        sp60.pos.y += playerHeight;
+        Vec3f stable = camera->player->actor.world.pos;
+        f32 sinYaw = Math_SinS(sp60.rot.y);
+        f32 cosYaw = Math_CosS(sp60.rot.y);
+        f32 weight = gHobLocomotionHeadBob * 0.01f;
+
+        stable.x += gHobNeutralEyeX * cosYaw + gHobNeutralEyeZ * sinYaw;
+        stable.y += gHobNeutralEyeY;
+        stable.z += gHobNeutralEyeZ * cosYaw - gHobNeutralEyeX * sinYaw;
+        sp60.pos.x = stable.x + (sp60.pos.x - stable.x) * weight;
+        sp60.pos.y = stable.y + (sp60.pos.y - stable.y) * weight;
+        sp60.pos.z = stable.z + (sp60.pos.z - stable.z) * weight;
     }
     // END NEW
 
@@ -4446,6 +4456,13 @@ s32 Camera_Subj3(Camera* camera) {
     sp7C = OLib_Vec3fDiffToVecGeo(at, eye);
 
     sCameraInterfaceField = roData->interfaceField;
+    // NEW: borrow the vanilla parallel camera's letterbox, not its camera mode.
+    if (gHobFpStrafeActive && HobInput_UsesDpadItems() &&
+        (camera->camId == CAM_ID_MAIN) && (camera->mode == CAM_MODE_FIRST_PERSON) &&
+        (camera->player == GET_PLAYER(camera->play)) && (camera->player->unk_6AD == 1)) {
+        sCameraInterfaceField = (sCameraInterfaceField & ~CAM_LETTERBOX_MASK) | CAM_LETTERBOX_MEDIUM;
+    }
+    // END NEW
     if (RELOAD_PARAMS(camera)) {
         rwData->r = sp7C.r;
         rwData->yaw = sp7C.yaw;

@@ -650,10 +650,16 @@ HobResetAesthetics gHobResetAesthetics = HOB_RESET_ORB_COATING;
 // NEW
 HobControllerScheme gHobControllerScheme = HOB_CONTROLLER_VANILLA;
 HobAnalogResponse gHobAnalogResponse = HOB_ANALOG_RESPONSE_OOT_NATIVE;
-HobLocomotionScheme gHobLocomotionScheme = HOB_LOCOMOTION_FREE_STRAFE;
+HobLocomotionScheme gHobLocomotionScheme = HOB_LOCOMOTION_STEERING;
 s32 gHobLocomotionBody = true;
 s32 gHobLocomotionFootsteps = true;
-s32 gHobLocomotionHeadBob = true;
+s32 gHobLocomotionHeadBob = 100;
+s32 gHobFpStrafeActive = false;
+// 0: no sample, 1: provisional drawn pose, 2: neutral idle sample.
+s32 gHobNeutralEyeValid = 0;
+f32 gHobNeutralEyeX;
+f32 gHobNeutralEyeY;
+f32 gHobNeutralEyeZ;
 static s32 sHobLocomotionRow = 0;
 static Input sHobDiagnosticPads[2];
 // END NEW
@@ -693,7 +699,7 @@ static const char* sHobControllerSchemeNames[] = {
     "Experimental B",
 };
 static const char* sHobLocomotionNames[] = {
-    "Free Strafe", "Steering + Z-Strafe", "Directional Turning",
+    "Free Strafe", "Steering + Z-Strafe",
 };
 static const char* sHobLocomotionRows[] = {
     "Scheme", "Body Animations", "Footstep SFX", "Natural Head Bob",
@@ -1017,7 +1023,8 @@ static void HobDebug_Update(PlayState* play) {
                         gHobLocomotionFootsteps = !gHobLocomotionFootsteps;
                         break;
                     case 3:
-                        gHobLocomotionHeadBob = !gHobLocomotionHeadBob;
+                        gHobLocomotionHeadBob = CLAMP(gHobLocomotionHeadBob +
+                            ((input->press.button & BTN_DLEFT) ? -5 : 5), 0, 100);
                         break;
                 }
             }
@@ -1248,7 +1255,7 @@ void HobDebug_Draw(GfxPrint* printer) {
                     value = sHobLocomotionNames[gHobLocomotionScheme];
                 } else {
                     value = (i == 1 ? gHobLocomotionBody :
-                             i == 2 ? gHobLocomotionFootsteps : gHobLocomotionHeadBob) ? "ON" : "OFF";
+                             i == 2 ? gHobLocomotionFootsteps : false) ? "ON" : "OFF";
                 }
                 GfxPrint_SetPos(printer, 3, 10 + i * 2);
                 if (i == sHobLocomotionRow) {
@@ -1256,8 +1263,13 @@ void HobDebug_Draw(GfxPrint* printer) {
                 } else {
                     GfxPrint_SetColor(printer, 255, 255, 255, 255);
                 }
-                GfxPrint_Printf(printer, "%s %s: %s", i == sHobLocomotionRow ? ">" : " ",
-                                sHobLocomotionRows[i], value);
+                if (i == 3) {
+                    GfxPrint_Printf(printer, "%s %s: %d%%", i == sHobLocomotionRow ? ">" : " ",
+                                    sHobLocomotionRows[i], gHobLocomotionHeadBob);
+                } else {
+                    GfxPrint_Printf(printer, "%s %s: %s", i == sHobLocomotionRow ? ">" : " ",
+                                    sHobLocomotionRows[i], value);
+                }
             }
             GfxPrint_SetPos(printer, 3, 20);
             GfxPrint_SetColor(printer, 255, 255, 255, 255);
@@ -1266,6 +1278,8 @@ void HobDebug_Draw(GfxPrint* printer) {
             GfxPrint_Printf(printer, "D-left/right: change");
             GfxPrint_SetPos(printer, 3, 22);
             GfxPrint_Printf(printer, "Z held: free strafe");
+            GfxPrint_SetPos(printer, 3, 23);
+            GfxPrint_Printf(printer, "L: center pitch");
             break;
         // END NEW
 
