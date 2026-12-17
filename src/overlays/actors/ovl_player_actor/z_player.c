@@ -4121,6 +4121,15 @@ void Player_UpdateZTargeting(Player* this, PlayState* play) {
 // when target speed ramps up very quickly.
 #define SPEED_MODE_CURVED 0.018f
 
+// NEW: only ordinary, grounded first-person inspection may use locomotion.
+static s32 Player_HobIsFirstPersonLocomotion(Player* this, PlayState* play) {
+    return (this == GET_PLAYER(play)) && HobInput_UsesDpadItems() &&
+           (this->actionFunc == Player_Action_8084B1D8) && (this->unk_6AD == 1) &&
+           (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) &&
+           !(this->stateFlags1 & (PLAYER_STATE1_23 | PLAYER_STATE1_27));
+}
+// END NEW
+
 /**
  * Calculates target speed and yaw based on input from the control stick.
  * See `Player_GetMovementSpeedAndYaw` for detailed argument descriptions.
@@ -4134,8 +4143,10 @@ s32 Player_CalcSpeedAndYawFromControlStick(PlayState* play, Player* this, f32* o
     f32 floorPitchInfluence;
     f32 speedCap;
 
-    if ((this->unk_6AD != 0) || (play->transitionTrigger == TRANS_TRIGGER_START) ||
-        (this->stateFlags1 & PLAYER_STATE1_0)) {
+    // NEW: preserve the original speed curve and limits for grounded HoB free look.
+    if (((this->unk_6AD != 0) && !Player_HobIsFirstPersonLocomotion(this, play)) ||
+        (play->transitionTrigger == TRANS_TRIGGER_START) || (this->stateFlags1 & PLAYER_STATE1_0)) {
+        // END NEW
         *outSpeedTarget = 0.0f;
         *outYawTarget = this->actor.shape.rot.y;
     } else {
@@ -13324,13 +13335,34 @@ void func_8084B158(PlayState* play, Player* this, Input* input, f32 arg3) {
     LinkAnimation_Update(play, &this->skelAnime);
 }
 
+// NEW: use the original grounded movement response, but relative to the view.
+static void Player_HobFirstPersonMovement(Player* this, PlayState* play) {
+    f32 speedTarget;
+    s16 yawTarget;
+
+    if ((gHobDebugMode == HOB_DEBUG_NONE) && (play->csCtx.state == CS_STATE_IDLE) &&
+        (this->csAction == PLAYER_CSACTION_NONE) && (play->activeCamId == CAM_ID_MAIN) &&
+        (play->transitionMode == TRANS_MODE_OFF) &&
+        !(this->stateFlags1 & (PLAYER_STATE1_0 | PLAYER_STATE1_5 | PLAYER_STATE1_29 | PLAYER_STATE1_DEAD)) &&
+        Player_CalcSpeedAndYawFromControlStick(play, this, &speedTarget, &yawTarget, SPEED_MODE_CURVED) &&
+        (speedTarget > 0.0f)) {
+        yawTarget += this->actor.focus.rot.y;
+        func_8083DF68(this, speedTarget, yawTarget);
+    } else {
+        // Keep the last movement yaw during deceleration, including on ice.
+        Player_DecelerateToZero(this);
+    }
+}
+// END NEW
+
 void Player_Action_8084B1D8(Player* this, PlayState* play) {
     s32 hobCameraControls = Player_HobUsesCameraControls(this, play);
+    s32 hobFirstPersonMovement = Player_HobIsFirstPersonLocomotion(this, play);
 
     if (this->stateFlags1 & PLAYER_STATE1_27) {
         func_8084B000(this);
         func_8084AEEC(this, &this->speedXZ, 0, this->actor.shape.rot.y);
-    } else {
+    } else if (!hobFirstPersonMovement) {
         Player_DecelerateToZero(this);
     }
 
@@ -13349,17 +13381,37 @@ void Player_Action_8084B1D8(Player* this, PlayState* play) {
           (hobCameraControls ? Player_HobPerspectivePressed(BTN_CDOWN)
                              : CHECK_BTN_ANY(sControlInput->press.button,
                                              BTN_A | BTN_B | BTN_R | BTN_CUP | BTN_CDOWN | BTN_CLEFT | BTN_CRIGHT))))) {
+        // NEW: stop requested locomotion before the existing perspective exit.
+        // Actual ice momentum remains under Player_UpdateCommon's control.
+        if (hobFirstPersonMovement) {
+            this->speedXZ = 0.0f;
+        }
+        // END NEW
         func_8083C148(this, play);
         Sfx_PlaySfxCentered(NA_SE_SY_CAMERA_ZOOM_UP);
     } else if ((DECR(this->av2.actionVar2) == 0) || (this->unk_6AD != 2)) {
         if (func_8008F128(this)) {
             this->unk_6AE_rotFlags |= UNK6AE_ROT_FOCUS_X | UNK6AE_ROT_FOCUS_Y | UNK6AE_ROT_UPPER_X;
+            // NEW
+            if (hobFirstPersonMovement) {
+                Player_DecelerateToZero(this);
+            }
+            // END NEW
         } else {
             this->actor.shape.rot.y = func_8084ABD8(play, this, false, 0);
+            // NEW: calculate movement after updating look, not body yaw.
+            if (hobFirstPersonMovement && Player_HobIsFirstPersonLocomotion(this, play)) {
+                Player_HobFirstPersonMovement(this, play);
+            }
+            // END NEW
         }
     }
 
-    this->yaw = this->actor.shape.rot.y;
+    // NEW: don't overwrite movement direction with body direction during free look.
+    if (!hobFirstPersonMovement) {
+        this->yaw = this->actor.shape.rot.y;
+    }
+    // END NEW
 }
 
 s32 func_8084B3CC(PlayState* play, Player* this) {
