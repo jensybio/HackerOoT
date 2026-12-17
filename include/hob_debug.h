@@ -2,6 +2,7 @@
 #define HOB_DEBUG_H
 
 #include "libu64/gfxprint.h"
+#include "libu64/pad.h"
 
 typedef enum {
     HOB_DEBUG_NONE,
@@ -39,6 +40,11 @@ extern HobResetAesthetics gHobResetAesthetics;
 
 // NEW
 extern HobControllerScheme gHobControllerScheme;
+// END NEW
+
+// NEW
+u16 HobInput_RemapButtons(u16 buttons);
+void HobInput_Remap(Input* input);
 // END NEW
 
 void HobRoomReset_NotifyAccepted(void);

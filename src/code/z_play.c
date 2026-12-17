@@ -799,6 +799,55 @@ static void HobDebug_PlayMusic(void) {
     );
 }
 
+// NEW
+#define HOB_INPUT_DPAD_MASK (BTN_DUP | BTN_DDOWN | BTN_DLEFT | BTN_DRIGHT)
+#define HOB_INPUT_C_MASK (BTN_CUP | BTN_CDOWN | BTN_CLEFT | BTN_CRIGHT)
+
+// Physical D-pad buttons reserved by debug stay blocked until release.
+static u16 sHobInputBlockedDpad = 0;
+static u16 sHobInputSuppressedDpad = 0;
+
+static void HobInput_UpdateDebugReservations(Input* input) {
+    sHobInputSuppressedDpad = sHobInputBlockedDpad;
+
+    if ((gHobDebugMode != HOB_DEBUG_NONE) || (input->cur.button & BTN_L)) {
+        sHobInputSuppressedDpad |= (input->cur.button | input->prev.button |
+                                   input->press.button | input->rel.button) & HOB_INPUT_DPAD_MASK;
+    }
+
+    // Suppress the release edge this frame, but allow the next fresh press.
+    sHobInputBlockedDpad = sHobInputSuppressedDpad & input->cur.button;
+}
+
+u16 HobInput_RemapButtons(u16 buttons) {
+    if (gHobControllerScheme == HOB_CONTROLLER_EXPERIMENTAL_A) {
+        // Each physical D-pad direction is eight bits above its logical C-button.
+        return (buttons & ~(HOB_INPUT_DPAD_MASK | HOB_INPUT_C_MASK)) |
+               ((buttons & HOB_INPUT_DPAD_MASK) >> 8);
+    }
+
+    return buttons;
+}
+
+void HobInput_Remap(Input* input) {
+    u16 blockedDpad;
+
+    if (gHobControllerScheme != HOB_CONTROLLER_EXPERIMENTAL_A) {
+        return;
+    }
+
+    blockedDpad = sHobInputSuppressedDpad;
+    if (gHobDebugMode != HOB_DEBUG_NONE) {
+        blockedDpad |= HOB_INPUT_DPAD_MASK;
+    }
+
+    input->cur.button = HobInput_RemapButtons(input->cur.button & ~blockedDpad);
+    input->prev.button = HobInput_RemapButtons(input->prev.button & ~blockedDpad);
+    input->press.button = HobInput_RemapButtons(input->press.button & ~blockedDpad);
+    input->rel.button = HobInput_RemapButtons(input->rel.button & ~blockedDpad);
+}
+// END NEW
+
 static void HobDebug_Update(PlayState* play) {
     Input* input = &play->state.input[0];
     u16 consumedButtons = 0;
@@ -1202,6 +1251,9 @@ void Play_Update(PlayState* this) {
     s32 pad1;
 
     sHobRoomResetSfxPlayed = false;
+    // NEW: capture reservations before debug consumes the physical input.
+    HobInput_UpdateDebugReservations(&input[0]);
+    // END NEW
     HobDebug_Update(this);
 
 #if DEBUG_FEATURES
@@ -1660,13 +1712,6 @@ void Play_Update(PlayState* this) {
                     PLAY_LOG(3637);
 
                     if (!this->haltAllActors) {
-                        // Direct debug reset, independent of Link's animation and camera.
-                        if ((input[0].press.button & BTN_DRIGHT) && !(input[0].cur.button & BTN_L) &&
-                            (gHobDebugMode == HOB_DEBUG_NONE) && (GET_PLAYER(this) != NULL) &&
-                            !Player_InCsMode(this)) {
-                            HobRoomReset_Request(this);
-                        }
-
                         sHobRoomResetActiveRoom = sHobRoomResetPendingRoom;
                         sHobRoomResetPendingRoom = -1;
 

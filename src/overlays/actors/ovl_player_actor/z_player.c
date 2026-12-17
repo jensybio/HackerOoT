@@ -12654,6 +12654,12 @@ void Player_Update(Actor* thisx, PlayState* play) {
     } else {
         input = play->state.input[0];
 
+        // NEW: translate only Link's local gameplay input, never the physical pad.
+        if (this == GET_PLAYER(play)) {
+            HobInput_Remap(&input);
+        }
+        // END NEW
+
         if (this->textboxBtnCooldownTimer != 0) {
             // Prevent the usage of A/B/C-up.
             // Helps avoid accidental inputs when mashing to close the final textbox.
