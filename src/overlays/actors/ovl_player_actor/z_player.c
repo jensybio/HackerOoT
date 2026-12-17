@@ -390,6 +390,7 @@ static u16 sHobCameraHeld;
 static u16 sHobCameraPress;
 static s32 sHobCameraBoost;
 static s32 sHobAnalogAvailable;
+static s32 sHobPerspectiveToggle;
 static s8 sHobAnalogX;
 static s8 sHobAnalogY;
 static f32 sHobAnalogPitchRemainder;
@@ -6370,6 +6371,10 @@ static s32 Player_HobUsesCameraControls(Player* this, PlayState* play) {
 }
 
 static s32 Player_HobPerspectivePressed(u16 button) {
+    if (gHobControllerScheme == HOB_CONTROLLER_EXPERIMENTAL_B) {
+        return sHobPerspectiveToggle;
+    }
+
     return (sControlInput->cur.button & BTN_L) && (sHobCameraPress & button);
 }
 // END NEW
@@ -12668,6 +12673,7 @@ void Player_Update(Actor* thisx, PlayState* play) {
         sHobCameraPress = 0;
         sHobCameraBoost = false;
         sHobAnalogAvailable = false;
+        sHobPerspectiveToggle = false;
         sHobAnalogX = 0;
         sHobAnalogY = 0;
         sHobLookUpdated = false;
@@ -12730,6 +12736,7 @@ void Player_Update(Actor* thisx, PlayState* play) {
                     (this->textboxBtnCooldownTimer == 0)) {
                     sHobAnalogX = cameraInput->rel.stick_x;
                     sHobAnalogY = cameraInput->rel.stick_y;
+                    sHobPerspectiveToggle = (cameraInput->press.button & BTN_R) != 0;
                 }
             }
 
@@ -13056,7 +13063,15 @@ static void Player_HobApplyLook(Player* this, s32 weaponAim, s32 pitchStep, s32 
     }
 }
 
-// Radial quadratic response: retain the stick direction, square its magnitude.
+// Vanilla's relative aiming response (func_8084ABD8), before angle integration.
+// Use the existing non-inverted free-look direction for both analog response profiles.
+static f32 Player_HobNativeAimStep(s32 stick) {
+    f32 step = (1.0f - Math_CosS(stick * 200)) * 1500.0f;
+
+    return (stick < 0) ? step : -step;
+}
+
+// Analog response profiles share the same camera state and angle constraints.
 static void Player_HobUpdateAnalogLook(Player* this, s32 weaponAim) {
     f32 x = sHobAnalogX / HOB_ANALOG_STICK_MAX;
     f32 y = sHobAnalogY / HOB_ANALOG_STICK_MAX;
@@ -13073,16 +13088,28 @@ static void Player_HobUpdateAnalogLook(Player* this, s32 weaponAim) {
     sHobLookPitchDir = 0.0f;
     sHobLookYawDir = 0.0f;
 
-    if ((sControlInput->cur.button & BTN_L) || (magnitude == 0.0f)) {
+    if (sHobPerspectiveToggle || (magnitude == 0.0f)) {
         sHobAnalogPitchRemainder = 0.0f;
         sHobAnalogYawRemainder = 0.0f;
         return;
     }
 
-    response = CLAMP(magnitude, 0.0f, 1.0f);
-    response = response * response * HOB_ANALOG_LOOK_STEP / magnitude;
-    pitch = -y * response + sHobAnalogPitchRemainder;
-    yaw = -x * response + sHobAnalogYawRemainder;
+    if (gHobAnalogResponse == HOB_ANALOG_RESPONSE_OOT_NATIVE) {
+        // Vanilla inspection pitch is absolute and recenters. Use the native relative
+        // aiming curve for pitch instead, preserving free look when the stick is released.
+        pitch = Player_HobNativeAimStep(sHobAnalogY);
+        // Vanilla inspection yaw is linear; weapon aiming uses its cosine response.
+        yaw = weaponAim ? Player_HobNativeAimStep(sHobAnalogX) : sHobAnalogX * -16.0f;
+    } else {
+        // Radial quadratic response: retain direction, square magnitude.
+        response = CLAMP(magnitude, 0.0f, 1.0f);
+        response = response * response * HOB_ANALOG_LOOK_STEP / magnitude;
+        pitch = -y * response;
+        yaw = -x * response;
+    }
+
+    pitch += sHobAnalogPitchRemainder;
+    yaw += sHobAnalogYawRemainder;
     pitchStep = (s32)pitch;
     yawStep = (s32)yaw;
     sHobAnalogPitchRemainder = pitch - pitchStep;
@@ -13091,7 +13118,8 @@ static void Player_HobUpdateAnalogLook(Player* this, s32 weaponAim) {
 }
 
 static void Player_HobUpdateLook(Player* this, s32 weaponAim) {
-    u16 buttons = (sControlInput->cur.button & BTN_L) ? 0 : sHobCameraHeld;
+    u16 buttons = ((gHobControllerScheme == HOB_CONTROLLER_EXPERIMENTAL_A) &&
+                   (sControlInput->cur.button & BTN_L)) ? 0 : sHobCameraHeld;
     f32 pitchDir = ((buttons & BTN_CDOWN) != 0) - ((buttons & BTN_CUP) != 0);
     f32 yawDir = ((buttons & BTN_CLEFT) != 0) - ((buttons & BTN_CRIGHT) != 0);
     f32 directionLength;

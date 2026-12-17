@@ -649,6 +649,7 @@ HobResetAesthetics gHobResetAesthetics = HOB_RESET_ORB_COATING;
 
 // NEW
 HobControllerScheme gHobControllerScheme = HOB_CONTROLLER_VANILLA;
+HobAnalogResponse gHobAnalogResponse = HOB_ANALOG_RESPONSE_OOT_NATIVE;
 static Input sHobDiagnosticPads[2];
 // END NEW
 
@@ -969,6 +970,13 @@ static void HobDebug_Update(PlayState* play) {
                     % HOB_CONTROLLER_SCHEME_COUNT;
             }
 
+            if ((gHobControllerScheme == HOB_CONTROLLER_EXPERIMENTAL_B) &&
+                (input->press.button & (BTN_DUP | BTN_DDOWN))) {
+                gHobAnalogResponse = (gHobAnalogResponse == HOB_ANALOG_RESPONSE_OOT_NATIVE)
+                                         ? HOB_ANALOG_RESPONSE_QUADRATIC
+                                         : HOB_ANALOG_RESPONSE_OOT_NATIVE;
+            }
+
             if (input->press.button & (BTN_A | BTN_B)) {
                 gHobDebugMode = HOB_DEBUG_MENU;
             }
@@ -1166,15 +1174,28 @@ void HobDebug_Draw(GfxPrint* printer) {
                                 sHobDiagnosticPads[i].cur.errno == 0 ? "OK" : "ERR",
                                 sHobDiagnosticPads[i].cur.stick_x, sHobDiagnosticPads[i].cur.stick_y);
                 GfxPrint_SetPos(printer, 3, 13 + i * 3);
-                GfxPrint_Printf(printer, "   adj %4d %4d Z:%d",
+                GfxPrint_Printf(printer, "   adj %4d %4d Z:%d L:%d R:%d",
                                 sHobDiagnosticPads[i].rel.stick_x, sHobDiagnosticPads[i].rel.stick_y,
-                                (sHobDiagnosticPads[i].cur.button & BTN_Z) != 0);
+                                (sHobDiagnosticPads[i].cur.button & BTN_Z) != 0,
+                                (sHobDiagnosticPads[i].cur.button & BTN_L) != 0,
+                                (sHobDiagnosticPads[i].cur.button & BTN_R) != 0);
             }
             GfxPrint_SetPos(printer, 3, 18);
             GfxPrint_Printf(printer, "Look: %s",
                             gHobControllerScheme == HOB_CONTROLLER_VANILLA ? "Vanilla" :
                             (gHobControllerScheme == HOB_CONTROLLER_EXPERIMENTAL_B &&
                              sHobDiagnosticPads[1].cur.errno == 0) ? "Port 2 analog" : "Port 1 C-buttons");
+            if (gHobControllerScheme == HOB_CONTROLLER_EXPERIMENTAL_B) {
+                GfxPrint_SetPos(printer, 3, 20);
+                GfxPrint_SetColor(printer, 255, 220, 80, 255);
+                GfxPrint_Printf(printer, "Response: %s",
+                                gHobAnalogResponse == HOB_ANALOG_RESPONSE_OOT_NATIVE ? "OoT Native" : "Quadratic");
+                GfxPrint_SetPos(printer, 3, 21);
+                GfxPrint_SetColor(printer, 255, 255, 255, 255);
+                GfxPrint_Printf(printer, "D-up/down: response");
+                GfxPrint_SetPos(printer, 3, 22);
+                GfxPrint_Printf(printer, "R3 (P2 R): perspective");
+            }
             break;
         // END NEW
 

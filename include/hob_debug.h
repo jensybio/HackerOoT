@@ -34,6 +34,11 @@ typedef enum {
     HOB_CONTROLLER_EXPERIMENTAL_B,
     HOB_CONTROLLER_SCHEME_COUNT
 } HobControllerScheme;
+
+typedef enum {
+    HOB_ANALOG_RESPONSE_OOT_NATIVE,
+    HOB_ANALOG_RESPONSE_QUADRATIC
+} HobAnalogResponse;
 // END NEW
 
 extern HobDebugMode gHobDebugMode;
@@ -41,6 +46,7 @@ extern HobResetAesthetics gHobResetAesthetics;
 
 // NEW
 extern HobControllerScheme gHobControllerScheme;
+extern HobAnalogResponse gHobAnalogResponse;
 // END NEW
 
 // NEW
