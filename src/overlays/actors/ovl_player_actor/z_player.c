@@ -391,6 +391,14 @@ static u16 sHobCameraPress;
 static s32 sHobCameraBoost;
 static s32 sHobAnalogAvailable;
 static s32 sHobPerspectiveToggle;
+static s32 sHobStrafeHeld;
+static s32 sHobStrafeReserved;
+static s32 sHobMoveReferenceActive;
+static s16 sHobMoveReferenceYaw;
+static s32 sHobLocomotionAnimFamily;
+static s32 sHobLocomotionAnimActive;
+static s32 sHobLocomotionBodyWasEnabled;
+static s32 sHobLocomotionAnimTick;
 static s8 sHobAnalogX;
 static s8 sHobAnalogY;
 static f32 sHobAnalogPitchRemainder;
@@ -4136,8 +4144,8 @@ static s32 Player_HobIsFirstPersonLocomotion(Player* this, PlayState* play) {
  *
  * @return true if the control stick has any magnitude, false otherwise.
  */
-s32 Player_CalcSpeedAndYawFromControlStick(PlayState* play, Player* this, f32* outSpeedTarget, s16* outYawTarget,
-                                           f32 speedMode) {
+static s32 Player_CalcSpeedAndYawForStick(PlayState* play, Player* this, f32* outSpeedTarget, s16* outYawTarget,
+                                        f32 speedMode, f32 stickMagnitude, s16 stickAngle) {
     f32 temp;
     f32 sinFloorPitch;
     f32 floorPitchInfluence;
@@ -4150,8 +4158,8 @@ s32 Player_CalcSpeedAndYawFromControlStick(PlayState* play, Player* this, f32* o
         *outSpeedTarget = 0.0f;
         *outYawTarget = this->actor.shape.rot.y;
     } else {
-        *outSpeedTarget = sControlStickMagnitude;
-        *outYawTarget = sControlStickAngle;
+        *outSpeedTarget = stickMagnitude;
+        *outYawTarget = stickAngle;
 
         // The value of `speedMode` is never actually used. It only toggles this condition.
         // See the definition of `SPEED_MODE_LINEAR` and `SPEED_MODE_CURVED` for more information.
@@ -4173,7 +4181,7 @@ s32 Player_CalcSpeedAndYawFromControlStick(PlayState* play, Player* this, f32* o
             *outSpeedTarget *= 0.8f;
         }
 
-        if (sControlStickMagnitude != 0.0f) {
+        if (stickMagnitude != 0.0f) {
             sinFloorPitch = Math_SinS(this->floorPitch);
             speedCap = this->unk_880;
             floorPitchInfluence = CLAMP(sinFloorPitch, 0.0f, 0.6f);
@@ -4192,6 +4200,14 @@ s32 Player_CalcSpeedAndYawFromControlStick(PlayState* play, Player* this, f32* o
 
     return false;
 }
+
+// NEW: keep the original API and allow steering to pass a Y-only magnitude.
+s32 Player_CalcSpeedAndYawFromControlStick(PlayState* play, Player* this, f32* outSpeedTarget, s16* outYawTarget,
+                                           f32 speedMode) {
+    return Player_CalcSpeedAndYawForStick(play, this, outSpeedTarget, outYawTarget, speedMode,
+                                        sControlStickMagnitude, sControlStickAngle);
+}
+// END NEW
 
 /**
  * Steps speed toward zero to at a rate defined by current boot data.
@@ -8162,7 +8178,11 @@ void func_8084029C(Player* this, f32 arg1) {
         (this->hoverBootsTimer != 0)) {
         Actor_PlaySfx_Flagged2(&this->actor, NA_SE_PL_HOBBERBOOTS_LV - SFX_FLAG);
     } else if (func_8084021C(this->unk_868, arg1, 29.0f, 10.0f) || func_8084021C(this->unk_868, arg1, 29.0f, 24.0f)) {
-        Player_PlaySteppingSfx(this, this->speedXZ);
+        // NEW: the debug switch mutes only first-person locomotion footsteps.
+        if (!sHobLocomotionAnimTick || gHobLocomotionFootsteps) {
+            Player_PlaySteppingSfx(this, this->speedXZ);
+        }
+        // END NEW
         if (this->speedXZ > 4.0f) {
             this->stateFlags2 |= PLAYER_STATE2_3;
         }
@@ -12685,6 +12705,10 @@ void Player_Update(Actor* thisx, PlayState* play) {
         sHobCameraBoost = false;
         sHobAnalogAvailable = false;
         sHobPerspectiveToggle = false;
+        sHobStrafeHeld = false;
+        if (!(play->state.input[0].cur.button & BTN_Z)) {
+            sHobStrafeReserved = false;
+        }
         sHobAnalogX = 0;
         sHobAnalogY = 0;
         sHobLookUpdated = false;
@@ -12757,6 +12781,20 @@ void Player_Update(Actor* thisx, PlayState* play) {
             }
             HobInput_Remap(&input);
 
+            // NEW: reserve Z only for ordinary experimental first-person movement.
+            // A held modifier must be released before it can become a targeting press.
+            if (Player_HobIsFirstPersonLocomotion(this, play) && (input.cur.button & BTN_Z)) {
+                sHobStrafeHeld = (gHobDebugMode == HOB_DEBUG_NONE);
+                sHobStrafeReserved = true;
+            }
+            if (sHobStrafeReserved) {
+                input.cur.button &= ~BTN_Z;
+                input.prev.button &= ~BTN_Z;
+                input.press.button &= ~BTN_Z;
+                input.rel.button &= ~BTN_Z;
+            }
+            // END NEW
+
             // R belongs to the camera while inspecting or aiming, not to the shield.
             if (Player_HobUsesCameraControls(this, play) &&
                 ((this->unk_6AD == 1) || (this->unk_6AD == 2))) {
@@ -12804,6 +12842,10 @@ skip_update:;
     // NEW: discard acceleration when leaving look mode or skipping its update.
     if ((this == GET_PLAYER(play)) && (!sHobLookUpdated || (this->unk_6AD != sHobLookMode))) {
         Player_HobResetLook();
+    }
+    if ((this == GET_PLAYER(play)) && !Player_HobIsFirstPersonLocomotion(this, play)) {
+        sHobMoveReferenceActive = false;
+        sHobLocomotionAnimActive = false;
     }
     // END NEW
     {
@@ -13207,6 +13249,43 @@ static void Player_HobUpdateLook(Player* this, s32 weaponAim) {
 }
 // END NEW
 
+// NEW: adjust horizontal free look with the selected locomotion scheme.
+static void Player_HobLocomotionLook(Player* this, PlayState* play, s16 previousLookYaw) {
+    s16 targetYaw;
+    s32 rightLookActive = sHobAnalogAvailable ? (sHobAnalogX != 0) :
+        ((sHobCameraHeld & (BTN_CLEFT | BTN_CRIGHT)) != 0);
+
+    if (!Player_HobIsFirstPersonLocomotion(this, play) || (gHobDebugMode != HOB_DEBUG_NONE) ||
+        sHobStrafeHeld || (this->csAction != PLAYER_CSACTION_NONE) ||
+        (play->csCtx.state != CS_STATE_IDLE) || (play->transitionMode != TRANS_MODE_OFF)) {
+        sHobMoveReferenceActive = false;
+        return;
+    }
+
+    if (gHobLocomotionScheme == HOB_LOCOMOTION_STEERING) {
+        sHobMoveReferenceActive = false;
+        if (!rightLookActive) {
+            this->actor.focus.rot.y += sControlInput->rel.stick_x * -16;
+        }
+    } else if (gHobLocomotionScheme == HOB_LOCOMOTION_DIRECTIONAL) {
+        if (sControlStickMagnitude < 20.0f) {
+            sHobMoveReferenceActive = false;
+        } else {
+            if (!sHobMoveReferenceActive) {
+                sHobMoveReferenceYaw = this->actor.focus.rot.y;
+                sHobMoveReferenceActive = true;
+            } else {
+                sHobMoveReferenceYaw += (s16)(this->actor.focus.rot.y - previousLookYaw);
+            }
+            targetYaw = sHobMoveReferenceYaw + sControlStickAngle;
+            Math_ScaledStepToS(&this->actor.focus.rot.y, targetYaw, REG(27));
+        }
+    } else {
+        sHobMoveReferenceActive = false;
+    }
+}
+// END NEW
+
 s16 func_8084ABD8(PlayState* play, Player* this, s32 arg2, s16 arg3) {
     s32 temp1;
     s16 temp2;
@@ -13214,7 +13293,11 @@ s16 func_8084ABD8(PlayState* play, Player* this, s32 arg2, s16 arg3) {
 
     // NEW: only change actual first-person inspection/aim states, not third-person locomotion.
     if (Player_HobUsesCameraControls(this, play) && ((this->unk_6AD == 1) || (this->unk_6AD == 2))) {
+        s16 previousLookYaw = this->actor.focus.rot.y;
         Player_HobUpdateLook(this, this->unk_6AD == 2);
+        if (this->unk_6AD == 1) {
+            Player_HobLocomotionLook(this, play, previousLookYaw);
+        }
     } else
     // END NEW
     if (!func_8002DD78(this) && !func_808334B4(this) && !arg2) {
@@ -13335,21 +13418,136 @@ void func_8084B158(PlayState* play, Player* this, Input* input, f32 arg3) {
     LinkAnimation_Update(play, &this->skelAnime);
 }
 
-// NEW: use the original grounded movement response, but relative to the view.
+// NEW: reuse the native walk/run, backwards and side-walk animation helpers.
+typedef enum {
+    HOB_BODY_IDLE,
+    HOB_BODY_FORWARD,
+    HOB_BODY_BACKWARD,
+    HOB_BODY_SIDE
+} HobBodyFamily;
+
+// Match the native animation-phase rate when the pose itself is disabled.
+static f32 Player_HobLocomotionCadence(Player* this, s32 family) {
+    f32 aboveWalk = this->speedXZ - (REG(48) / 100.0f);
+
+    if (family == HOB_BODY_SIDE) {
+        return (REG(30) / 1000.0f) + ((REG(32) / 1000.0f) * this->speedXZ);
+    }
+    if ((aboveWalk >= 0.0f) && ((REG(37) / 1000.0f) * aboveWalk >= 1.0f)) {
+        return 1.2f + ((REG(38) / 1000.0f) * aboveWalk);
+    }
+    return (REG(35) / 1000.0f) + ((REG(36) / 1000.0f) * this->speedXZ);
+}
+
+static void Player_HobLocomotionAnimate(Player* this, PlayState* play) {
+    s16 relativeYaw = this->yaw - this->actor.shape.rot.y;
+    s32 family;
+    s32 changed;
+    s32 bodyChanged;
+
+    if (this->speedXZ <= 0.0f) {
+        family = HOB_BODY_IDLE;
+    } else if (ABS(relativeYaw) < 0x2000) {
+        family = HOB_BODY_FORWARD;
+    } else if (ABS(relativeYaw) >= 0x6000) {
+        family = HOB_BODY_BACKWARD;
+    } else {
+        family = HOB_BODY_SIDE;
+    }
+
+    changed = !sHobLocomotionAnimActive || (family != sHobLocomotionAnimFamily);
+    bodyChanged = !sHobLocomotionAnimActive || (sHobLocomotionBodyWasEnabled != gHobLocomotionBody);
+    if (!sHobLocomotionAnimActive || (sHobLocomotionAnimFamily == HOB_BODY_IDLE)) {
+        if (family != HOB_BODY_IDLE) {
+            this->unk_868 = 0.0f;
+        }
+    }
+    if (changed || bodyChanged) {
+        this->unk_864 = 0.0f;
+        if (gHobLocomotionBody && (family != HOB_BODY_IDLE)) {
+            LinkAnimation_CopyJointToMorph(play, &this->skelAnime);
+            this->unk_89C = 0;
+        }
+        if (family == HOB_BODY_SIDE) {
+            this->unk_870 = this->unk_874 = relativeYaw < 0 ? 0.0f : 1.0f;
+        }
+        if (gHobLocomotionBody && (family == HOB_BODY_IDLE)) {
+            Player_AnimChangeLoopMorph(play, this, Player_GetIdleAnim(this));
+        }
+    }
+    sHobLocomotionAnimActive = true;
+    sHobLocomotionAnimFamily = family;
+    sHobLocomotionBodyWasEnabled = gHobLocomotionBody;
+
+    sHobLocomotionAnimTick = true;
+    if (!gHobLocomotionBody) {
+        // Freeze an idle pose while the same native footstep phase continues.
+        LinkAnimation_LoadToJoint(play, &this->skelAnime, Player_GetIdleAnim(this), 0.0f);
+        if (family != HOB_BODY_IDLE) {
+            func_8084029C(this, Player_HobLocomotionCadence(this, family));
+        }
+    } else if (family == HOB_BODY_FORWARD) {
+        func_80841EE4(this, play);
+    } else if (family == HOB_BODY_BACKWARD) {
+        func_80841138(this, play);
+    } else if (family == HOB_BODY_SIDE) {
+        func_80840138(this, this->speedXZ, this->yaw);
+        func_80841860(play, this);
+        if (this->unk_864 < 1.0f) {
+            this->unk_864 = CLAMP_MAX(this->unk_864 + R_UPDATE_RATE * 0.5f, 1.0f);
+            if (this->unk_864 < 1.0f) {
+                LinkAnimation_InterpJointMorph(play, &this->skelAnime, 1.0f - this->unk_864);
+            }
+        }
+    } else {
+        LinkAnimation_Update(play, &this->skelAnime);
+    }
+    sHobLocomotionAnimTick = false;
+}
+
+// Use the existing movement curve and physics for each control scheme.
 static void Player_HobFirstPersonMovement(Player* this, PlayState* play) {
     f32 speedTarget;
     s16 yawTarget;
+    f32 magnitude = sControlStickMagnitude;
+    s16 stickAngle = sControlStickAngle;
+    s32 directional = !sHobStrafeHeld && (gHobLocomotionScheme == HOB_LOCOMOTION_DIRECTIONAL);
+    s32 steering = !sHobStrafeHeld && (gHobLocomotionScheme == HOB_LOCOMOTION_STEERING);
+
+    if (steering) {
+        magnitude = fabsf(sControlInput->rel.stick_y);
+        stickAngle = sControlInput->rel.stick_y < 0 ? (s16)0x8000 : 0;
+    }
 
     if ((gHobDebugMode == HOB_DEBUG_NONE) && (play->csCtx.state == CS_STATE_IDLE) &&
         (this->csAction == PLAYER_CSACTION_NONE) && (play->activeCamId == CAM_ID_MAIN) &&
         (play->transitionMode == TRANS_MODE_OFF) &&
         !(this->stateFlags1 & (PLAYER_STATE1_0 | PLAYER_STATE1_5 | PLAYER_STATE1_29 | PLAYER_STATE1_DEAD)) &&
-        Player_CalcSpeedAndYawFromControlStick(play, this, &speedTarget, &yawTarget, SPEED_MODE_CURVED) &&
-        (speedTarget > 0.0f)) {
-        yawTarget += this->actor.focus.rot.y;
-        func_8083DF68(this, speedTarget, yawTarget);
+        Player_CalcSpeedAndYawForStick(play, this, &speedTarget, &yawTarget, SPEED_MODE_CURVED,
+                                      magnitude, stickAngle) && (speedTarget > 0.0f)) {
+        if (directional && sHobMoveReferenceActive) {
+            yawTarget = sHobMoveReferenceYaw + stickAngle;
+            // Turn towards the selected direction before accelerating into it.
+            if (ABS((s16)(yawTarget - this->actor.focus.rot.y)) > 0x2000) {
+                Player_DecelerateToZero(this);
+                return;
+            }
+        } else {
+            yawTarget += this->actor.focus.rot.y;
+        }
+
+        // Native side-walk reversal rule: stop before changing direction by >90 degrees.
+        if ((this->speedXZ > 0.0f) && (ABS((s16)(yawTarget - this->yaw)) > 0x4000)) {
+            if (Math_StepToF(&this->speedXZ, 0.0f, 1.5f)) {
+                this->yaw = yawTarget;
+            }
+        } else {
+            if (this->speedXZ == 0.0f) {
+                this->yaw = yawTarget;
+            }
+            func_8083DF68(this, speedTarget, yawTarget);
+        }
     } else {
-        // Keep the last movement yaw during deceleration, including on ice.
         Player_DecelerateToZero(this);
     }
 }
@@ -13402,6 +13600,7 @@ void Player_Action_8084B1D8(Player* this, PlayState* play) {
             // NEW: calculate movement after updating look, not body yaw.
             if (hobFirstPersonMovement && Player_HobIsFirstPersonLocomotion(this, play)) {
                 Player_HobFirstPersonMovement(this, play);
+                Player_HobLocomotionAnimate(this, play);
             }
             // END NEW
         }

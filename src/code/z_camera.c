@@ -27,6 +27,7 @@
 #include "save.h"
 #include "overlays/actors/ovl_En_Horse/z_en_horse.h"
 #include "config.h"
+#include "hob_debug.h"
 
 #pragma increment_block_number "gc-eu:128 gc-eu-mq:128 gc-jp:128 gc-jp-ce:128 gc-jp-mq:128 gc-us:128 gc-us-mq:128" \
                                "ique-cn:64 ntsc-1.0:128 ntsc-1.1:128 ntsc-1.2:128 pal-1.0:128 pal-1.1:128"
@@ -4404,6 +4405,15 @@ s32 Camera_Subj3(Camera* camera) {
 
     sp60 = Actor_GetFocus(&camera->player->actor);
     playerHeight = Player_GetHeight(camera->player);
+
+    // NEW: stabilize only the camera's local focus, never the actor's real focus.
+    if (!gHobLocomotionHeadBob && HobInput_UsesDpadItems() &&
+        (camera->camId == CAM_ID_MAIN) && (camera->mode == CAM_MODE_FIRST_PERSON) &&
+        (camera->player == GET_PLAYER(camera->play)) && (camera->player->unk_6AD == 1)) {
+        sp60.pos = camera->player->actor.world.pos;
+        sp60.pos.y += playerHeight;
+    }
+    // END NEW
 
     if (camera->play->view.unk_124 == 0) {
         camera->play->view.unk_124 = camera->camId | 0x50;

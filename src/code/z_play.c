@@ -650,6 +650,11 @@ HobResetAesthetics gHobResetAesthetics = HOB_RESET_ORB_COATING;
 // NEW
 HobControllerScheme gHobControllerScheme = HOB_CONTROLLER_VANILLA;
 HobAnalogResponse gHobAnalogResponse = HOB_ANALOG_RESPONSE_OOT_NATIVE;
+HobLocomotionScheme gHobLocomotionScheme = HOB_LOCOMOTION_FREE_STRAFE;
+s32 gHobLocomotionBody = true;
+s32 gHobLocomotionFootsteps = true;
+s32 gHobLocomotionHeadBob = true;
+static s32 sHobLocomotionRow = 0;
 static Input sHobDiagnosticPads[2];
 // END NEW
 
@@ -677,6 +682,7 @@ static const char* sHobDebugNames[] = {
 
     // NEW
     "Controller Scheme",
+    "Locomotion Lab",
     // END NEW
 };
 
@@ -685,6 +691,12 @@ static const char* sHobControllerSchemeNames[] = {
     "Vanilla",
     "Experimental A",
     "Experimental B",
+};
+static const char* sHobLocomotionNames[] = {
+    "Free Strafe", "Steering + Z-Strafe", "Directional Turning",
+};
+static const char* sHobLocomotionRows[] = {
+    "Scheme", "Body Animations", "Footstep SFX", "Natural Head Bob",
 };
 // END NEW
 
@@ -985,6 +997,35 @@ static void HobDebug_Update(PlayState* play) {
                               BTN_DLEFT | BTN_DRIGHT |
                               BTN_A | BTN_B;
             break;
+        case HOB_DEBUG_LOCOMOTION_LAB:
+            if (input->press.button & BTN_DUP) {
+                sHobLocomotionRow = (sHobLocomotionRow + 3) % 4;
+            }
+            if (input->press.button & BTN_DDOWN) {
+                sHobLocomotionRow = (sHobLocomotionRow + 1) % 4;
+            }
+            if (input->press.button & (BTN_DLEFT | BTN_DRIGHT)) {
+                switch (sHobLocomotionRow) {
+                    case 0:
+                        gHobLocomotionScheme = (gHobLocomotionScheme + HOB_LOCOMOTION_COUNT +
+                            ((input->press.button & BTN_DLEFT) ? -1 : 1)) % HOB_LOCOMOTION_COUNT;
+                        break;
+                    case 1:
+                        gHobLocomotionBody = !gHobLocomotionBody;
+                        break;
+                    case 2:
+                        gHobLocomotionFootsteps = !gHobLocomotionFootsteps;
+                        break;
+                    case 3:
+                        gHobLocomotionHeadBob = !gHobLocomotionHeadBob;
+                        break;
+                }
+            }
+            if (input->press.button & (BTN_A | BTN_B)) {
+                gHobDebugMode = HOB_DEBUG_MENU;
+            }
+            consumedButtons = BTN_DUP | BTN_DDOWN | BTN_DLEFT | BTN_DRIGHT | BTN_A | BTN_B;
+            break;
         // END NEW
 
         case HOB_DEBUG_MUSIC:
@@ -1196,6 +1237,35 @@ void HobDebug_Draw(GfxPrint* printer) {
                 GfxPrint_SetPos(printer, 3, 22);
                 GfxPrint_Printf(printer, "R3 (P2 R): perspective");
             }
+            break;
+        case HOB_DEBUG_LOCOMOTION_LAB:
+            GfxPrint_SetPos(printer, 3, 8);
+            GfxPrint_SetColor(printer, 100, 220, 255, 255);
+            GfxPrint_Printf(printer, "First Person Locomotion");
+            for (i = 0; i < 4; i++) {
+                const char* value;
+                if (i == 0) {
+                    value = sHobLocomotionNames[gHobLocomotionScheme];
+                } else {
+                    value = (i == 1 ? gHobLocomotionBody :
+                             i == 2 ? gHobLocomotionFootsteps : gHobLocomotionHeadBob) ? "ON" : "OFF";
+                }
+                GfxPrint_SetPos(printer, 3, 10 + i * 2);
+                if (i == sHobLocomotionRow) {
+                    GfxPrint_SetColor(printer, 255, 220, 80, 255);
+                } else {
+                    GfxPrint_SetColor(printer, 255, 255, 255, 255);
+                }
+                GfxPrint_Printf(printer, "%s %s: %s", i == sHobLocomotionRow ? ">" : " ",
+                                sHobLocomotionRows[i], value);
+            }
+            GfxPrint_SetPos(printer, 3, 20);
+            GfxPrint_SetColor(printer, 255, 255, 255, 255);
+            GfxPrint_Printf(printer, "D-up/down: select");
+            GfxPrint_SetPos(printer, 3, 21);
+            GfxPrint_Printf(printer, "D-left/right: change");
+            GfxPrint_SetPos(printer, 3, 22);
+            GfxPrint_Printf(printer, "Z held: free strafe");
             break;
         // END NEW
 

@@ -13,7 +13,8 @@ typedef enum {
     HOB_DEBUG_RESET_AESTHETICS,
 
     // NEW
-    HOB_DEBUG_CONTROLLER_SCHEME
+    HOB_DEBUG_CONTROLLER_SCHEME,
+    HOB_DEBUG_LOCOMOTION_LAB
     // END NEW
 } HobDebugMode;
 
@@ -39,6 +40,13 @@ typedef enum {
     HOB_ANALOG_RESPONSE_OOT_NATIVE,
     HOB_ANALOG_RESPONSE_QUADRATIC
 } HobAnalogResponse;
+
+typedef enum {
+    HOB_LOCOMOTION_FREE_STRAFE,
+    HOB_LOCOMOTION_STEERING,
+    HOB_LOCOMOTION_DIRECTIONAL,
+    HOB_LOCOMOTION_COUNT
+} HobLocomotionScheme;
 // END NEW
 
 extern HobDebugMode gHobDebugMode;
@@ -47,6 +55,10 @@ extern HobResetAesthetics gHobResetAesthetics;
 // NEW
 extern HobControllerScheme gHobControllerScheme;
 extern HobAnalogResponse gHobAnalogResponse;
+extern HobLocomotionScheme gHobLocomotionScheme;
+extern s32 gHobLocomotionBody;
+extern s32 gHobLocomotionFootsteps;
+extern s32 gHobLocomotionHeadBob;
 // END NEW
 
 // NEW
