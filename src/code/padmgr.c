@@ -364,8 +364,8 @@ void PadMgr_HandleRetrace(PadMgr* padMgr) {
     osContGetReadData(padMgr->pads);
 
 #if !DEBUG_FEATURES
-    // Clear controllers 2 and 4
-    bzero(&padMgr->pads[1], sizeof(OSContPad));
+    // HoB: preserve controller 2 for the dual-analog camera, including in release builds.
+    // Keep vanilla controller 4 handling.
     bzero(&padMgr->pads[3], sizeof(OSContPad));
 #endif
 

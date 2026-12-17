@@ -3197,9 +3197,9 @@ void Interface_DrawItemButtons(PlayState* play) {
     PauseContext* pauseCtx = &play->pauseCtx;
     s16 temp; // Used as both an alpha value and a button index
     // NEW: keep the original textures/positions, tint item and Navi buttons in D-pad mode.
-    s16 cButtonR = gHobControllerScheme == HOB_CONTROLLER_EXPERIMENTAL_A ? 160 : R_C_BTN_COLOR(0);
-    s16 cButtonG = gHobControllerScheme == HOB_CONTROLLER_EXPERIMENTAL_A ? 160 : R_C_BTN_COLOR(1);
-    s16 cButtonB = gHobControllerScheme == HOB_CONTROLLER_EXPERIMENTAL_A ? 160 : R_C_BTN_COLOR(2);
+    s16 cButtonR = HobInput_UsesDpadItems() ? 160 : R_C_BTN_COLOR(0);
+    s16 cButtonG = HobInput_UsesDpadItems() ? 160 : R_C_BTN_COLOR(1);
+    s16 cButtonB = HobInput_UsesDpadItems() ? 160 : R_C_BTN_COLOR(2);
     // END NEW
 #if OOT_PAL
     s16 texCoordScale;

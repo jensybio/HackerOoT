@@ -649,6 +649,7 @@ HobResetAesthetics gHobResetAesthetics = HOB_RESET_ORB_COATING;
 
 // NEW
 HobControllerScheme gHobControllerScheme = HOB_CONTROLLER_VANILLA;
+static Input sHobDiagnosticPads[2];
 // END NEW
 
 static s32 sHobRoomResetSfxPlayed = false;
@@ -682,6 +683,7 @@ static const char* sHobDebugNames[] = {
 static const char* sHobControllerSchemeNames[] = {
     "Vanilla",
     "Experimental A",
+    "Experimental B",
 };
 // END NEW
 
@@ -826,8 +828,13 @@ static void HobInput_UpdateDebugReservations(Input* input) {
     sHobInputBlockedDirections = sHobInputSuppressedDirections & input->cur.button;
 }
 
+s32 HobInput_UsesDpadItems(void) {
+    return (gHobControllerScheme == HOB_CONTROLLER_EXPERIMENTAL_A) ||
+           (gHobControllerScheme == HOB_CONTROLLER_EXPERIMENTAL_B);
+}
+
 u16 HobInput_RemapButtons(u16 buttons) {
-    if (gHobControllerScheme == HOB_CONTROLLER_EXPERIMENTAL_A) {
+    if (HobInput_UsesDpadItems()) {
         // Each physical D-pad direction is eight bits above its logical C-button.
         return (buttons & ~(HOB_INPUT_DPAD_MASK | HOB_INPUT_C_MASK)) |
                ((buttons & HOB_INPUT_DPAD_MASK) >> 8);
@@ -839,7 +846,7 @@ u16 HobInput_RemapButtons(u16 buttons) {
 void HobInput_Remap(Input* input) {
     u16 blockedDpad;
 
-    if (gHobControllerScheme != HOB_CONTROLLER_EXPERIMENTAL_A) {
+    if (!HobInput_UsesDpadItems()) {
         return;
     }
 
@@ -865,8 +872,7 @@ u16 HobInput_GetGameplayPress(const Input* input) {
 
 // Physical C inputs are separate from the translated item/Navi channel.
 u16 HobInput_GetCameraButtons(u16 buttons) {
-    if ((gHobControllerScheme != HOB_CONTROLLER_EXPERIMENTAL_A) ||
-        (gHobDebugMode != HOB_DEBUG_NONE)) {
+    if (!HobInput_UsesDpadItems() || (gHobDebugMode != HOB_DEBUG_NONE)) {
         return 0;
     }
 
@@ -1152,6 +1158,23 @@ void HobDebug_Draw(GfxPrint* printer) {
                 "< %s >",
                 sHobControllerSchemeNames[gHobControllerScheme]
             );
+
+            GfxPrint_SetColor(printer, 255, 255, 255, 255);
+            for (i = 0; i < 2; i++) {
+                GfxPrint_SetPos(printer, 3, 12 + i * 3);
+                GfxPrint_Printf(printer, "P%d %s raw %4d %4d", i + 1,
+                                sHobDiagnosticPads[i].cur.errno == 0 ? "OK" : "ERR",
+                                sHobDiagnosticPads[i].cur.stick_x, sHobDiagnosticPads[i].cur.stick_y);
+                GfxPrint_SetPos(printer, 3, 13 + i * 3);
+                GfxPrint_Printf(printer, "   adj %4d %4d Z:%d",
+                                sHobDiagnosticPads[i].rel.stick_x, sHobDiagnosticPads[i].rel.stick_y,
+                                (sHobDiagnosticPads[i].cur.button & BTN_Z) != 0);
+            }
+            GfxPrint_SetPos(printer, 3, 18);
+            GfxPrint_Printf(printer, "Look: %s",
+                            gHobControllerScheme == HOB_CONTROLLER_VANILLA ? "Vanilla" :
+                            (gHobControllerScheme == HOB_CONTROLLER_EXPERIMENTAL_B &&
+                             sHobDiagnosticPads[1].cur.errno == 0) ? "Port 2 analog" : "Port 1 C-buttons");
             break;
         // END NEW
 
@@ -1279,6 +1302,8 @@ void Play_Update(PlayState* this) {
     sHobRoomResetSfxPlayed = false;
     // NEW: capture reservations before debug consumes the physical input.
     HobInput_UpdateDebugReservations(&input[0]);
+    sHobDiagnosticPads[0] = input[0];
+    sHobDiagnosticPads[1] = input[1];
     // END NEW
     HobDebug_Update(this);
 

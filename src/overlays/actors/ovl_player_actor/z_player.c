@@ -389,6 +389,11 @@ static Input* sControlInput;
 static u16 sHobCameraHeld;
 static u16 sHobCameraPress;
 static s32 sHobCameraBoost;
+static s32 sHobAnalogAvailable;
+static s8 sHobAnalogX;
+static s8 sHobAnalogY;
+static f32 sHobAnalogPitchRemainder;
+static f32 sHobAnalogYawRemainder;
 static s32 sHobLookUpdated;
 static s32 sHobLookMode;
 static s32 sHobLookFrames;
@@ -402,6 +407,8 @@ static void Player_HobResetLook(void) {
     sHobLookBoostFrames = 0;
     sHobLookPitchDir = 0.0f;
     sHobLookYawDir = 0.0f;
+    sHobAnalogPitchRemainder = 0.0f;
+    sHobAnalogYawRemainder = 0.0f;
 }
 // END NEW
 
@@ -6359,7 +6366,7 @@ s32 func_8083B8F4(Player* this, PlayState* play) {
 
 // NEW
 static s32 Player_HobUsesCameraControls(Player* this, PlayState* play) {
-    return (this == GET_PLAYER(play)) && (gHobControllerScheme == HOB_CONTROLLER_EXPERIMENTAL_A);
+    return (this == GET_PLAYER(play)) && HobInput_UsesDpadItems();
 }
 
 static s32 Player_HobPerspectivePressed(u16 button) {
@@ -12660,6 +12667,9 @@ void Player_Update(Actor* thisx, PlayState* play) {
         sHobCameraHeld = 0;
         sHobCameraPress = 0;
         sHobCameraBoost = false;
+        sHobAnalogAvailable = false;
+        sHobAnalogX = 0;
+        sHobAnalogY = 0;
         sHobLookUpdated = false;
     }
     // END NEW
@@ -12712,6 +12722,17 @@ void Player_Update(Actor* thisx, PlayState* play) {
 
         // NEW: capture the physical C channel before translating item/Navi input.
         if (this == GET_PLAYER(play)) {
+            if (gHobControllerScheme == HOB_CONTROLLER_EXPERIMENTAL_B) {
+                Input* cameraInput = &play->state.input[1];
+
+                sHobAnalogAvailable = (cameraInput->cur.errno == 0);
+                if (sHobAnalogAvailable && (gHobDebugMode == HOB_DEBUG_NONE) &&
+                    (this->textboxBtnCooldownTimer == 0)) {
+                    sHobAnalogX = cameraInput->rel.stick_x;
+                    sHobAnalogY = cameraInput->rel.stick_y;
+                }
+            }
+
             if (this->textboxBtnCooldownTimer == 0) {
                 sHobCameraHeld = HobInput_GetCameraButtons(input.cur.button);
                 sHobCameraPress = HobInput_GetCameraButtons(input.press.button);
@@ -13016,6 +13037,58 @@ void Player_Destroy(Actor* thisx, PlayState* play) {
 #define HOB_LOOK_DIRECTION_BLEND 0.5f
 #define HOB_LOOK_DIAGONAL_SCALE 0.70710678f
 #define HOB_FREE_LOOK_PITCH_LIMIT 14564
+#define HOB_ANALOG_LOOK_STEP 1092.0f
+#define HOB_ANALOG_STICK_MAX 60.0f
+
+static void Player_HobApplyLook(Player* this, s32 weaponAim, s32 pitchStep, s32 yawStep) {
+    s32 pitchLimit = weaponAim ? ((this->stateFlags1 & PLAYER_STATE1_23) ? 3500 : 14000)
+                               : HOB_FREE_LOOK_PITCH_LIMIT;
+    s32 pitch = this->actor.focus.rot.x + pitchStep;
+    s32 relativeYaw;
+
+    this->actor.focus.rot.x = CLAMP(pitch, -pitchLimit, pitchLimit);
+    if (weaponAim) {
+        relativeYaw = (s16)(this->actor.focus.rot.y - this->actor.shape.rot.y);
+        relativeYaw += yawStep;
+        this->actor.focus.rot.y = this->actor.shape.rot.y + CLAMP(relativeYaw, -19114, 19114);
+    } else {
+        this->actor.focus.rot.y += yawStep;
+    }
+}
+
+// Radial quadratic response: retain the stick direction, square its magnitude.
+static void Player_HobUpdateAnalogLook(Player* this, s32 weaponAim) {
+    f32 x = sHobAnalogX / HOB_ANALOG_STICK_MAX;
+    f32 y = sHobAnalogY / HOB_ANALOG_STICK_MAX;
+    f32 magnitude = sqrtf(SQ(x) + SQ(y));
+    f32 response;
+    f32 pitch;
+    f32 yaw;
+    s32 pitchStep;
+    s32 yawStep;
+
+    // Clear digital acceleration, but retain fractional analog angle precision.
+    sHobLookFrames = 0;
+    sHobLookBoostFrames = 0;
+    sHobLookPitchDir = 0.0f;
+    sHobLookYawDir = 0.0f;
+
+    if ((sControlInput->cur.button & BTN_L) || (magnitude == 0.0f)) {
+        sHobAnalogPitchRemainder = 0.0f;
+        sHobAnalogYawRemainder = 0.0f;
+        return;
+    }
+
+    response = CLAMP(magnitude, 0.0f, 1.0f);
+    response = response * response * HOB_ANALOG_LOOK_STEP / magnitude;
+    pitch = -y * response + sHobAnalogPitchRemainder;
+    yaw = -x * response + sHobAnalogYawRemainder;
+    pitchStep = (s32)pitch;
+    yawStep = (s32)yaw;
+    sHobAnalogPitchRemainder = pitch - pitchStep;
+    sHobAnalogYawRemainder = yaw - yawStep;
+    Player_HobApplyLook(this, weaponAim, pitchStep, yawStep);
+}
 
 static void Player_HobUpdateLook(Player* this, s32 weaponAim) {
     u16 buttons = (sControlInput->cur.button & BTN_L) ? 0 : sHobCameraHeld;
@@ -13025,11 +13098,8 @@ static void Player_HobUpdateLook(Player* this, s32 weaponAim) {
     f32 speed;
     f32 ramp;
     f32 boostRamp;
-    s32 pitchLimit = weaponAim ? ((this->stateFlags1 & PLAYER_STATE1_23) ? 3500 : 14000)
-                               : HOB_FREE_LOOK_PITCH_LIMIT;
-    s32 pitch;
+    s32 pitchStep;
     s32 yawStep;
-    s32 relativeYaw;
 
     if (sHobLookUpdated) {
         return;
@@ -13040,6 +13110,14 @@ static void Player_HobUpdateLook(Player* this, s32 weaponAim) {
         Player_HobResetLook();
         sHobLookMode = this->unk_6AD;
     }
+
+    if (sHobAnalogAvailable) {
+        Player_HobUpdateAnalogLook(this, weaponAim);
+        return;
+    }
+
+    sHobAnalogPitchRemainder = 0.0f;
+    sHobAnalogYawRemainder = 0.0f;
 
     // Stop immediately on release (or opposing directions); never recenter the view.
     if ((pitchDir == 0.0f) && (yawDir == 0.0f)) {
@@ -13084,18 +13162,9 @@ static void Player_HobUpdateLook(Player* this, s32 weaponAim) {
         sHobLookFrames++;
     }
 
-    pitch = this->actor.focus.rot.x + (s32)(sHobLookPitchDir * speed);
+    pitchStep = (s32)(sHobLookPitchDir * speed);
     yawStep = (s32)(sHobLookYawDir * speed);
-
-    this->actor.focus.rot.x = CLAMP(pitch, -pitchLimit, pitchLimit);
-    if (weaponAim) {
-        // Preserve the original weapon/mounted-aim yaw constraints.
-        relativeYaw = (s16)(this->actor.focus.rot.y - this->actor.shape.rot.y);
-        relativeYaw += yawStep;
-        this->actor.focus.rot.y = this->actor.shape.rot.y + CLAMP(relativeYaw, -19114, 19114);
-    } else {
-        this->actor.focus.rot.y += yawStep;
-    }
+    Player_HobApplyLook(this, weaponAim, pitchStep, yawStep);
 }
 // END NEW
 
