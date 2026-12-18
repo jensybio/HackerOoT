@@ -1323,7 +1323,7 @@ void HobDebug_Draw(GfxPrint* printer) {
                 if (i == 5) {
                     GfxPrint_Printf(printer, "%s %s: %s", i == sHobLocomotionRow ? ">" : " ",
                                     sHobLocomotionRows[i],
-                                    gHobGameplayPerspective ? "Gameplay 3.3.2" : "Inspection 2.2.4");
+                                    gHobGameplayPerspective ? "Gameplay 3.3.3" : "Inspection 2.2.4");
                 } else if ((i == 3) || (i == 4) || (i == 8)) {
                     GfxPrint_Printf(printer, "%s %s: %d%%", i == sHobLocomotionRow ? ">" : " ",
                                     sHobLocomotionRows[i], i == 3 ? gHobLocomotionHeadBob :

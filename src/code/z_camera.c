@@ -8512,10 +8512,16 @@ s32 Camera_RequestModeImpl(Camera* camera, s16 requestedMode, u8 forceModeChange
     }
 
     if (!((sCameraSettings[camera->setting].unk_00 & 0x3FFFFFFF) & (1 << requestedMode))) {
-        if (requestedMode == CAM_MODE_FIRST_PERSON) {
+        // NEW: automatic setting changes may revalidate our existing gameplay
+        // first-person mode against a cutscene/door setting that rejects it.
+        // Keep the native NORMAL fallback, but don't report it as a player error.
+        if ((requestedMode == CAM_MODE_FIRST_PERSON) &&
+            !(forceModeChange && (camera->mode == requestedMode) &&
+              (camera->camId == CAM_ID_MAIN) && gHobGameplayPerspective && gHobFirstPersonRequested)) {
             PRINTF("camera: error sound\n");
             Sfx_PlaySfxCentered(NA_SE_SY_ERROR);
         }
+        // END NEW
 
         if (camera->mode != CAM_MODE_NORMAL) {
 #if IS_CAMERA_DEBUG_ENABLED
