@@ -59,6 +59,7 @@ extern s32 gHobLocomotionBody;
 extern s32 gHobLocomotionFootsteps;
 extern s32 gHobLocomotionHeadBob; // percentage, 0-100
 extern s32 gHobLocomotionHeadLook; // percentage, 0-100
+extern s32 gHobLocomotionHeadRoll; // percentage, 0-100; gameplay only
 
 // NEW: gameplay-based perspective experiment, independent of unk_6AD.
 extern s32 gHobGameplayPerspective;
@@ -69,6 +70,20 @@ extern s32 gHobFirstPersonRequested;
 extern s32 gHobFirstPersonActive;
 extern s16 gHobFirstPersonYaw;
 extern s16 gHobFirstPersonPitch;
+
+// NEW: gameplay head sampling is independent of inspection calibration.
+// Mode: 0 player look, 1 neutral calibration, 2 fidget, 3 action look.
+extern s32 gHobGameplayHeadMode;
+extern s32 gHobGameplayHeadCalibrated;
+extern s32 gHobGameplayHeadSampleMode;
+extern s16 gHobGameplayHeadYaw;
+extern s16 gHobGameplayHeadPitch;
+extern s16 gHobGameplayHeadRoll;
+extern s16 gHobGameplayHeadRelativeYaw;
+extern s16 gHobGameplayLookOffsetYaw;
+extern s16 gHobGameplayLookOffsetPitch;
+extern s16 gHobGameplayLookOffsetRoll;
+// END NEW
 // END NEW
 
 // Camera-only head animation sample. Mode: 0 off, 1 neutral, 2 fidget.

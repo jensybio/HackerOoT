@@ -4409,8 +4409,31 @@ s32 Camera_Subj3(Camera* camera) {
     // NEW: gameplay-based perspective owns look angles, not player focus.
     if (gHobFirstPersonActive && (camera->camId == CAM_ID_MAIN) &&
         (camera->player == GET_PLAYER(camera->play)) && (camera->player->unk_6AD == 0)) {
-        sp60.rot.x = gHobFirstPersonPitch;
-        sp60.rot.y = gHobFirstPersonYaw;
+        s16 targetYaw = 0;
+        s16 targetPitch = 0;
+        s16 targetRoll = 0;
+        f32 lookWeight = gHobLocomotionHeadLook * 0.01f;
+
+        // Post-limb samples belong to the preceding draw. Never apply a
+        // sample from a different ownership mode after an action transition.
+        if (gHobGameplayHeadCalibrated && (gHobGameplayHeadSampleMode == gHobGameplayHeadMode)) {
+            if (gHobGameplayHeadMode == 2) {
+                targetYaw = gHobGameplayHeadRelativeYaw;
+                targetPitch = gHobGameplayHeadPitch;
+                targetRoll = gHobGameplayHeadRoll;
+            } else if (gHobGameplayHeadMode == 3) {
+                targetYaw = (s16)(gHobGameplayHeadYaw - gHobFirstPersonYaw);
+                targetPitch = (s16)(gHobGameplayHeadPitch - gHobFirstPersonPitch);
+                targetRoll = gHobGameplayHeadRoll;
+            }
+        }
+        Math_SmoothStepToS(&gHobGameplayLookOffsetYaw, targetYaw, 2, 0x1800, 0x30);
+        Math_SmoothStepToS(&gHobGameplayLookOffsetPitch, targetPitch, 2, 0x1800, 0x30);
+        Math_SmoothStepToS(&gHobGameplayLookOffsetRoll, targetRoll, 2, 0x1800, 0x30);
+
+        sp60.rot.x = CLAMP((s32)gHobFirstPersonPitch +
+                          (s16)(gHobGameplayLookOffsetPitch * lookWeight), -0x3F00, 0x3F00);
+        sp60.rot.y = gHobFirstPersonYaw + (s16)(gHobGameplayLookOffsetYaw * lookWeight);
     }
     // END NEW
 
@@ -4554,7 +4577,11 @@ s32 Camera_Subj3(Camera* camera) {
     camera->playerToAtOffset.y = camera->at.y - playerPosRot->pos.y;
     camera->playerToAtOffset.z = camera->at.z - playerPosRot->pos.z;
     camera->fov = Camera_LERPCeilF(roData->fovTarget, camera->fov, 0.25f, 1.0f);
-    camera->roll = 0;
+    // NEW: visual roll only. Camera_Update still publishes unmodified player
+    // look to inputDir, and native aim/inspection keep the original zero roll.
+    camera->roll = (gHobFirstPersonActive && (camera->camId == CAM_ID_MAIN) &&
+                    (camera->player == GET_PLAYER(camera->play)) && (camera->player->unk_6AD == 0)) ?
+                       (s16)(gHobGameplayLookOffsetRoll * (gHobLocomotionHeadRoll * 0.01f)) : 0;
     camera->atLERPStepScale = 0.0f;
     return 1;
 }

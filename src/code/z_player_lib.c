@@ -1692,6 +1692,76 @@ static void HobHeadLook_Sample(Player* this) {
 }
 // END NEW
 
+// NEW: calibrate an independent local head basis from a neutral gameplay
+// pose. Transform both forward and up from the actual animated head matrix.
+static Vec3f sHobGameplayHeadForward;
+static Vec3f sHobGameplayHeadUp;
+
+static void HobGameplayHead_Sample(Player* this) {
+    MtxF m;
+    Vec3f forward;
+    Vec3f up;
+    Vec3f origin = { 0.0f, 0.0f, 0.0f };
+    Vec3f rollVec;
+    s16 yaw;
+    s16 pitch;
+    f32 sinY;
+    f32 cosY;
+    f32 sinP;
+    f32 cosP;
+
+    Matrix_Get(&m);
+    if (gHobGameplayHeadMode == 1) {
+        yaw = this->actor.shape.rot.y;
+        sinY = Math_SinS(yaw);
+        cosY = Math_CosS(yaw);
+        sHobGameplayHeadForward.x = m.xx * sinY + m.zx * cosY;
+        sHobGameplayHeadForward.y = m.xy * sinY + m.zy * cosY;
+        sHobGameplayHeadForward.z = m.xz * sinY + m.zz * cosY;
+        sHobGameplayHeadUp.x = m.yx;
+        sHobGameplayHeadUp.y = m.yy;
+        sHobGameplayHeadUp.z = m.yz;
+        gHobGameplayHeadCalibrated = true;
+        gHobGameplayHeadSampleMode = 0;
+        return;
+    }
+
+    if (!gHobGameplayHeadCalibrated) {
+        gHobGameplayHeadSampleMode = 0;
+        return;
+    }
+
+    forward.x = m.xx * sHobGameplayHeadForward.x + m.xy * sHobGameplayHeadForward.y +
+                m.xz * sHobGameplayHeadForward.z;
+    forward.y = m.yx * sHobGameplayHeadForward.x + m.yy * sHobGameplayHeadForward.y +
+                m.yz * sHobGameplayHeadForward.z;
+    forward.z = m.zx * sHobGameplayHeadForward.x + m.zy * sHobGameplayHeadForward.y +
+                m.zz * sHobGameplayHeadForward.z;
+    up.x = m.xx * sHobGameplayHeadUp.x + m.xy * sHobGameplayHeadUp.y + m.xz * sHobGameplayHeadUp.z;
+    up.y = m.yx * sHobGameplayHeadUp.x + m.yy * sHobGameplayHeadUp.y + m.yz * sHobGameplayHeadUp.z;
+    up.z = m.zx * sHobGameplayHeadUp.x + m.zy * sHobGameplayHeadUp.y + m.zz * sHobGameplayHeadUp.z;
+
+    yaw = Math_Vec3f_Yaw(&origin, &forward);
+    pitch = Math_Vec3f_Pitch(&origin, &forward);
+    sinY = Math_SinS(yaw);
+    cosY = Math_CosS(yaw);
+    sinP = Math_SinS(pitch);
+    cosP = Math_CosS(pitch);
+
+    // Project animated up onto the unrolled camera's right/up basis.
+    // Camera_CalcUpFromPitchYawRoll rotates by negative roll.
+    rollVec.x = up.x * cosY - up.z * sinY;
+    rollVec.y = 0.0f;
+    rollVec.z = up.x * sinP * sinY + up.y * cosP + up.z * sinP * cosY;
+
+    gHobGameplayHeadYaw = yaw;
+    gHobGameplayHeadPitch = pitch;
+    gHobGameplayHeadRoll = Math_Vec3f_Yaw(&origin, &rollVec);
+    gHobGameplayHeadRelativeYaw = (s16)(yaw - this->actor.shape.rot.y);
+    gHobGameplayHeadSampleMode = gHobGameplayHeadMode;
+}
+// END NEW
+
 f32 sMeleeWeaponLengths[] = {
     0.0f,    // not a melee weapon
     4000.0f, // Master Sword
@@ -1938,8 +2008,13 @@ void Player_PostLimbDrawGameplay(PlayState* play, s32 limbIndex, Gfx** dList, Ve
         } else if (limbIndex == PLAYER_LIMB_HEAD) {
             Matrix_MultVec3f(&sPlayerFocusOffsetFromHead, &this->actor.focus.pos);
             // NEW: skip other actors and reflected draws.
-            if ((this == GET_PLAYER(play)) && (this->actor.scale.y > 0.0f) && gHobHeadLookMode) {
-                HobHeadLook_Sample(this);
+            if ((this == GET_PLAYER(play)) && (this->actor.scale.y > 0.0f)) {
+                if (gHobHeadLookMode) {
+                    HobHeadLook_Sample(this);
+                }
+                if (gHobGameplayHeadMode) {
+                    HobGameplayHead_Sample(this);
+                }
             }
             // END NEW
         } else {

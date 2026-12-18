@@ -11224,6 +11224,12 @@ void Player_Init(Actor* thisx, PlayState* play2) {
     // NEW: keep the requested perspective across scene loads.
     gHobFirstPersonActive = false;
     gHobGameplayWalkingHeadBob = false;
+    // NEW: never carry a previous scene's head calibration or visual offset.
+    gHobGameplayHeadMode = 0;
+    gHobGameplayHeadCalibrated = false;
+    gHobGameplayHeadSampleMode = 0;
+    gHobGameplayLookOffsetYaw = gHobGameplayLookOffsetPitch = gHobGameplayLookOffsetRoll = 0;
+    // END NEW
     gHobHeadLookMode = 0;
     gHobHeadLookCalibrated = false;
     gHobHeadLookTargetPitch = gHobHeadLookTargetYaw = 0;
@@ -12818,6 +12824,74 @@ static void Player_HobGameplayPerspectiveInput(PlayState* play, Player* this, In
 }
 // END NEW
 
+// NEW: classify camera ownership without modifying vanilla action handlers.
+// Only explicitly identified actions take over; freely controlled swimming
+// and ordinary movement continue to use player look.
+static void Player_HobUpdateGameplayHeadMode(PlayState* play, Player* this) {
+    s32 idleAnim;
+    s32 idleInput;
+
+    gHobGameplayHeadMode = 0;
+    if (!gHobGameplayPerspective || !HobInput_UsesDpadItems()) {
+        gHobGameplayHeadCalibrated = false;
+        gHobGameplayHeadSampleMode = 0;
+    }
+    if (!gHobFirstPersonActive) {
+        gHobGameplayLookOffsetYaw = gHobGameplayLookOffsetPitch = gHobGameplayLookOffsetRoll = 0;
+    }
+    if (!Player_HobCanUseGameplayPerspective(play, this) || (gHobDebugMode != HOB_DEBUG_NONE)) {
+        return;
+    }
+
+    idleAnim = Player_CheckForIdleAnim(this);
+    idleInput = (sControlStickMagnitude == 0.0f) && !sHobCameraHeld &&
+                !sHobAnalogX && !sHobAnalogY && !sHobPerspectiveToggle &&
+                !(sControlInput->cur.button & (BTN_A | BTN_B | BTN_Z | BTN_R | BTN_CLEFT | BTN_CDOWN | BTN_CRIGHT));
+
+    // Calibrate in either perspective, only from a neutral standing pose.
+    // Freeze the reference during all non-neutral animation samples.
+    if ((this->actionFunc == Player_Action_Idle) && (idleAnim == IDLE_ANIM_DEFAULT) &&
+        (this->speedXZ == 0.0f) && (this->actor.speed == 0.0f) &&
+        (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) &&
+        !(this->stateFlags1 & (PLAYER_STATE1_23 | PLAYER_STATE1_27)) &&
+        !(this->stateFlags2 & PLAYER_STATE2_IDLE_FIDGET) && idleInput &&
+        (ABS(this->actor.focus.rot.x) < 600) &&
+        (ABS((s16)(this->actor.focus.rot.y - this->actor.shape.rot.y)) < 600)) {
+        if (!gHobGameplayHeadCalibrated) {
+            gHobGameplayHeadMode = 1;
+        }
+        return;
+    }
+
+    if (!gHobFirstPersonActive) {
+        return;
+    }
+    if ((this->actionFunc == Player_Action_Idle) && (idleAnim > IDLE_ANIM_NONE) &&
+        (this->stateFlags2 & PLAYER_STATE2_IDLE_FIDGET)) {
+        if (idleInput && (this->speedXZ == 0.0f) && (this->actor.speed == 0.0f)) {
+            gHobGameplayHeadMode = 2;
+        }
+        return;
+    }
+
+    if ((this->stateFlags1 & (PLAYER_STATE1_13 | PLAYER_STATE1_14 | PLAYER_STATE1_18 |
+                              PLAYER_STATE1_19 | PLAYER_STATE1_21)) ||
+        (this->stateFlags2 & PLAYER_STATE2_8) ||
+        (this->actionFunc == Player_Action_8084411C) ||
+        (this->actionFunc == Player_Action_80845668) ||
+        (this->actionFunc == Player_Action_8084B78C) ||
+        (this->actionFunc == Player_Action_8084B898) ||
+        (this->actionFunc == Player_Action_8084B9E4) ||
+        (this->actionFunc == Player_Action_Roll) ||
+        (this->actionFunc == Player_Action_TryOpeningDoor) ||
+        (this->actionFunc == Player_Action_8084EFC0) ||
+        (this->actionFunc == Player_Action_HobRoomResetCast) ||
+        ((this->actionFunc == Player_Action_Idle) && (idleAnim == IDLE_ANIM_NONE))) {
+        gHobGameplayHeadMode = 3;
+    }
+}
+// END NEW
+
 void Player_Update(Actor* thisx, PlayState* play) {
     Player* this = (Player*)thisx;
     s32 dogParams;
@@ -13031,6 +13105,7 @@ skip_update:;
             gHobHeadLookPitch = gHobHeadLookYaw = 0;
         }
         // END NEW
+        Player_HobUpdateGameplayHeadMode(play, this);
     }
     // END NEW
     {
