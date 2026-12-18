@@ -85,6 +85,10 @@ extern s16 gHobGameplayHeadRelativeYaw;
 extern s16 gHobGameplayLookOffsetYaw;
 extern s16 gHobGameplayLookOffsetPitch;
 extern s16 gHobGameplayLookOffsetRoll;
+// NEW: temporary offsets from the animated view, in binary angles.
+extern s16 gHobClimbLookYaw;
+extern s16 gHobClimbLookPitch;
+// END NEW
 // END NEW
 // END NEW
 

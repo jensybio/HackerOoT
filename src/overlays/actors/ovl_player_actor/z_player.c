@@ -398,6 +398,7 @@ static s32 sHobAutoParallel;
 // END NEW
 // NEW: per-update permission, set only by valid player look input.
 static s32 sHobGameplayPitchCanCenter;
+static s32 sHobClimbCanCenter;
 // END NEW
 static s32 sHobCenterPitchActive;
 static s32 sHobCenterPitchRequested;
@@ -11277,6 +11278,7 @@ void Player_Init(Actor* thisx, PlayState* play2) {
     gHobGameplayHeadCalibrated = false;
     gHobGameplayHeadSampleMode = 0;
     gHobGameplayLookOffsetYaw = gHobGameplayLookOffsetPitch = gHobGameplayLookOffsetRoll = 0;
+    gHobClimbLookYaw = gHobClimbLookPitch = 0;
     // END NEW
     gHobHeadLookMode = 0;
     gHobHeadLookCalibrated = false;
@@ -12904,6 +12906,35 @@ static void Player_HobCommitGameplayLook(PlayState* play, s32 usePostPose) {
 }
 // END NEW
 
+// NEW: vines and ladders share this action. Keep ledge hangs and pull-ups separate.
+static s32 Player_HobIsClimbing(Player* this) {
+    return (this->actionFunc == Player_Action_8084BF1C) && (this->stateFlags1 & PLAYER_STATE1_21);
+}
+
+// Check the action's result: a climb stroke continues after the left stick
+// is released. The climb action sets STATE2_6 and adds STATE2_12 at rest.
+static void Player_HobUpdateClimbLook(Player* this) {
+    if ((gHobClimbLookYaw == 0) && (gHobClimbLookPitch == 0)) {
+        return;
+    }
+    if (gHobFirstPersonActive && (gHobGameplayHeadMode == 3) && Player_HobIsClimbing(this)) {
+        if (sHobClimbCanCenter && (this->stateFlags2 & PLAYER_STATE2_6) && !(this->stateFlags2 & PLAYER_STATE2_12)) {
+            // Vanilla C-Up pitch response, applied to both manual offsets.
+            Math_SmoothStepToS(&gHobClimbLookYaw, 0, 14, 4000, 30);
+            Math_SmoothStepToS(&gHobClimbLookPitch, 0, 14, 4000, 30);
+        }
+    } else if (gHobFirstPersonActive && ((this->actionFunc == Player_Action_8084BDFC) ||
+                                         (this->actionFunc == Player_Action_8084C5F8))) {
+        // Blend out during the automatic dismount without turning the player.
+        Player_ApproachZeroBinang(&gHobClimbLookYaw);
+        Player_ApproachZeroBinang(&gHobClimbLookPitch);
+    } else {
+        // A drop, interruption or camera switch must not carry look into gameplay.
+        gHobClimbLookYaw = gHobClimbLookPitch = 0;
+    }
+}
+// END NEW
+
 // NEW: independent camera controls with animation ownership.
 // This intentionally leaves movement, Z-targeting and item inputs to vanilla.
 static void Player_HobGameplayPerspectiveInput(PlayState* play, Player* this, Input* input) {
@@ -12974,9 +13005,16 @@ static void Player_HobGameplayPerspectiveInput(PlayState* play, Player* this, In
         this->stateFlags2 &= ~PLAYER_STATE2_IDLE_FIDGET;
     }
 
-    // Mandatory actions retain camera ownership. Do not accumulate hidden
-    // right-stick rotation or feed animated yaw into movement mid-action.
-    if (gHobGameplayHeadMode != 3) {
+    // The right stick adds to the animated gaze. Clamp just that
+    // contribution to +/-135 degrees yaw and +/-80 degrees pitch.
+    if (Player_HobIsClimbing(this)) {
+        gHobClimbLookYaw = CLAMP((s32)gHobClimbLookYaw + yawStep, -0x6000, 0x6000);
+        gHobClimbLookPitch = CLAMP((s32)gHobClimbLookPitch + pitchStep, -14564, 14564);
+        // Check the mount phase before the action can finish it this frame.
+        sHobClimbCanCenter = (this->av2.actionVar2 >= 0) && !yawStep && !pitchStep &&
+                             (sHobAnalogAvailable || !sHobCameraHeld);
+    } else if (gHobGameplayHeadMode != 3) {
+        // Other mandatory actions retain camera ownership.
         gHobFirstPersonYaw += yawStep;
         gHobFirstPersonPitch = CLAMP((s32)gHobFirstPersonPitch + pitchStep, -14564, 14564);
     }
@@ -13098,6 +13136,11 @@ void Player_Update(Actor* thisx, PlayState* play) {
         sHobLookUpdated = false;
         // NEW: do not center during suppressed input or skipped updates.
         sHobGameplayPitchCanCenter = false;
+        sHobClimbCanCenter = false;
+        if (!gHobFirstPersonActive) {
+            // Camera_Update can release first person after the previous player update.
+            gHobClimbLookYaw = gHobClimbLookPitch = 0;
+        }
         // END NEW
     }
     // END NEW
@@ -13292,6 +13335,9 @@ skip_update:;
         }
         // END NEW
         Player_HobUpdateGameplayHeadMode(play, this);
+        // NEW: consume the climb state after vanilla has processed movement.
+        Player_HobUpdateClimbLook(this);
+        // END NEW
         // NEW: use the existing walk/run/strafe classification after the
         // action update. Do not center during idle, handoff, or animation
         // ownership, and never change the persistent yaw or visual roll.

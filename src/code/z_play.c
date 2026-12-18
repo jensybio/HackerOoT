@@ -677,6 +677,10 @@ s16 gHobGameplayHeadRelativeYaw;
 s16 gHobGameplayLookOffsetYaw;
 s16 gHobGameplayLookOffsetPitch;
 s16 gHobGameplayLookOffsetRoll;
+// NEW: visual only, never part of the player movement reference.
+s16 gHobClimbLookYaw;
+s16 gHobClimbLookPitch;
+// END NEW
 // END NEW
 // END NEW
 s32 gHobHeadLookMode;
@@ -1323,7 +1327,7 @@ void HobDebug_Draw(GfxPrint* printer) {
                 if (i == 5) {
                     GfxPrint_Printf(printer, "%s %s: %s", i == sHobLocomotionRow ? ">" : " ",
                                     sHobLocomotionRows[i],
-                                    gHobGameplayPerspective ? "Gameplay 3.3.3" : "Inspection 2.2.4");
+                                    gHobGameplayPerspective ? "Gameplay 3.3.4" : "Inspection 2.2.4");
                 } else if ((i == 3) || (i == 4) || (i == 8)) {
                     GfxPrint_Printf(printer, "%s %s: %d%%", i == sHobLocomotionRow ? ">" : " ",
                                     sHobLocomotionRows[i], i == 3 ? gHobLocomotionHeadBob :

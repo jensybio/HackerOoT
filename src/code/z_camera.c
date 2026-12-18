@@ -4436,6 +4436,12 @@ s32 Camera_Subj3(Camera* camera) {
         sp60.rot.x = CLAMP((s32)gHobFirstPersonPitch +
                           (s16)(gHobGameplayLookOffsetPitch * lookWeight), -0x3F00, 0x3F00);
         sp60.rot.y = gHobFirstPersonYaw + (s16)(gHobGameplayLookOffsetYaw * lookWeight);
+
+        // NEW: add free look after the animated head blend. Keep the near-vertical
+        // pitch guard and leave inputDir, roll and the post-action pose untouched.
+        sp60.rot.y += gHobClimbLookYaw;
+        sp60.rot.x = CLAMP((s32)sp60.rot.x + gHobClimbLookPitch, -0x3F00, 0x3F00);
+        // END NEW
     }
     // END NEW
 
