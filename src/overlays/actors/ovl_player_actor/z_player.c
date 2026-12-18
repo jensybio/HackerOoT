@@ -399,6 +399,7 @@ static s32 sHobAutoParallel;
 // NEW: per-update permission, set only by valid player look input.
 static s32 sHobGameplayPitchCanCenter;
 static s32 sHobClimbCanCenter;
+static s32 sHobClimbInputValid;
 // END NEW
 static s32 sHobCenterPitchActive;
 static s32 sHobCenterPitchRequested;
@@ -11279,6 +11280,10 @@ void Player_Init(Actor* thisx, PlayState* play2) {
     gHobGameplayHeadSampleMode = 0;
     gHobGameplayLookOffsetYaw = gHobGameplayLookOffsetPitch = gHobGameplayLookOffsetRoll = 0;
     gHobClimbLookActive = false;
+    gHobClimbDirection = HOB_CLIMB_DIR_NONE;
+    gHobClimbCenterReady = false;
+    gHobClimbSwingTimer = -1;
+    gHobClimbMinPitchOffset = -HOB_CLIMB_PITCH_UP;
     gHobClimbMaxPitchOffset = HOB_CLIMB_PITCH_FRONT;
     gHobClimbLookYaw = gHobClimbLookPitch = 0;
     // END NEW
@@ -12912,26 +12917,54 @@ static s32 Player_HobIsClimbing(Player* this) {
     return (this->actionFunc == Player_Action_8084BF1C) && (this->stateFlags1 & PLAYER_STATE1_21);
 }
 
-// Check the action's result: a climb stroke continues after the left stick
-// is released. The climb action sets STATE2_6 and adds STATE2_12 at rest.
-static void Player_HobUpdateClimbLook(Player* this) {
-    // The camera also needs the climb state at rest, with no manual offsets.
-    gHobClimbLookActive = gHobFirstPersonActive && (gHobGameplayHeadMode == 3) && Player_HobIsClimbing(this);
-    if (!gHobClimbLookActive) {
-        gHobClimbMaxPitchOffset = HOB_CLIMB_PITCH_FRONT;
+// Follow the same dominant-axis rule as the vine/ladder action. Retain
+// the last non-neutral direction even after Link finishes the stroke.
+static HobClimbDirection Player_HobClimbDirection(Player* this, Input* input) {
+    s32 x = input->rel.stick_x;
+    s32 y = input->rel.stick_y;
+
+    if ((this->av1.actionVar1 != 0) && (ABS(y) < ABS(x))) {
+        return (x > 0) ? HOB_CLIMB_DIR_RIGHT : HOB_CLIMB_DIR_LEFT;
     }
+    if (y != 0) {
+        return (y > 0) ? HOB_CLIMB_DIR_UP : HOB_CLIMB_DIR_DOWN;
+    }
+    return HOB_CLIMB_DIR_NONE;
+}
+
+static void Player_HobUpdateClimbLook(Player* this, Input* input) {
+    gHobClimbLookActive = gHobFirstPersonActive && (gHobGameplayHeadMode == 3) && Player_HobIsClimbing(this);
+    if (gHobClimbLookActive) {
+        s32 wasReady = gHobClimbCenterReady;
+        HobClimbDirection direction = HOB_CLIMB_DIR_NONE;
+
+        if (sHobClimbInputValid && (this->av2.actionVar2 >= 0)) {
+            direction = Player_HobClimbDirection(this, input);
+        }
+        if ((direction != HOB_CLIMB_DIR_NONE) && (direction != gHobClimbDirection)) {
+            gHobClimbDirection = direction;
+            gHobClimbSwingTimer = -1;
+        }
+        gHobClimbCenterReady = gHobClimbAutoCenter && sHobClimbCanCenter &&
+                               (gHobClimbDirection != HOB_CLIMB_DIR_NONE);
+        if (!gHobClimbCenterReady || !wasReady) {
+            // The camera begins its own countdown on a new direction or
+            // release of the look stick. Movement/rest does not reset it.
+            gHobClimbSwingTimer = -1;
+        }
+        return;
+    }
+
+    gHobClimbDirection = HOB_CLIMB_DIR_NONE;
+    gHobClimbCenterReady = false;
+    gHobClimbSwingTimer = -1;
+    gHobClimbMinPitchOffset = -HOB_CLIMB_PITCH_UP;
+    gHobClimbMaxPitchOffset = HOB_CLIMB_PITCH_FRONT;
     if ((gHobClimbLookYaw == 0) && (gHobClimbLookPitch == 0)) {
         return;
     }
-    if (gHobClimbLookActive) {
-        if (gHobClimbAutoCenter && sHobClimbCanCenter && (this->stateFlags2 & PLAYER_STATE2_6) &&
-            !(this->stateFlags2 & PLAYER_STATE2_12)) {
-            // Vanilla C-Up pitch response, applied to both manual offsets.
-            Math_SmoothStepToS(&gHobClimbLookYaw, 0, 14, 4000, 30);
-            Math_SmoothStepToS(&gHobClimbLookPitch, 0, 14, 4000, 30);
-        }
-    } else if (gHobFirstPersonActive && ((this->actionFunc == Player_Action_8084BDFC) ||
-                                         (this->actionFunc == Player_Action_8084C5F8))) {
+    if (gHobFirstPersonActive && ((this->actionFunc == Player_Action_8084BDFC) ||
+                                 (this->actionFunc == Player_Action_8084C5F8))) {
         // Blend out during the automatic dismount without turning the player.
         Player_ApproachZeroBinang(&gHobClimbLookYaw);
         Player_ApproachZeroBinang(&gHobClimbLookPitch);
@@ -13019,10 +13052,11 @@ static void Player_HobGameplayPerspectiveInput(PlayState* play, Player* this, In
         if (pitchStep != 0) {
             // Resume from the visible limit when reversing the stick. A
             // passing head tilt alone must not recenter the stored offset.
-            s32 pitch = CLAMP_MAX(gHobClimbLookPitch, gHobClimbMaxPitchOffset);
+            s32 pitch = CLAMP(gHobClimbLookPitch, gHobClimbMinPitchOffset, gHobClimbMaxPitchOffset);
 
-            gHobClimbLookPitch = CLAMP(pitch + pitchStep, -HOB_CLIMB_PITCH_FRONT, gHobClimbMaxPitchOffset);
+            gHobClimbLookPitch = CLAMP(pitch + pitchStep, gHobClimbMinPitchOffset, gHobClimbMaxPitchOffset);
         }
+        sHobClimbInputValid = true;
         // Check the mount phase before the action can finish it this frame.
         sHobClimbCanCenter = (this->av2.actionVar2 >= 0) && !yawStep && !pitchStep &&
                              (sHobAnalogAvailable || !sHobCameraHeld);
@@ -13150,9 +13184,14 @@ void Player_Update(Actor* thisx, PlayState* play) {
         // NEW: do not center during suppressed input or skipped updates.
         sHobGameplayPitchCanCenter = false;
         sHobClimbCanCenter = false;
+        sHobClimbInputValid = false;
         if (!gHobFirstPersonActive) {
             // Camera_Update can release first person after the previous player update.
             gHobClimbLookActive = false;
+            gHobClimbDirection = HOB_CLIMB_DIR_NONE;
+            gHobClimbCenterReady = false;
+            gHobClimbSwingTimer = -1;
+            gHobClimbMinPitchOffset = -HOB_CLIMB_PITCH_UP;
             gHobClimbMaxPitchOffset = HOB_CLIMB_PITCH_FRONT;
             gHobClimbLookYaw = gHobClimbLookPitch = 0;
         }
@@ -13351,7 +13390,7 @@ skip_update:;
         // END NEW
         Player_HobUpdateGameplayHeadMode(play, this);
         // NEW: consume the climb state after vanilla has processed movement.
-        Player_HobUpdateClimbLook(this);
+        Player_HobUpdateClimbLook(this, &input);
         // END NEW
         // NEW: use the existing walk/run/strafe classification after the
         // action update. Do not center during idle, handoff, or animation

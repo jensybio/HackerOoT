@@ -4379,6 +4379,74 @@ s32 Camera_Subj2(Camera* camera) {
     return Camera_Noop(camera);
 }
 
+// Use the Normal1 interpolation law, with a wide signed difference for
+// climbing's bounded yaw interval. In particular, +90 to -90 must travel
+// through the front instead of wrapping through the rear blind zone.
+static s16 Camera_HobClimbLerp(s16 target, s16 cur, f32 scale) {
+    s32 diff = (s32)target - cur;
+    s32 step;
+
+    if (ABS(diff) < 0xA) {
+        return target;
+    }
+    step = (s32)(diff * scale + ((diff > 0) ? 0.5f : -0.5f));
+    if (step == 0) {
+        step = (diff > 0) ? 1 : -1;
+    }
+    return cur + step;
+}
+
+static void Camera_HobUpdateClimbCenter(void) {
+    CameraModeValue* normalValues = sSetNormal0ModeNormalData;
+    s16 yaw = 0;
+    s16 pitch = 0;
+    f32 weight = 1.0f;
+    f32 yawRate = normalValues[4].val;
+    f32 pitchRate = CAM_PITCH_UPDATE_RATE_INV;
+
+    if (!gHobClimbCenterReady) {
+        return;
+    }
+
+    switch (gHobClimbDirection) {
+        case HOB_CLIMB_DIR_UP:
+            pitch = -HOB_CLIMB_PITCH_UP;
+            break;
+        case HOB_CLIMB_DIR_DOWN:
+            pitch = HOB_CLIMB_PITCH_FRONT;
+            break;
+        case HOB_CLIMB_DIR_LEFT:
+            yaw = 0x4000;
+            break;
+        case HOB_CLIMB_DIR_RIGHT:
+            yaw = -0x4000;
+            break;
+        default:
+            return;
+    }
+
+    // Normal1's two timer phases and its stationary yaw response. Unlike
+    // third person, advance the timer while moving as well as at rest.
+    if (gHobClimbSwingTimer < 0) {
+        gHobClimbSwingTimer = CAM_GLOBAL_50 + CAM_GLOBAL_51;
+    }
+    if (gHobClimbSwingTimer > CAM_GLOBAL_50) {
+        gHobClimbSwingTimer--;
+        return;
+    }
+    if (gHobClimbSwingTimer > 0) {
+        weight = Camera_InterpolateCurve(CAM_DATA_SCALED(normalValues[6].val), CAM_GLOBAL_48);
+        gHobClimbSwingTimer--;
+    }
+
+    // Use the Normal1 rates without its horizontal-speed multiplier:
+    // vertical climbing and stationary changes must also converge.
+    gHobClimbLookYaw = Camera_HobClimbLerp(yaw, gHobClimbLookYaw,
+                                           weight / CLAMP_MIN(yawRate, 1.0f));
+    gHobClimbLookPitch = Camera_HobClimbLerp(pitch, gHobClimbLookPitch,
+                                             weight / CLAMP_MIN(pitchRate, 1.0f));
+}
+
 /**
  * First person view
  */
@@ -4439,19 +4507,45 @@ s32 Camera_Subj3(Camera* camera) {
                           (s16)(gHobGameplayLookOffsetPitch * lookWeight), -0x3F00, 0x3F00);
         sp60.rot.y = gHobFirstPersonYaw + (s16)(gHobGameplayLookOffsetYaw * lookWeight);
 
-        // Positive pitch looks down. Measure yaw from the animated gaze, but
-        // cap the combined pitch from horizontal, including the head tilt.
         if (gHobClimbLookActive) {
+            s16 bodyYaw = camera->player->actor.shape.rot.y;
+            s16 animatedYaw = gHobFirstPersonYaw + gHobGameplayLookOffsetYaw;
+            f32 weight = gHobClimbHeadBob * 0.01f;
+            s32 minPitch;
+            s32 absYaw;
+
+            // Scale the complete skeletal rotation around a stable
+            // body-relative, horizontal pose. The look input and automatic
+            // direction have their own offsets and always retain full weight.
+            sp60.rot.y = bodyYaw + (s16)((s16)(animatedYaw - bodyYaw) * weight);
+            sp60.rot.x = CLAMP((s32)((gHobFirstPersonPitch + gHobGameplayLookOffsetPitch) * weight),
+                              -0x3F00, 0x3F00);
+
+            Camera_HobUpdateClimbCenter();
+
+            // Positive pitch looks down. Both limits apply to the final
+            // angle below/above horizontal, after adding the animation.
+            absYaw = ABS(gHobClimbLookYaw);
             maxPitch = HOB_CLIMB_PITCH_FRONT -
-                       (ABS(gHobClimbLookYaw) * (HOB_CLIMB_PITCH_FRONT - HOB_CLIMB_PITCH_SIDE) +
+                       (absYaw * (HOB_CLIMB_PITCH_FRONT - HOB_CLIMB_PITCH_SIDE) +
                         HOB_CLIMB_YAW_MAX / 2) / HOB_CLIMB_YAW_MAX;
-            gHobClimbMaxPitchOffset = CLAMP_MIN(maxPitch - sp60.rot.x, 0);
+            minPitch = -((HOB_CLIMB_YAW_MAX - absYaw) * HOB_CLIMB_PITCH_UP +
+                         HOB_CLIMB_YAW_MAX / 2) / HOB_CLIMB_YAW_MAX;
+            minPitch = CLAMP_MIN(minPitch, -0x3F00);
+            gHobClimbMinPitchOffset = minPitch - sp60.rot.x;
+            gHobClimbMaxPitchOffset = maxPitch - sp60.rot.x;
             headBob = gHobClimbHeadBob;
-        } else if (gHobGameplayWalkingHeadBob) {
-            headBob = gHobLocomotionHeadBob;
+
+            sp60.rot.y += gHobClimbLookYaw;
+            sp60.rot.x = CLAMP((s32)sp60.rot.x + gHobClimbLookPitch, minPitch, maxPitch);
+        } else {
+            if (gHobGameplayWalkingHeadBob) {
+                headBob = gHobLocomotionHeadBob;
+            }
+            // Keep the existing offset blend during dismount.
+            sp60.rot.y += gHobClimbLookYaw;
+            sp60.rot.x = CLAMP((s32)sp60.rot.x + gHobClimbLookPitch, -0x3F00, maxPitch);
         }
-        sp60.rot.y += gHobClimbLookYaw;
-        sp60.rot.x = CLAMP((s32)sp60.rot.x + gHobClimbLookPitch, -0x3F00, maxPitch);
     } else if (camera->player->unk_6AD == 1) {
         headBob = gHobLocomotionHeadBob;
     }
@@ -4595,7 +4689,8 @@ s32 Camera_Subj3(Camera* camera) {
     // look to inputDir, and native aim/inspection keep the original zero roll.
     camera->roll = (gHobFirstPersonActive && (camera->camId == CAM_ID_MAIN) &&
                     (camera->player == GET_PLAYER(camera->play)) && (camera->player->unk_6AD == 0)) ?
-                       (s16)(gHobGameplayLookOffsetRoll * (gHobLocomotionHeadRoll * 0.01f)) : 0;
+                       (s16)(gHobGameplayLookOffsetRoll *
+                             ((gHobClimbLookActive ? gHobClimbHeadBob : gHobLocomotionHeadRoll) * 0.01f)) : 0;
     camera->atLERPStepScale = 0.0f;
     return 1;
 }

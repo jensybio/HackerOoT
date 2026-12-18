@@ -681,6 +681,10 @@ s16 gHobGameplayLookOffsetRoll;
 s32 gHobClimbAutoCenter = true;
 s32 gHobClimbHeadBob = 50;
 s32 gHobClimbLookActive;
+HobClimbDirection gHobClimbDirection = HOB_CLIMB_DIR_NONE;
+s32 gHobClimbCenterReady;
+s32 gHobClimbSwingTimer = -1;
+s16 gHobClimbMinPitchOffset = -HOB_CLIMB_PITCH_UP;
 s16 gHobClimbMaxPitchOffset = HOB_CLIMB_PITCH_FRONT;
 s16 gHobClimbLookYaw;
 s16 gHobClimbLookPitch;
@@ -1341,7 +1345,7 @@ void HobDebug_Draw(GfxPrint* printer) {
                 if (i == 5) {
                     GfxPrint_Printf(printer, "%s %s: %s", i == sHobLocomotionRow ? ">" : " ",
                                     sHobLocomotionRows[i],
-                                    gHobGameplayPerspective ? "Gameplay 3.3.5" : "Inspection 2.2.4");
+                                    gHobGameplayPerspective ? "Gameplay 3.3.6" : "Inspection 2.2.4");
                 } else if ((i == 3) || (i == 4) || (i == 8) || (i == 11)) {
                     GfxPrint_Printf(printer, "%s %s: %d%%", i == sHobLocomotionRow ? ">" : " ",
                                     sHobLocomotionRows[i], i == 3 ? gHobLocomotionHeadBob :
