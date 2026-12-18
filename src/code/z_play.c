@@ -1295,7 +1295,7 @@ void HobDebug_Draw(GfxPrint* printer) {
                 if (i == 5) {
                     GfxPrint_Printf(printer, "%s %s: %s", i == sHobLocomotionRow ? ">" : " ",
                                     sHobLocomotionRows[i],
-                                    gHobGameplayPerspective ? "Gameplay 3.2.1" : "Inspection 2.2.4");
+                                    gHobGameplayPerspective ? "Gameplay 3.2.2" : "Inspection 2.2.4");
                 } else if ((i == 3) || (i == 4)) {
                     GfxPrint_Printf(printer, "%s %s: %d%%", i == sHobLocomotionRow ? ">" : " ",
                                     sHobLocomotionRows[i], i == 3 ? gHobLocomotionHeadBob : gHobLocomotionHeadLook);
@@ -1313,7 +1313,7 @@ void HobDebug_Draw(GfxPrint* printer) {
             if (gHobGameplayPerspective) {
                 GfxPrint_Printf(printer, "Body Visibility: gameplay only");
                 GfxPrint_SetPos(printer, 3, 27);
-                GfxPrint_Printf(printer, "Other options: inspection only");
+                GfxPrint_Printf(printer, "Head Bob works in both modes");
             } else {
                 GfxPrint_Printf(printer, "Z held: free strafe");
                 GfxPrint_SetPos(printer, 3, 27);

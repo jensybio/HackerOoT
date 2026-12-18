@@ -4415,13 +4415,18 @@ s32 Camera_Subj3(Camera* camera) {
     // END NEW
 
     // NEW: blend actual head-limb motion against a measured standing focus.
-    // At 100% this leaves the original camera path untouched.
+    // At 100% this leaves the original camera path untouched. Gameplay-based
+    // free look is independent of body yaw, so its neutral eye offset must
+    // rotate with the body, not the camera. Preserve inspection behavior.
     if ((gHobLocomotionHeadBob < 100) && gHobNeutralEyeValid && HobInput_UsesDpadItems() &&
         (camera->camId == CAM_ID_MAIN) && (camera->mode == CAM_MODE_FIRST_PERSON) &&
-        (camera->player == GET_PLAYER(camera->play)) && (camera->player->unk_6AD == 1)) {
+        (camera->player == GET_PLAYER(camera->play)) &&
+        ((camera->player->unk_6AD == 1) ||
+         (gHobFirstPersonActive && (camera->player->unk_6AD == 0)))) {
         Vec3f stable = camera->player->actor.world.pos;
-        f32 sinYaw = Math_SinS(sp60.rot.y);
-        f32 cosYaw = Math_CosS(sp60.rot.y);
+        s16 referenceYaw = gHobFirstPersonActive ? camera->player->actor.shape.rot.y : sp60.rot.y;
+        f32 sinYaw = Math_SinS(referenceYaw);
+        f32 cosYaw = Math_CosS(referenceYaw);
         f32 weight = gHobLocomotionHeadBob * 0.01f;
 
         stable.x += gHobNeutralEyeX * cosYaw + gHobNeutralEyeZ * sinYaw;
