@@ -63,6 +63,7 @@ extern s32 gHobLocomotionHeadRoll; // percentage, 0-100; gameplay only
 
 // NEW: gameplay-based perspective experiment, independent of unk_6AD.
 extern s32 gHobGameplayPerspective;
+extern s32 gHobAutoZStrafe;
 extern s32 gHobFirstPersonBodyVisible;
 extern s32 gHobFirstPersonHeadVisible;
 extern s32 gHobGameplayWalkingHeadBob;

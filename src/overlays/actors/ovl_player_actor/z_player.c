@@ -393,6 +393,9 @@ static s32 sHobAnalogAvailable;
 static s32 sHobPerspectiveToggle;
 static s32 sHobStrafeHeld;
 static s32 sHobStrafeReserved;
+// NEW: scoped synthetic Parallel flag, never a simulated Z press.
+static s32 sHobAutoParallel;
+// END NEW
 static s32 sHobCenterPitchActive;
 static s32 sHobCenterPitchRequested;
 static s32 sHobLocomotionAnimFamily;
@@ -8311,6 +8314,17 @@ void Player_Action_808407CC(Player* this, PlayState* play) {
             return;
         }
 
+        // NEW: after the vanilla stop animation, return to ordinary idle so
+        // fidgets and HoB's full-body Room Reset stay available.
+        if (sHobAutoParallel && (this == GET_PLAYER(play)) &&
+            (sControlStickMagnitude == 0.0f) && (this->speedXZ == 0.0f) &&
+            (Player_CheckForIdleAnim(this) == IDLE_ANIM_DEFAULT)) {
+            Player_SetupActionPreserveAnimMovement(play, this, Player_Action_Idle, 1);
+            this->yaw = this->actor.shape.rot.y;
+            return;
+        }
+        // END NEW
+
         Player_GetMovementSpeedAndYaw(this, &speedTarget, &yawTarget, SPEED_MODE_LINEAR, play);
 
         temp1 = func_8083FD78(this, &speedTarget, &yawTarget, play);
@@ -8657,10 +8671,30 @@ static void Player_ExecuteHobLinkWarp(PlayState* play, Player* this, Vec3f warpP
     Player_HobLinkWarpSetCamera(play, this);
 }
 
-// Only ordinary unmounted ground locomotion may continue during departure.
-static s32 Player_HobLinkWarpLocomotion(Player* this) {
-    return (this->actionFunc == Player_Action_Idle) || (this->actionFunc == Player_Action_80842180);
+// NEW: ordinary ground movement and its vanilla parallel counterparts.
+static s32 Player_HobGroundLocomotion(Player* this) {
+    return (this->actionFunc == Player_Action_Idle) ||
+           (this->actionFunc == Player_Action_80842180) ||
+           (this->actionFunc == Player_Action_8084227C) ||
+           (this->actionFunc == Player_Action_808407CC) ||
+           (this->actionFunc == Player_Action_80840DE4) ||
+           (this->actionFunc == Player_Action_808414F8) ||
+           (this->actionFunc == Player_Action_8084193C) ||
+           (this->actionFunc == Player_Action_8084170C) ||
+           (this->actionFunc == Player_Action_808417FC) ||
+           (this->actionFunc == Player_Action_808423EC) ||
+           (this->actionFunc == Player_Action_8084251C) ||
+           (this->actionFunc == Player_Action_TurnInPlace);
 }
+
+// Only ordinary unmounted ground locomotion may continue during departure.
+// Permit the automatic strafe states while the experimental option is on.
+static s32 Player_HobLinkWarpLocomotion(Player* this) {
+    return (this->actionFunc == Player_Action_Idle) || (this->actionFunc == Player_Action_80842180) ||
+           (gHobAutoZStrafe && gHobGameplayPerspective && gHobFirstPersonRequested &&
+            (this->focusActor == NULL) && Player_HobGroundLocomotion(this));
+}
+// END NEW
 
 static s32 Player_CanContinueHobLinkWarp(PlayState* play, Player* this) {
     return Player_HobLinkWarpLocomotion(this) && (this->actor.parent == NULL) &&
@@ -8804,10 +8838,14 @@ void Player_Action_Idle(Player* this, PlayState* play) {
                 return;
             }
 
-            if (Player_FriendlyLockOnOrParallel(this)) {
+            // NEW: keep ordinary idle/fidgets/Room Reset when automatic
+            // Parallel is active, enter vanilla strafe states on movement.
+            if (Player_FriendlyLockOnOrParallel(this) &&
+                (!sHobAutoParallel || (this != GET_PLAYER(play)) || (sControlStickMagnitude != 0.0f))) {
                 func_80839F30(this, play);
                 return;
             }
+            // END NEW
 
             Player_GetMovementSpeedAndYaw(this, &speedTarget, &yawTarget, SPEED_MODE_CURVED, play);
 
@@ -9169,6 +9207,13 @@ void Player_Action_TurnInPlace(Player* this, PlayState* play) {
     //! here, which plenty of other "standing" actions do.
 
     if (!Player_TryActionHandlerList(play, this, sActionHandlerListTurnInPlace, true)) {
+        // NEW: the normal turn state must not snap the body to a backward
+        // movement vector while automatic Parallel owns the facing angle.
+        if (sHobAutoParallel && (this == GET_PLAYER(play))) {
+            func_80839F30(this, play);
+            return;
+        }
+        // END NEW
         if (speedTarget != 0.0f) {
             this->actor.shape.rot.y = yawTarget;
             func_8083C858(this, play);
@@ -11967,6 +12012,43 @@ static s32 Player_HobCanUseGameplayPerspective(PlayState* play, Player* this) {
            (R_SCENE_CAM_TYPE != SCENE_CAM_TYPE_FIXED_TOGGLE_VIEWPOINT);
 }
 
+// NEW: borrow only the vanilla Parallel locomotion flag during the action
+// update. Native Z targeting runs first and retains priority. No synthetic
+// input, target timer, lock-on actor, letterbox or camera-mode request.
+static void Player_HobBeginAutoParallel(PlayState* play, Player* this) {
+    if (!gHobAutoZStrafe || !gHobFirstPersonRequested ||
+        !Player_HobCanUseGameplayPerspective(play, this) ||
+        !Camera_HobSupportsGameplayFirstPerson(Play_GetCamera(play, CAM_ID_MAIN)) ||
+        (Play_GetCamera(play, CAM_ID_MAIN)->stateFlags & CAM_STATE_LOCK_MODE) ||
+        (gHobDebugMode != HOB_DEBUG_NONE) || (this->focusActor != NULL) ||
+        (this->autoLockOnActor != NULL) || (this->actor.parent != NULL) ||
+        (sControlInput->cur.button & BTN_Z) ||
+        (this->stateFlags1 & (PLAYER_STATE1_PARALLEL | PLAYER_STATE1_FRIENDLY_ACTOR_FOCUS |
+                              PLAYER_STATE1_LOCK_ON_FORCED_TO_RELEASE | PLAYER_STATE1_HOSTILE_LOCK_ON |
+                              PLAYER_STATE1_23 | PLAYER_STATE1_27 | PLAYER_STATE1_29 |
+                              PLAYER_STATE1_13 | PLAYER_STATE1_14 | PLAYER_STATE1_18 |
+                              PLAYER_STATE1_19 | PLAYER_STATE1_21)) ||
+        !(this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) || !Player_HobGroundLocomotion(this)) {
+        return;
+    }
+
+    sHobAutoParallel = true;
+    this->stateFlags1 |= PLAYER_STATE1_PARALLEL;
+    // During animation ownership, retain the actual body heading. Otherwise
+    // turn body and movement reference together with the player camera.
+    this->parallelYaw = (gHobGameplayHeadMode >= 2) ? this->actor.shape.rot.y : gHobFirstPersonYaw;
+    this->actor.shape.rot.y = this->parallelYaw;
+    Play_GetCamera(play, CAM_ID_MAIN)->inputDir.y = gHobFirstPersonYaw;
+}
+
+static void Player_HobEndAutoParallel(Player* this) {
+    if (sHobAutoParallel) {
+        this->stateFlags1 &= ~PLAYER_STATE1_PARALLEL;
+        sHobAutoParallel = false;
+    }
+}
+// END NEW
+
 static s32 Player_HobCanOverrideCameraMode(s32 camMode) {
     switch (camMode) {
         case CAM_MODE_NORMAL:
@@ -12075,7 +12157,11 @@ void Player_UpdateCamAndSeqModes(PlayState* play, Player* this) {
                 gHobGameplayWalkingHeadBob =
                     gHobFirstPersonActive && (camMode == CAM_MODE_NORMAL) &&
                     ((this->actionFunc == Player_Action_80842180) ||
-                     (this->actionFunc == Player_Action_8084227C)) &&
+                     (this->actionFunc == Player_Action_8084227C) ||
+                     (gHobAutoZStrafe && (this->focusActor == NULL) &&
+                      ((this->actionFunc == Player_Action_80840DE4) ||
+                       (this->actionFunc == Player_Action_808414F8) ||
+                       (this->actionFunc == Player_Action_8084193C)))) &&
                     (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) &&
                     !(this->stateFlags1 & (PLAYER_STATE1_23 | PLAYER_STATE1_27)) &&
                     (this->speedXZ != 0.0f);
@@ -12340,6 +12426,7 @@ static f32 sFloorConveyorSpeeds[CONVEYOR_SPEED_MAX - 1] = {
 void Player_UpdateCommon(Player* this, PlayState* play, Input* input) {
     s32 pad;
     s32 hobLinkWarpStarted = false;
+    s32 hobAutoParallelThisFrame = false;
 
     sControlInput = input;
 
@@ -12640,6 +12727,12 @@ void Player_UpdateCommon(Player* this, PlayState* play, Input* input) {
             }
         }
 
+        // NEW: run vanilla Parallel only inside the locomotion update.
+        if (this == GET_PLAYER(play)) {
+            Player_HobBeginAutoParallel(play, this);
+            hobAutoParallelThisFrame = sHobAutoParallel;
+        }
+        // END NEW
         func_80847298(this);
         Player_ProcessControlStick(play, this);
 
@@ -12662,6 +12755,12 @@ void Player_UpdateCommon(Player* this, PlayState* play, Input* input) {
             Player_UpdateHobLinkWarpDeparture(play, this, hobLinkWarpStarted);
         }
 
+        // NEW: remove the temporary flag before native camera selection.
+        // The selected vanilla strafe action persists into the next frame.
+        if (this == GET_PLAYER(play)) {
+            Player_HobEndAutoParallel(this);
+        }
+        // END NEW
         Player_UpdateCamAndSeqModes(play, this);
 
         if (this->skelAnime.movementFlags & ANIM_FLAG_ENABLE_MOVEMENT) {
@@ -12671,7 +12770,17 @@ void Player_UpdateCommon(Player* this, PlayState* play, Input* input) {
                                                : this->ageProperties->unk_08);
         }
 
-        Player_UpdateShapeYaw(this, play);
+        // NEW: do not let normal shape-yaw follow the travel direction
+        // after removing the scoped flag. Special actions retain vanilla.
+        if (hobAutoParallelThisFrame && Player_HobGroundLocomotion(this) &&
+            (this->focusActor == NULL) && (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) &&
+            !(this->stateFlags2 & PLAYER_STATE2_6)) {
+            this->unk_87C = this->parallelYaw - this->actor.shape.rot.y;
+            this->actor.shape.rot.y = this->parallelYaw;
+        } else {
+            Player_UpdateShapeYaw(this, play);
+        }
+        // END NEW
 
         if (ACTOR_FLAGS_CHECK_ALL(&this->actor, ACTOR_FLAG_TALK)) {
             this->talkActorDistance = 0.0f;
