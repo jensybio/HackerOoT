@@ -71,6 +71,7 @@ extern s32 gHobFirstPersonRequested;
 extern s32 gHobFirstPersonActive;
 extern s16 gHobFirstPersonYaw;
 extern s16 gHobFirstPersonPitch;
+extern s32 gHobThirdPersonAutoCenter;
 
 // NEW: gameplay head sampling is independent of inspection calibration.
 // Mode: 0 player look, 1 neutral calibration, 2 fidget, 3 action look,

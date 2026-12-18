@@ -1605,6 +1605,86 @@ s32 Camera_Noop(Camera* camera) {
     return true;
 }
 
+// Hero of Blocks: manual orbit is local to the ordinary main camera.
+// Keep the desired angles independent of collision-adjusted eye position.
+static s32 sHobThirdPersonAllowed;
+static s32 sHobThirdPersonOrbitActive;
+static s16 sHobThirdPersonYaw;
+static s16 sHobThirdPersonPitch;
+static s32 sHobThirdPersonCenterDelay;
+
+static s32 Camera_HobCanOrbit(Camera* camera) {
+    PlayState* play = camera->play;
+    Player* player = camera->player;
+    Input* stick = &play->state.input[1];
+
+    if ((camera->camId != CAM_ID_MAIN) || (camera->status != CAM_STAT_ACTIVE) ||
+        (play->activeCamId != CAM_ID_MAIN) || (player == NULL) || (player != GET_PLAYER(play)) ||
+        (gHobControllerScheme != HOB_CONTROLLER_EXPERIMENTAL_B) || (gHobDebugMode != HOB_DEBUG_NONE) ||
+        gHobFirstPersonRequested || gHobFirstPersonActive || (stick->cur.errno != 0) ||
+        Player_InCsMode(play) || (play->csCtx.state != CS_STATE_IDLE) || (play->transitionMode != TRANS_MODE_OFF) ||
+        (player->csAction != PLAYER_CSACTION_NONE) || (player->unk_6AD != 0) ||
+        (player->textboxBtnCooldownTimer != 0) || (player->focusActor != NULL) ||
+        (player->autoLockOnActor != NULL) || (player->actor.parent != NULL) ||
+        (player->stateFlags1 & (PLAYER_STATE1_DEAD | PLAYER_STATE1_5 | PLAYER_STATE1_20 | PLAYER_STATE1_29 |
+                               PLAYER_STATE1_PARALLEL | PLAYER_STATE1_LOCK_ON_FORCED_TO_RELEASE |
+                               PLAYER_STATE1_FRIENDLY_ACTOR_FOCUS | PLAYER_STATE1_HOSTILE_LOCK_ON)) ||
+        (play->state.input[0].cur.button & BTN_Z) || (stick->cur.button & BTN_Z) ||
+        (camera->mode != CAM_MODE_NORMAL)) {
+        return false;
+    }
+
+    switch (camera->setting) {
+        case CAM_SET_NORMAL0:
+        case CAM_SET_NORMAL1:
+        case CAM_SET_DUNGEON0:
+        case CAM_SET_DUNGEON1:
+            return sCameraSettings[camera->setting].cameraModes[CAM_MODE_NORMAL].funcIdx == CAM_FUNC_NORM1;
+        default:
+            return false;
+    }
+}
+
+static void Camera_HobOrbitAngles(Camera* camera, VecGeo* eyeAdjustment, VecGeo* previous) {
+    Input* stick = &camera->play->state.input[1];
+    Normal1ReadOnlyData* roData = &camera->paramData.norm1.roData;
+    Normal1ReadWriteData* rwData = &camera->paramData.norm1.rwData;
+    s32 x = stick->rel.stick_x;
+    s32 y = stick->rel.stick_y;
+
+    if (!sHobThirdPersonOrbitActive) {
+        sHobThirdPersonYaw = previous->yaw;
+        sHobThirdPersonPitch = previous->pitch;
+        sHobThirdPersonCenterDelay = CAM_GLOBAL_51;
+        sHobThirdPersonOrbitActive = true;
+    }
+
+    if (x || y) {
+        // Same relative analog speed as gameplay first person, with wrapping yaw.
+        sHobThirdPersonYaw = (s16)(sHobThirdPersonYaw - x * 16);
+        sHobThirdPersonPitch = CLAMP((s32)sHobThirdPersonPitch - y * 16, -0x3C8C, 0x38A4);
+        sHobThirdPersonCenterDelay = CAM_GLOBAL_51;
+    } else if (!gHobThirdPersonAutoCenter || (camera->xzSpeed <= 0.001f)) {
+        // Both locomotion and a released right stick are required to recenter.
+        sHobThirdPersonCenterDelay = CAM_GLOBAL_51;
+    } else if (sHobThirdPersonCenterDelay > 0) {
+        sHobThirdPersonCenterDelay--;
+    } else {
+        // Reuse Normal1's delayed swing interpolation to converge behind Link
+        // even from the exact opposite angle (the normal follow curve may stall).
+        s16 targetYaw = camera->playerPosRot.rot.y - 0x7FFF;
+        s16 nextYaw = Camera_LERPCeilS(targetYaw, sHobThirdPersonYaw, 1.0f / camera->yawUpdateRateInv, 0xA);
+
+        sHobThirdPersonYaw = (nextYaw == sHobThirdPersonYaw) ? targetYaw : nextYaw;
+        sHobThirdPersonPitch = Camera_CalcDefaultPitch(camera, sHobThirdPersonPitch, roData->pitchTarget,
+                                                      rwData->slopePitchAdj);
+    }
+
+    sHobThirdPersonPitch = CLAMP((s32)sHobThirdPersonPitch, -0x3C8C, 0x38A4);
+    eyeAdjustment->yaw = sHobThirdPersonYaw;
+    eyeAdjustment->pitch = sHobThirdPersonPitch;
+}
+
 s32 Camera_Normal1(Camera* camera) {
     Vec3f* eye = &camera->eye;
     Vec3f* at = &camera->at;
@@ -1624,6 +1704,7 @@ s32 Camera_Normal1(Camera* camera) {
     Normal1ReadWriteData* rwData = &camera->paramData.norm1.rwData;
     f32 playerHeight;
     f32 rate = 0.1f;
+    s32 hobOrbit;
 
     playerHeight = Player_GetHeight(camera->player);
     if (RELOAD_PARAMS(camera) || CAM_DEBUG_RELOAD_PARAMS) {
@@ -1677,6 +1758,17 @@ s32 Camera_Normal1(Camera* camera) {
 
     camera->animState = 1;
     sUpdateCameraDirection = 1;
+
+    hobOrbit = (camera->camId == CAM_ID_MAIN) && sHobThirdPersonAllowed &&
+               !(roData->interfaceField & NORMAL1_FLAG_4);
+    if (hobOrbit) {
+        // Manual orbit must not be turned by Normal1's automatic corner swing.
+        rwData->swing.unk_18 = 0;
+        rwData->swing.swingUpdateRateTimer = 0;
+        rwData->swing.swingUpdateRate = roData->unk_0C;
+    } else if (camera->camId == CAM_ID_MAIN) {
+        sHobThirdPersonOrbitActive = false;
+    }
 
     if (rwData->unk_28 != 0) {
         rwData->unk_28--;
@@ -1757,7 +1849,9 @@ s32 Camera_Normal1(Camera* camera) {
     camera->dist = eyeAdjustment.r =
         Camera_ClampDist(camera, eyeAdjustment.r, roData->distMin, roData->distMax, rwData->unk_28);
 
-    if (rwData->startSwingTimer <= 0) {
+    if (hobOrbit) {
+        Camera_HobOrbitAngles(camera, &eyeAdjustment, &atEyeGeo);
+    } else if (rwData->startSwingTimer <= 0) {
         eyeAdjustment.pitch = atEyeNextGeo.pitch;
         eyeAdjustment.yaw =
             Camera_LERPCeilS(rwData->swingYawTarget, atEyeNextGeo.yaw, 1.0f / camera->yawUpdateRateInv, 0xA);
@@ -1785,7 +1879,15 @@ s32 Camera_Normal1(Camera* camera) {
     *eyeNext = Camera_AddVecGeoToVec3f(at, &eyeAdjustment);
     if ((camera->status == CAM_STAT_ACTIVE) && !(roData->interfaceField & NORMAL1_FLAG_4)) {
         rwData->swingYawTarget = camera->playerPosRot.rot.y - 0x7FFF;
-        if (rwData->startSwingTimer > 0) {
+        if (hobOrbit) {
+            // Clip the rendered eye along the chosen orbit ray. Keep eyeNext
+            // at the unblocked destination so the normal distance recovers.
+            sp88 = *eyeNext;
+            Camera_BGCheck(camera, at, &sp88);
+            *eye = sp88;
+            rwData->swing.unk_18 = 0;
+            rwData->startSwingTimer = CAM_GLOBAL_50 + CAM_GLOBAL_51;
+        } else if (rwData->startSwingTimer > 0) {
             func_80046E20(camera, &eyeAdjustment, roData->distMin, roData->unk_0C, &sp98, &rwData->swing);
         } else {
             sp88 = *eyeNext;
@@ -7686,6 +7788,8 @@ void Camera_Init(Camera* camera, View* view, CollisionContext* colCtx, PlayState
     s16 curUID;
     s16 j;
 
+    // A new camera never inherits a previous scene's manual orbit.
+    sHobThirdPersonOrbitActive = false;
     memset(camera, 0, sizeof(Camera));
     if (sInitRegs) {
         s32 i;
@@ -8268,8 +8372,14 @@ Vec3s Camera_Update(Camera* camera) {
     PosRot curPlayerPosRot;
     ShakeInfo camShake;
     Player* player;
+    s32 hobOrbitUnlocked = !(camera->stateFlags & CAM_STATE_LOCK_MODE);
 
     player = camera->play->cameraPtrs[CAM_ID_MAIN]->player;
+
+    // Clear ownership even on Camera_Update's early-return paths.
+    if ((camera->camId == CAM_ID_MAIN) && (!hobOrbitUnlocked || !Camera_HobCanOrbit(camera))) {
+        sHobThirdPersonOrbitActive = false;
+    }
 
     // NEW: relinquish ownership even on the camera's early-return paths.
     if ((camera->camId == CAM_ID_MAIN) && gHobFirstPersonActive &&
@@ -8391,6 +8501,12 @@ Vec3s Camera_Update(Camera* camera) {
         gHobFirstPersonActive = false;
     }
     // END NEW
+    // Check the final setting/mode after any scene or background camera requests.
+    sHobThirdPersonAllowed = (sOOBTimer < 200) && (sSceneInitLetterboxTimer == 0) &&
+                            hobOrbitUnlocked && Camera_HobCanOrbit(camera);
+    if ((camera->camId == CAM_ID_MAIN) && !sHobThirdPersonAllowed) {
+        sHobThirdPersonOrbitActive = false;
+    }
     if (sOOBTimer < 200) {
         sCameraFunctions[sCameraSettings[camera->setting].cameraModes[camera->mode].funcIdx](camera);
     } else if (camera->player != NULL) {

@@ -666,6 +666,7 @@ s32 gHobFirstPersonRequested = false;
 s32 gHobFirstPersonActive = false;
 s16 gHobFirstPersonYaw;
 s16 gHobFirstPersonPitch;
+s32 gHobThirdPersonAutoCenter = true;
 // NEW: separate skeletal sample and camera-only blended offsets.
 s32 gHobGameplayHeadMode;
 s32 gHobGameplayHeadCalibrated;
@@ -749,6 +750,7 @@ static const char* sHobLocomotionRows[] = {
     "Scheme", "Body Animations", "Footstep SFX", "Natural Head Bob", "Natural Head Look", "Architecture",
     "Body Visibility", "Head Visibility", "Natural Head Roll", "Auto Z-Strafe",
     "Climb Auto-Center", "Climb Natural Head Bob", "Climb Quick Turn",
+    "3P Auto-Center",
 };
 // END NEW
 
@@ -1105,6 +1107,9 @@ static void HobDebug_Update(PlayState* play) {
                     case 12:
                         gHobClimbQuickTurn = !gHobClimbQuickTurn;
                         break;
+                    case 13:
+                        gHobThirdPersonAutoCenter = !gHobThirdPersonAutoCenter;
+                        break;
                 }
             }
             if (input->press.button & (BTN_A | BTN_B)) {
@@ -1339,7 +1344,8 @@ void HobDebug_Draw(GfxPrint* printer) {
                              i == 7 ? gHobFirstPersonHeadVisible :
                              i == 9 ? gHobAutoZStrafe :
                              i == 10 ? gHobClimbAutoCenter :
-                             i == 12 ? gHobClimbQuickTurn : false) ? "ON" : "OFF";
+                             i == 12 ? gHobClimbQuickTurn :
+                             i == 13 ? gHobThirdPersonAutoCenter : false) ? "ON" : "OFF";
                 }
                 GfxPrint_SetPos(printer, 3, 7 + i);
                 if (i == sHobLocomotionRow) {
