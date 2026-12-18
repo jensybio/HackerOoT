@@ -86,6 +86,13 @@ extern s16 gHobGameplayLookOffsetYaw;
 extern s16 gHobGameplayLookOffsetPitch;
 extern s16 gHobGameplayLookOffsetRoll;
 // NEW: temporary offsets from the animated view, in binary angles.
+#define HOB_CLIMB_YAW_MAX 0x6000       // 135 degrees
+#define HOB_CLIMB_PITCH_FRONT 14564    // 80 degrees
+#define HOB_CLIMB_PITCH_SIDE 0x2000    // 45 degrees
+extern s32 gHobClimbAutoCenter;
+extern s32 gHobClimbHeadBob;
+extern s32 gHobClimbLookActive;
+extern s16 gHobClimbMaxPitchOffset;
 extern s16 gHobClimbLookYaw;
 extern s16 gHobClimbLookPitch;
 // END NEW

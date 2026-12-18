@@ -11278,6 +11278,8 @@ void Player_Init(Actor* thisx, PlayState* play2) {
     gHobGameplayHeadCalibrated = false;
     gHobGameplayHeadSampleMode = 0;
     gHobGameplayLookOffsetYaw = gHobGameplayLookOffsetPitch = gHobGameplayLookOffsetRoll = 0;
+    gHobClimbLookActive = false;
+    gHobClimbMaxPitchOffset = HOB_CLIMB_PITCH_FRONT;
     gHobClimbLookYaw = gHobClimbLookPitch = 0;
     // END NEW
     gHobHeadLookMode = 0;
@@ -12157,8 +12159,7 @@ void Player_UpdateCamAndSeqModes(PlayState* play, Player* this) {
 
                 Camera_RequestMode(camera, CAM_MODE_FIRST_PERSON);
                 gHobFirstPersonActive = (camera->mode == CAM_MODE_FIRST_PERSON);
-                // NEW: damp only normal grounded walk/run. Keep full skeletal
-                // camera displacement for idle, climbing, swimming and actions.
+                // NEW: classify grounded locomotion separately from climbing.
                 gHobGameplayWalkingHeadBob =
                     gHobFirstPersonActive && (camMode == CAM_MODE_NORMAL) &&
                     ((this->actionFunc == Player_Action_80842180) ||
@@ -12914,11 +12915,17 @@ static s32 Player_HobIsClimbing(Player* this) {
 // Check the action's result: a climb stroke continues after the left stick
 // is released. The climb action sets STATE2_6 and adds STATE2_12 at rest.
 static void Player_HobUpdateClimbLook(Player* this) {
+    // The camera also needs the climb state at rest, with no manual offsets.
+    gHobClimbLookActive = gHobFirstPersonActive && (gHobGameplayHeadMode == 3) && Player_HobIsClimbing(this);
+    if (!gHobClimbLookActive) {
+        gHobClimbMaxPitchOffset = HOB_CLIMB_PITCH_FRONT;
+    }
     if ((gHobClimbLookYaw == 0) && (gHobClimbLookPitch == 0)) {
         return;
     }
-    if (gHobFirstPersonActive && (gHobGameplayHeadMode == 3) && Player_HobIsClimbing(this)) {
-        if (sHobClimbCanCenter && (this->stateFlags2 & PLAYER_STATE2_6) && !(this->stateFlags2 & PLAYER_STATE2_12)) {
+    if (gHobClimbLookActive) {
+        if (gHobClimbAutoCenter && sHobClimbCanCenter && (this->stateFlags2 & PLAYER_STATE2_6) &&
+            !(this->stateFlags2 & PLAYER_STATE2_12)) {
             // Vanilla C-Up pitch response, applied to both manual offsets.
             Math_SmoothStepToS(&gHobClimbLookYaw, 0, 14, 4000, 30);
             Math_SmoothStepToS(&gHobClimbLookPitch, 0, 14, 4000, 30);
@@ -13005,11 +13012,17 @@ static void Player_HobGameplayPerspectiveInput(PlayState* play, Player* this, In
         this->stateFlags2 &= ~PLAYER_STATE2_IDLE_FIDGET;
     }
 
-    // The right stick adds to the animated gaze. Clamp just that
-    // contribution to +/-135 degrees yaw and +/-80 degrees pitch.
+    // The right stick adds to the animated gaze. Camera_Subj3 limits the
+    // final downward angle after applying this frame's head animation.
     if (Player_HobIsClimbing(this)) {
-        gHobClimbLookYaw = CLAMP((s32)gHobClimbLookYaw + yawStep, -0x6000, 0x6000);
-        gHobClimbLookPitch = CLAMP((s32)gHobClimbLookPitch + pitchStep, -14564, 14564);
+        gHobClimbLookYaw = CLAMP((s32)gHobClimbLookYaw + yawStep, -HOB_CLIMB_YAW_MAX, HOB_CLIMB_YAW_MAX);
+        if (pitchStep != 0) {
+            // Resume from the visible limit when reversing the stick. A
+            // passing head tilt alone must not recenter the stored offset.
+            s32 pitch = CLAMP_MAX(gHobClimbLookPitch, gHobClimbMaxPitchOffset);
+
+            gHobClimbLookPitch = CLAMP(pitch + pitchStep, -HOB_CLIMB_PITCH_FRONT, gHobClimbMaxPitchOffset);
+        }
         // Check the mount phase before the action can finish it this frame.
         sHobClimbCanCenter = (this->av2.actionVar2 >= 0) && !yawStep && !pitchStep &&
                              (sHobAnalogAvailable || !sHobCameraHeld);
@@ -13139,6 +13152,8 @@ void Player_Update(Actor* thisx, PlayState* play) {
         sHobClimbCanCenter = false;
         if (!gHobFirstPersonActive) {
             // Camera_Update can release first person after the previous player update.
+            gHobClimbLookActive = false;
+            gHobClimbMaxPitchOffset = HOB_CLIMB_PITCH_FRONT;
             gHobClimbLookYaw = gHobClimbLookPitch = 0;
         }
         // END NEW

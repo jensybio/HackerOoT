@@ -678,6 +678,10 @@ s16 gHobGameplayLookOffsetYaw;
 s16 gHobGameplayLookOffsetPitch;
 s16 gHobGameplayLookOffsetRoll;
 // NEW: visual only, never part of the player movement reference.
+s32 gHobClimbAutoCenter = true;
+s32 gHobClimbHeadBob = 50;
+s32 gHobClimbLookActive;
+s16 gHobClimbMaxPitchOffset = HOB_CLIMB_PITCH_FRONT;
 s16 gHobClimbLookYaw;
 s16 gHobClimbLookPitch;
 // END NEW
@@ -739,6 +743,7 @@ static const char* sHobLocomotionNames[] = {
 static const char* sHobLocomotionRows[] = {
     "Scheme", "Body Animations", "Footstep SFX", "Natural Head Bob", "Natural Head Look", "Architecture",
     "Body Visibility", "Head Visibility", "Natural Head Roll", "Auto Z-Strafe",
+    "Climb Auto-Center", "Climb Natural Head Bob",
 };
 // END NEW
 
@@ -768,6 +773,7 @@ static const u16 sHobMusicIds[] = {
 };
 
 #define HOB_DEBUG_MENU_COUNT ARRAY_COUNT(sHobDebugNames)
+#define HOB_LOCOMOTION_ROW_COUNT ARRAY_COUNT(sHobLocomotionRows)
 #define HOB_DEBUG_MUSIC_COUNT ARRAY_COUNT(sHobMusicIds)
 
 static const char* HobDebug_GetSongName(s32 songIndex) {
@@ -1041,10 +1047,10 @@ static void HobDebug_Update(PlayState* play) {
             break;
         case HOB_DEBUG_LOCOMOTION_LAB:
             if (input->press.button & BTN_DUP) {
-                sHobLocomotionRow = (sHobLocomotionRow + 9) % 10;
+                sHobLocomotionRow = (sHobLocomotionRow + HOB_LOCOMOTION_ROW_COUNT - 1) % HOB_LOCOMOTION_ROW_COUNT;
             }
             if (input->press.button & BTN_DDOWN) {
-                sHobLocomotionRow = (sHobLocomotionRow + 1) % 10;
+                sHobLocomotionRow = (sHobLocomotionRow + 1) % HOB_LOCOMOTION_ROW_COUNT;
             }
             if (input->press.button & (BTN_DLEFT | BTN_DRIGHT)) {
                 switch (sHobLocomotionRow) {
@@ -1083,6 +1089,13 @@ static void HobDebug_Update(PlayState* play) {
                         break;
                     case 9:
                         gHobAutoZStrafe = !gHobAutoZStrafe;
+                        break;
+                    case 10:
+                        gHobClimbAutoCenter = !gHobClimbAutoCenter;
+                        break;
+                    case 11:
+                        gHobClimbHeadBob = CLAMP(gHobClimbHeadBob +
+                            ((input->press.button & BTN_DLEFT) ? -5 : 5), 0, 100);
                         break;
                 }
             }
@@ -1307,7 +1320,7 @@ void HobDebug_Draw(GfxPrint* printer) {
             GfxPrint_SetPos(printer, 3, 5);
             GfxPrint_SetColor(printer, 100, 220, 255, 255);
             GfxPrint_Printf(printer, "First Person Locomotion");
-            for (i = 0; i < 10; i++) {
+            for (i = 0; i < HOB_LOCOMOTION_ROW_COUNT; i++) {
                 const char* value;
                 if (i == 0) {
                     value = sHobLocomotionNames[gHobLocomotionScheme];
@@ -1316,9 +1329,10 @@ void HobDebug_Draw(GfxPrint* printer) {
                              i == 2 ? gHobLocomotionFootsteps :
                              i == 6 ? gHobFirstPersonBodyVisible :
                              i == 7 ? gHobFirstPersonHeadVisible :
-                             i == 9 ? gHobAutoZStrafe : false) ? "ON" : "OFF";
+                             i == 9 ? gHobAutoZStrafe :
+                             i == 10 ? gHobClimbAutoCenter : false) ? "ON" : "OFF";
                 }
-                GfxPrint_SetPos(printer, 3, 7 + i * 2);
+                GfxPrint_SetPos(printer, 3, 7 + i);
                 if (i == sHobLocomotionRow) {
                     GfxPrint_SetColor(printer, 255, 220, 80, 255);
                 } else {
@@ -1327,26 +1341,16 @@ void HobDebug_Draw(GfxPrint* printer) {
                 if (i == 5) {
                     GfxPrint_Printf(printer, "%s %s: %s", i == sHobLocomotionRow ? ">" : " ",
                                     sHobLocomotionRows[i],
-                                    gHobGameplayPerspective ? "Gameplay 3.3.4" : "Inspection 2.2.4");
-                } else if ((i == 3) || (i == 4) || (i == 8)) {
+                                    gHobGameplayPerspective ? "Gameplay 3.3.5" : "Inspection 2.2.4");
+                } else if ((i == 3) || (i == 4) || (i == 8) || (i == 11)) {
                     GfxPrint_Printf(printer, "%s %s: %d%%", i == sHobLocomotionRow ? ">" : " ",
                                     sHobLocomotionRows[i], i == 3 ? gHobLocomotionHeadBob :
-                                        i == 4 ? gHobLocomotionHeadLook : gHobLocomotionHeadRoll);
+                                        i == 4 ? gHobLocomotionHeadLook :
+                                        i == 8 ? gHobLocomotionHeadRoll : gHobClimbHeadBob);
                 } else {
                     GfxPrint_Printf(printer, "%s %s: %s", i == sHobLocomotionRow ? ">" : " ",
                                     sHobLocomotionRows[i], value);
                 }
-            }
-            GfxPrint_SetPos(printer, 3, 26);
-            GfxPrint_SetColor(printer, 255, 255, 255, 255);
-            GfxPrint_Printf(printer, "D-up/down: select");
-            GfxPrint_SetPos(printer, 3, 27);
-            GfxPrint_Printf(printer, "D-left/right: change");
-            GfxPrint_SetPos(printer, 3, 28);
-            if (gHobGameplayPerspective) {
-                GfxPrint_Printf(printer, "Auto Z-Strafe: gameplay only");
-            } else {
-                GfxPrint_Printf(printer, "Z release: center pitch");
             }
             break;
         // END NEW

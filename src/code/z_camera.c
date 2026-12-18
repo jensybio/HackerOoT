@@ -4402,6 +4402,7 @@ s32 Camera_Subj3(Camera* camera) {
     CameraModeValue* values;
     Vec3f* pad2;
     f32 playerHeight;
+    s32 headBob = 100;
 
     sp60 = Actor_GetFocus(&camera->player->actor);
     playerHeight = Player_GetHeight(camera->player);
@@ -4412,6 +4413,7 @@ s32 Camera_Subj3(Camera* camera) {
         s16 targetYaw = 0;
         s16 targetPitch = 0;
         s16 targetRoll = 0;
+        s32 maxPitch = 0x3F00;
         f32 lookWeight = gHobLocomotionHeadLook * 0.01f;
 
         // NEW: both fidgets and actions own absolute skeletal look.
@@ -4437,30 +4439,34 @@ s32 Camera_Subj3(Camera* camera) {
                           (s16)(gHobGameplayLookOffsetPitch * lookWeight), -0x3F00, 0x3F00);
         sp60.rot.y = gHobFirstPersonYaw + (s16)(gHobGameplayLookOffsetYaw * lookWeight);
 
-        // NEW: add free look after the animated head blend. Keep the near-vertical
-        // pitch guard and leave inputDir, roll and the post-action pose untouched.
+        // Positive pitch looks down. Measure yaw from the animated gaze, but
+        // cap the combined pitch from horizontal, including the head tilt.
+        if (gHobClimbLookActive) {
+            maxPitch = HOB_CLIMB_PITCH_FRONT -
+                       (ABS(gHobClimbLookYaw) * (HOB_CLIMB_PITCH_FRONT - HOB_CLIMB_PITCH_SIDE) +
+                        HOB_CLIMB_YAW_MAX / 2) / HOB_CLIMB_YAW_MAX;
+            gHobClimbMaxPitchOffset = CLAMP_MIN(maxPitch - sp60.rot.x, 0);
+            headBob = gHobClimbHeadBob;
+        } else if (gHobGameplayWalkingHeadBob) {
+            headBob = gHobLocomotionHeadBob;
+        }
         sp60.rot.y += gHobClimbLookYaw;
-        sp60.rot.x = CLAMP((s32)sp60.rot.x + gHobClimbLookPitch, -0x3F00, 0x3F00);
-        // END NEW
+        sp60.rot.x = CLAMP((s32)sp60.rot.x + gHobClimbLookPitch, -0x3F00, maxPitch);
+    } else if (camera->player->unk_6AD == 1) {
+        headBob = gHobLocomotionHeadBob;
     }
     // END NEW
 
-    // NEW: blend actual head-limb motion against a measured standing focus.
-    // At 100% this leaves the original camera path untouched. Gameplay-based
-    // free look is independent of body yaw, so its neutral eye offset must
-    // rotate with the body, not the camera. Gameplay damping is walk/run
-    // only; all other actions retain full animation displacement.
-    // Preserve inspection behavior.
-    if ((gHobLocomotionHeadBob < 100) && gHobNeutralEyeValid && HobInput_UsesDpadItems() &&
+    // NEW: blend only eye displacement against the body-relative neutral
+    // position. At 100% preserve the original path, including other actions.
+    if ((headBob < 100) && gHobNeutralEyeValid && HobInput_UsesDpadItems() &&
         (camera->camId == CAM_ID_MAIN) && (camera->mode == CAM_MODE_FIRST_PERSON) &&
-        (camera->player == GET_PLAYER(camera->play)) &&
-        ((camera->player->unk_6AD == 1) ||
-         (gHobFirstPersonActive && gHobGameplayWalkingHeadBob && (camera->player->unk_6AD == 0)))) {
+        (camera->player == GET_PLAYER(camera->play))) {
         Vec3f stable = camera->player->actor.world.pos;
         s16 referenceYaw = gHobFirstPersonActive ? camera->player->actor.shape.rot.y : sp60.rot.y;
         f32 sinYaw = Math_SinS(referenceYaw);
         f32 cosYaw = Math_CosS(referenceYaw);
-        f32 weight = gHobLocomotionHeadBob * 0.01f;
+        f32 weight = headBob * 0.01f;
 
         stable.x += gHobNeutralEyeX * cosYaw + gHobNeutralEyeZ * sinYaw;
         stable.y += gHobNeutralEyeY;
