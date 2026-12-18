@@ -396,6 +396,9 @@ static s32 sHobStrafeReserved;
 // NEW: scoped synthetic Parallel flag, never a simulated Z press.
 static s32 sHobAutoParallel;
 // END NEW
+// NEW: per-update permission, set only by valid player look input.
+static s32 sHobGameplayPitchCanCenter;
+// END NEW
 static s32 sHobCenterPitchActive;
 static s32 sHobCenterPitchRequested;
 static s32 sHobLocomotionAnimFamily;
@@ -12947,6 +12950,11 @@ static void Player_HobGameplayPerspectiveInput(PlayState* play, Player* this, In
         pitchStep = (((buttons & BTN_CDOWN) != 0) - ((buttons & BTN_CUP) != 0)) * 546;
     }
 
+    // NEW: horizontal look does not prevent pitch recovery. Manual
+    // vertical input takes precedence for this update.
+    sHobGameplayPitchCanCenter = (pitchStep == 0);
+    // END NEW
+
     // NEW: finish a natural handoff before applying any new player input.
     if (gHobGameplayHeadMode == 4) {
         Player_HobCommitGameplayLook(play, true);
@@ -13088,6 +13096,9 @@ void Player_Update(Actor* thisx, PlayState* play) {
         sHobAnalogX = 0;
         sHobAnalogY = 0;
         sHobLookUpdated = false;
+        // NEW: do not center during suppressed input or skipped updates.
+        sHobGameplayPitchCanCenter = false;
+        // END NEW
     }
     // END NEW
 
@@ -13281,6 +13292,16 @@ skip_update:;
         }
         // END NEW
         Player_HobUpdateGameplayHeadMode(play, this);
+        // NEW: use the existing walk/run/strafe classification after the
+        // action update. Do not center during idle, handoff, or animation
+        // ownership, and never change the persistent yaw or visual roll.
+        if (gHobFirstPersonActive && gHobGameplayWalkingHeadBob &&
+            (gHobGameplayHeadMode == 0) && sHobGameplayPitchCanCenter &&
+            (gHobDebugMode == HOB_DEBUG_NONE)) {
+            Math_SmoothStepToS(&gHobFirstPersonPitch, 0, 8, 700, 20);
+            Play_GetCamera(play, CAM_ID_MAIN)->inputDir.x = -gHobFirstPersonPitch;
+        }
+        // END NEW
     }
     // END NEW
     {
