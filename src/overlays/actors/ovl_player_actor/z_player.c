@@ -13182,9 +13182,10 @@ void Player_Draw(Actor* thisx, PlayState* play2) {
 
         if ((this == GET_PLAYER(play)) && gHobFirstPersonActive &&
             (play->activeCamId == CAM_ID_MAIN) && (GET_ACTIVE_CAM(play)->mode == CAM_MODE_FIRST_PERSON)) {
-            // NEW: reuse vanilla's hidden-body inspection rendering without
-            // entering the inspection action state.
-            overrideLimbDraw = Player_OverrideLimbDrawGameplayFirstPerson;
+            // NEW: optional normal gameplay body without head/hat geometry.
+            // The native aiming path below still uses dedicated first-person arms.
+            overrideLimbDraw = gHobFirstPersonBodyVisible ? Player_OverrideLimbDrawGameplayEmbodied :
+                                                            Player_OverrideLimbDrawGameplayFirstPerson;
         } else if (this->unk_6AD != 0) {
             Vec3f projectedHeadPos;
 
@@ -13216,7 +13217,10 @@ void Player_Draw(Actor* thisx, PlayState* play2) {
             Matrix_Scale(1.1f, 0.95f, 1.05f, MTXMODE_APPLY);
             Matrix_RotateY(-sp74, MTXMODE_APPLY);
             Matrix_RotateX(-sp78, MTXMODE_APPLY);
-            Player_DrawGameplay(play, this, lod, gCullFrontDList, overrideLimbDraw);
+            // NEW: the reflected model is viewed from outside, so keep its head.
+            Player_DrawGameplay(play, this, lod, gCullFrontDList,
+                                overrideLimbDraw == Player_OverrideLimbDrawGameplayEmbodied ?
+                                    Player_OverrideLimbDrawGameplayDefault : overrideLimbDraw);
             this->actor.scale.y = -this->actor.scale.y;
             Matrix_Pop();
         }

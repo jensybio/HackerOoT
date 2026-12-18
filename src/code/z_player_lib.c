@@ -1422,6 +1422,20 @@ s32 Player_OverrideLimbDrawGameplayDefault(PlayState* play, s32 limbIndex, Gfx**
     return false;
 }
 
+// NEW: use the original model selection and limb transforms, but suppress
+// head/hat drawing. SkelAnime_DrawFlexLimbLod still builds their matrices
+// and passes the original display list to the gameplay post-limb callback.
+s32 Player_OverrideLimbDrawGameplayEmbodied(PlayState* play, s32 limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot,
+                                            void* thisx) {
+    s32 result = Player_OverrideLimbDrawGameplayDefault(play, limbIndex, dList, pos, rot, thisx);
+
+    if ((limbIndex == PLAYER_LIMB_HEAD) || (limbIndex == PLAYER_LIMB_HAT)) {
+        *dList = NULL;
+    }
+    return result;
+}
+// END NEW
+
 s32 Player_OverrideLimbDrawGameplayFirstPerson(PlayState* play, s32 limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot,
                                                void* thisx) {
     Player* this = (Player*)thisx;

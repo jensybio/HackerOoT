@@ -62,6 +62,7 @@ extern s32 gHobLocomotionHeadLook; // percentage, 0-100
 
 // NEW: gameplay-based perspective experiment, independent of unk_6AD.
 extern s32 gHobGameplayPerspective;
+extern s32 gHobFirstPersonBodyVisible;
 extern s32 gHobFirstPersonRequested;
 extern s32 gHobFirstPersonActive;
 extern s16 gHobFirstPersonYaw;
