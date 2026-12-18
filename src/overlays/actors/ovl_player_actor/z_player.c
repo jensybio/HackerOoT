@@ -400,6 +400,10 @@ static s32 sHobAutoParallel;
 static s32 sHobGameplayPitchCanCenter;
 static s32 sHobClimbCanCenter;
 static s32 sHobClimbInputValid;
+#define HOB_QUICK_TURN_TICKS 6
+static s32 sHobQuickTurnPending;
+static s32 sHobQuickTurnTicks;
+static s16 sHobQuickTurnTargetYaw;
 // END NEW
 static s32 sHobCenterPitchActive;
 static s32 sHobCenterPitchRequested;
@@ -8027,7 +8031,20 @@ void func_8083FB14(Player* this, PlayState* play) {
     Player_AnimPlayOnce(play, this, GET_PLAYER_ANIM(PLAYER_ANIMGROUP_pull_start, this->modelAnimType));
 }
 
+// Record the wall-facing heading while the climb still owns the body.
+// A natural release into the falling action can occur above the floor.
+static void Player_HobQueueClimbQuickTurn(Player* this, PlayState* play) {
+    if ((this == GET_PLAYER(play)) && gHobClimbQuickTurn &&
+        gHobFirstPersonRequested && gHobFirstPersonActive &&
+        (this->actionFunc == Player_Action_8084BF1C) && (this->stateFlags1 & PLAYER_STATE1_21)) {
+        sHobQuickTurnTargetYaw = this->actor.shape.rot.y + 0x8000;
+        sHobQuickTurnPending = true;
+        sHobQuickTurnTicks = 0;
+    }
+}
+
 void func_8083FB7C(Player* this, PlayState* play) {
+    Player_HobQueueClimbQuickTurn(this, play);
     this->stateFlags1 &= ~(PLAYER_STATE1_21 | PLAYER_STATE1_27);
     func_80837B9C(this, play);
     this->speedXZ = -0.4f;
@@ -11286,6 +11303,8 @@ void Player_Init(Actor* thisx, PlayState* play2) {
     gHobClimbMinPitchOffset = -HOB_CLIMB_PITCH_UP;
     gHobClimbMaxPitchOffset = HOB_CLIMB_PITCH_FRONT;
     gHobClimbLookYaw = gHobClimbLookPitch = 0;
+    sHobQuickTurnPending = false;
+    sHobQuickTurnTicks = 0;
     // END NEW
     gHobHeadLookMode = 0;
     gHobHeadLookCalibrated = false;
@@ -12975,6 +12994,92 @@ static void Player_HobUpdateClimbLook(Player* this, Input* input) {
 }
 // END NEW
 
+// Use the engine's wrap-aware angular step and divide the remaining angle
+// by the remaining updates. The last update resolves any rounding error.
+static void Player_HobQuickTurnStep(s16* value, s16 target, s32 ticks) {
+    if (ticks <= 1) {
+        *value = target;
+    } else if (*value != target) {
+        f32 scale = CLAMP_MIN(R_UPDATE_RATE * 0.5f, 0.001f);
+        s32 delta = ABS((s16)(target - *value));
+        s16 step = CLAMP((s32)(delta / (ticks * scale) + 0.999f), 1, 0x7FFF);
+
+        Math_ScaledStepToS(value, target, step);
+    }
+}
+
+// Consume a queued climb exit only after the native dismount/landing and
+// the existing post-animation camera handoff. Other actions cancel it.
+static s32 Player_HobUpdateQuickTurn(PlayState* play, Player* this) {
+    s32 lookHeld;
+    Camera* camera;
+
+    if (!sHobQuickTurnPending && (sHobQuickTurnTicks == 0)) {
+        return false;
+    }
+    if (!gHobClimbQuickTurn || !gHobFirstPersonRequested || !Player_HobCanUseGameplayPerspective(play, this) ||
+        (gHobDebugMode != HOB_DEBUG_NONE) || (this->textboxBtnCooldownTimer != 0) ||
+        (this->focusActor != NULL) || (this->autoLockOnActor != NULL) ||
+        (this->stateFlags1 & (PLAYER_STATE1_DEAD | PLAYER_STATE1_26 | PLAYER_STATE1_27 | PLAYER_STATE1_29)) ||
+        ((this->actionFunc == Player_Action_Idle) && (this->av2.fallDamageStunTimer != 0))) {
+        goto cancel;
+    }
+
+    if (sHobQuickTurnPending && ((this->actionFunc == Player_Action_8084411C) ||
+                                 (this->actionFunc == Player_Action_8084C5F8))) {
+        // Preserve the request through an arbitrary clean fall or ladder
+        // exit, including a temporarily different native camera mode.
+        return false;
+    }
+    if (!Player_HobGroundLocomotion(this)) {
+        goto cancel;
+    }
+    if (sHobQuickTurnPending && (!(this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) ||
+                                 (gHobGameplayHeadMode >= 2))) {
+        return false;
+    }
+    if (!gHobFirstPersonActive || !(this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) ||
+        (gHobGameplayHeadMode >= 2)) {
+        goto cancel;
+    }
+
+    lookHeld = sHobAnalogAvailable ? (sHobAnalogX || sHobAnalogY) : sHobCameraHeld;
+    if (lookHeld) {
+        goto cancel;
+    }
+
+    if (sHobQuickTurnPending) {
+        sHobQuickTurnPending = false;
+        sHobQuickTurnTicks = HOB_QUICK_TURN_TICKS;
+        // Normally already zero after mode 4. Fold in a residual visual
+        // offset if the handoff did not have a fresh skeletal sample.
+        if (gHobGameplayLookOffsetYaw || gHobGameplayLookOffsetPitch) {
+            Player_HobCommitGameplayLook(play, false);
+        }
+    }
+
+    Player_HobQuickTurnStep(&gHobFirstPersonYaw, sHobQuickTurnTargetYaw, sHobQuickTurnTicks);
+    Player_HobQuickTurnStep(&gHobFirstPersonPitch, 0, sHobQuickTurnTicks--);
+
+    // Rotate body and camera together, while leaving the normal action
+    // and movement velocity intact. Idle has no separate travel heading.
+    this->unk_87C += (s16)(gHobFirstPersonYaw - this->actor.shape.rot.y);
+    this->parallelYaw = this->actor.shape.rot.y = gHobFirstPersonYaw;
+    if ((this->speedXZ == 0.0f) && (this->actor.speed == 0.0f)) {
+        this->yaw = this->actor.world.rot.y = gHobFirstPersonYaw;
+    }
+    camera = Play_GetCamera(play, CAM_ID_MAIN);
+    camera->inputDir.y = gHobFirstPersonYaw;
+    camera->inputDir.x = -gHobFirstPersonPitch;
+    return true;
+
+cancel:
+    sHobQuickTurnPending = false;
+    sHobQuickTurnTicks = 0;
+    return false;
+}
+// END NEW
+
 // NEW: independent camera controls with animation ownership.
 // This intentionally leaves movement, Z-targeting and item inputs to vanilla.
 static void Player_HobGameplayPerspectiveInput(PlayState* play, Player* this, Input* input) {
@@ -13201,6 +13306,10 @@ void Player_Update(Actor* thisx, PlayState* play) {
 
 #if IS_NO_CLIP_ENABLED
     if (!Player_UpdateNoclip(this, play)) {
+        if (this == GET_PLAYER(play)) {
+            sHobQuickTurnPending = false;
+            sHobQuickTurnTicks = 0;
+        }
         goto skip_update;
     }
 #endif
@@ -13395,7 +13504,7 @@ skip_update:;
         // NEW: use the existing walk/run/strafe classification after the
         // action update. Do not center during idle, handoff, or animation
         // ownership, and never change the persistent yaw or visual roll.
-        if (gHobFirstPersonActive && gHobGameplayWalkingHeadBob &&
+        if (!Player_HobUpdateQuickTurn(play, this) && gHobFirstPersonActive && gHobGameplayWalkingHeadBob &&
             (gHobGameplayHeadMode == 0) && sHobGameplayPitchCanCenter &&
             (gHobDebugMode == HOB_DEBUG_NONE)) {
             Math_SmoothStepToS(&gHobFirstPersonPitch, 0, 8, 700, 20);
@@ -14623,6 +14732,8 @@ void Player_Action_8084BF1C(Player* this, PlayState* play) {
                             if (this->av2.actionVar2 != 0) {
                                 this->skelAnime.prevTransl = this->ageProperties->unk_44;
                             }
+                            // Bottom ladder dismount shares the release/landing queue.
+                            Player_HobQueueClimbQuickTurn(this, play);
                             func_8083F070(this, this->ageProperties->unk_C4[this->av2.actionVar2], play);
                             this->av2.actionVar2 = 1;
                         }

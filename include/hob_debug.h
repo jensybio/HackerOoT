@@ -88,7 +88,7 @@ extern s16 gHobGameplayLookOffsetRoll;
 // NEW: temporary offsets from the animated view, in binary angles.
 #define HOB_CLIMB_YAW_MAX 0x6000       // 135 degrees
 #define HOB_CLIMB_PITCH_FRONT 14564    // 80 degrees
-#define HOB_CLIMB_PITCH_SIDE 3641      // 20 degrees
+#define HOB_CLIMB_YAW_SIDE 18204       // 100 degrees
 #define HOB_CLIMB_PITCH_UP 0x4000      // 90 degrees (guarded when rendered)
 
 typedef enum {
@@ -99,6 +99,7 @@ typedef enum {
     HOB_CLIMB_DIR_RIGHT
 } HobClimbDirection;
 extern s32 gHobClimbAutoCenter;
+extern s32 gHobClimbQuickTurn;
 extern s32 gHobClimbHeadBob;
 extern s32 gHobClimbLookActive;
 extern HobClimbDirection gHobClimbDirection;

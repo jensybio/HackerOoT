@@ -4380,7 +4380,7 @@ s32 Camera_Subj2(Camera* camera) {
 }
 
 // Use the Normal1 interpolation law, with a wide signed difference for
-// climbing's bounded yaw interval. In particular, +90 to -90 must travel
+// climbing's bounded yaw interval. In particular, +100 to -100 must travel
 // through the front instead of wrapping through the rear blind zone.
 static s16 Camera_HobClimbLerp(s16 target, s16 cur, f32 scale) {
     s32 diff = (s32)target - cur;
@@ -4396,7 +4396,7 @@ static s16 Camera_HobClimbLerp(s16 target, s16 cur, f32 scale) {
     return cur + step;
 }
 
-static void Camera_HobUpdateClimbCenter(void) {
+static void Camera_HobUpdateClimbCenter(s16 animatedPitch) {
     CameraModeValue* normalValues = sSetNormal0ModeNormalData;
     s16 yaw = 0;
     s16 pitch = 0;
@@ -4413,13 +4413,13 @@ static void Camera_HobUpdateClimbCenter(void) {
             pitch = -HOB_CLIMB_PITCH_UP;
             break;
         case HOB_CLIMB_DIR_DOWN:
-            pitch = HOB_CLIMB_PITCH_FRONT;
+            pitch = HOB_CLIMB_PITCH_FRONT - animatedPitch;
             break;
         case HOB_CLIMB_DIR_LEFT:
-            yaw = 0x4000;
+            yaw = HOB_CLIMB_YAW_SIDE;
             break;
         case HOB_CLIMB_DIR_RIGHT:
-            yaw = -0x4000;
+            yaw = -HOB_CLIMB_YAW_SIDE;
             break;
         default:
             return;
@@ -4512,7 +4512,9 @@ s32 Camera_Subj3(Camera* camera) {
             s16 animatedYaw = gHobFirstPersonYaw + gHobGameplayLookOffsetYaw;
             f32 weight = gHobClimbHeadBob * 0.01f;
             s32 minPitch;
-            s32 absYaw;
+            f32 r;
+            f32 r2;
+            f32 ellipse;
 
             // Scale the complete skeletal rotation around a stable
             // body-relative, horizontal pose. The look input and automatic
@@ -4521,16 +4523,16 @@ s32 Camera_Subj3(Camera* camera) {
             sp60.rot.x = CLAMP((s32)((gHobFirstPersonPitch + gHobGameplayLookOffsetPitch) * weight),
                               -0x3F00, 0x3F00);
 
-            Camera_HobUpdateClimbCenter();
+            Camera_HobUpdateClimbCenter(sp60.rot.x);
 
-            // Positive pitch looks down. Both limits apply to the final
-            // angle below/above horizontal, after adding the animation.
-            absYaw = ABS(gHobClimbLookYaw);
-            maxPitch = HOB_CLIMB_PITCH_FRONT -
-                       (absYaw * (HOB_CLIMB_PITCH_FRONT - HOB_CLIMB_PITCH_SIDE) +
-                        HOB_CLIMB_YAW_MAX / 2) / HOB_CLIMB_YAW_MAX;
-            minPitch = -((HOB_CLIMB_YAW_MAX - absYaw) * HOB_CLIMB_PITCH_UP +
-                         HOB_CLIMB_YAW_MAX / 2) / HOB_CLIMB_YAW_MAX;
+            // Rounded upper ellipse and a slightly flattened lower ellipse.
+            // Both meet at horizontal with a vertical tangent on each side.
+            // Apply the envelope after adding the animated head pitch.
+            r = (f32)gHobClimbLookYaw / HOB_CLIMB_YAW_MAX;
+            r2 = SQ(r);
+            ellipse = sqrtf(CLAMP_MIN(1.0f - r2, 0.0f));
+            minPitch = -(s32)(HOB_CLIMB_PITCH_UP * ellipse + 0.5f);
+            maxPitch = (s32)(HOB_CLIMB_PITCH_FRONT * ellipse * (1.0f - 0.4f * r2) + 0.5f);
             minPitch = CLAMP_MIN(minPitch, -0x3F00);
             gHobClimbMinPitchOffset = minPitch - sp60.rot.x;
             gHobClimbMaxPitchOffset = maxPitch - sp60.rot.x;

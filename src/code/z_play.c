@@ -679,6 +679,7 @@ s16 gHobGameplayLookOffsetPitch;
 s16 gHobGameplayLookOffsetRoll;
 // NEW: visual only, never part of the player movement reference.
 s32 gHobClimbAutoCenter = true;
+s32 gHobClimbQuickTurn = true;
 s32 gHobClimbHeadBob = 50;
 s32 gHobClimbLookActive;
 HobClimbDirection gHobClimbDirection = HOB_CLIMB_DIR_NONE;
@@ -747,7 +748,7 @@ static const char* sHobLocomotionNames[] = {
 static const char* sHobLocomotionRows[] = {
     "Scheme", "Body Animations", "Footstep SFX", "Natural Head Bob", "Natural Head Look", "Architecture",
     "Body Visibility", "Head Visibility", "Natural Head Roll", "Auto Z-Strafe",
-    "Climb Auto-Center", "Climb Natural Head Bob",
+    "Climb Auto-Center", "Climb Natural Head Bob", "Climb Quick Turn",
 };
 // END NEW
 
@@ -1101,6 +1102,9 @@ static void HobDebug_Update(PlayState* play) {
                         gHobClimbHeadBob = CLAMP(gHobClimbHeadBob +
                             ((input->press.button & BTN_DLEFT) ? -5 : 5), 0, 100);
                         break;
+                    case 12:
+                        gHobClimbQuickTurn = !gHobClimbQuickTurn;
+                        break;
                 }
             }
             if (input->press.button & (BTN_A | BTN_B)) {
@@ -1334,7 +1338,8 @@ void HobDebug_Draw(GfxPrint* printer) {
                              i == 6 ? gHobFirstPersonBodyVisible :
                              i == 7 ? gHobFirstPersonHeadVisible :
                              i == 9 ? gHobAutoZStrafe :
-                             i == 10 ? gHobClimbAutoCenter : false) ? "ON" : "OFF";
+                             i == 10 ? gHobClimbAutoCenter :
+                             i == 12 ? gHobClimbQuickTurn : false) ? "ON" : "OFF";
                 }
                 GfxPrint_SetPos(printer, 3, 7 + i);
                 if (i == sHobLocomotionRow) {
@@ -1345,7 +1350,7 @@ void HobDebug_Draw(GfxPrint* printer) {
                 if (i == 5) {
                     GfxPrint_Printf(printer, "%s %s: %s", i == sHobLocomotionRow ? ">" : " ",
                                     sHobLocomotionRows[i],
-                                    gHobGameplayPerspective ? "Gameplay 3.3.6" : "Inspection 2.2.4");
+                                    gHobGameplayPerspective ? "Gameplay 3.3.7" : "Inspection 2.2.4");
                 } else if ((i == 3) || (i == 4) || (i == 8) || (i == 11)) {
                     GfxPrint_Printf(printer, "%s %s: %d%%", i == sHobLocomotionRow ? ">" : " ",
                                     sHobLocomotionRows[i], i == 3 ? gHobLocomotionHeadBob :
