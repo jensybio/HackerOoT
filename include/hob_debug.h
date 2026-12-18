@@ -72,7 +72,8 @@ extern s16 gHobFirstPersonYaw;
 extern s16 gHobFirstPersonPitch;
 
 // NEW: gameplay head sampling is independent of inspection calibration.
-// Mode: 0 player look, 1 neutral calibration, 2 fidget, 3 action look.
+// Mode: 0 player look, 1 neutral calibration, 2 fidget, 3 action look,
+// 4 first post-animation pose for the handoff.
 extern s32 gHobGameplayHeadMode;
 extern s32 gHobGameplayHeadCalibrated;
 extern s32 gHobGameplayHeadSampleMode;

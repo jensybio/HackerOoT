@@ -4414,22 +4414,24 @@ s32 Camera_Subj3(Camera* camera) {
         s16 targetRoll = 0;
         f32 lookWeight = gHobLocomotionHeadLook * 0.01f;
 
-        // Post-limb samples belong to the preceding draw. Never apply a
-        // sample from a different ownership mode after an action transition.
-        if (gHobGameplayHeadCalibrated && (gHobGameplayHeadSampleMode == gHobGameplayHeadMode)) {
-            if (gHobGameplayHeadMode == 2) {
-                targetYaw = gHobGameplayHeadRelativeYaw;
-                targetPitch = gHobGameplayHeadPitch;
-                targetRoll = gHobGameplayHeadRoll;
-            } else if (gHobGameplayHeadMode == 3) {
+        // NEW: both fidgets and actions own absolute skeletal look.
+        // Keep the previous visual orientation while awaiting the first
+        // post-animation draw (mode 4), or a fresh sample after a mode change.
+        if ((gHobGameplayHeadMode == 2) || (gHobGameplayHeadMode == 3)) {
+            if (gHobGameplayHeadCalibrated && (gHobGameplayHeadSampleMode == gHobGameplayHeadMode)) {
                 targetYaw = (s16)(gHobGameplayHeadYaw - gHobFirstPersonYaw);
                 targetPitch = (s16)(gHobGameplayHeadPitch - gHobFirstPersonPitch);
                 targetRoll = gHobGameplayHeadRoll;
+                Math_SmoothStepToS(&gHobGameplayLookOffsetYaw, targetYaw, 2, 0x1800, 0x30);
+                Math_SmoothStepToS(&gHobGameplayLookOffsetPitch, targetPitch, 2, 0x1800, 0x30);
+                Math_SmoothStepToS(&gHobGameplayLookOffsetRoll, targetRoll, 2, 0x1800, 0x30);
             }
+        } else if (gHobGameplayHeadMode != 4) {
+            Math_SmoothStepToS(&gHobGameplayLookOffsetYaw, 0, 2, 0x1800, 0x30);
+            Math_SmoothStepToS(&gHobGameplayLookOffsetPitch, 0, 2, 0x1800, 0x30);
+            Math_SmoothStepToS(&gHobGameplayLookOffsetRoll, 0, 2, 0x1800, 0x30);
         }
-        Math_SmoothStepToS(&gHobGameplayLookOffsetYaw, targetYaw, 2, 0x1800, 0x30);
-        Math_SmoothStepToS(&gHobGameplayLookOffsetPitch, targetPitch, 2, 0x1800, 0x30);
-        Math_SmoothStepToS(&gHobGameplayLookOffsetRoll, targetRoll, 2, 0x1800, 0x30);
+        // END NEW
 
         sp60.rot.x = CLAMP((s32)gHobFirstPersonPitch +
                           (s16)(gHobGameplayLookOffsetPitch * lookWeight), -0x3F00, 0x3F00);

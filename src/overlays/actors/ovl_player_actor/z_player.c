@@ -12769,7 +12769,30 @@ void Player_UpdateCommon(Player* this, PlayState* play, Input* input) {
 s32 Player_UpdateNoclip(Player* this, PlayState* play);
 #endif
 
-// NEW: minimal independent camera controls for the 3.1 architecture test.
+// NEW: transfer visual look into the persistent player reference. Natural
+// completion uses the first post-action head sample; a manual interruption
+// (or missing draw sample) uses the currently blended visual direction.
+static void Player_HobCommitGameplayLook(PlayState* play, s32 usePostPose) {
+    f32 weight = gHobLocomotionHeadLook * 0.01f;
+    s16 yawOffset = gHobGameplayLookOffsetYaw;
+    s16 pitchOffset = gHobGameplayLookOffsetPitch;
+
+    if (usePostPose && gHobGameplayHeadCalibrated && (gHobGameplayHeadSampleMode == 4)) {
+        yawOffset = (s16)(gHobGameplayHeadYaw - gHobFirstPersonYaw);
+        pitchOffset = (s16)(gHobGameplayHeadPitch - gHobFirstPersonPitch);
+    }
+    gHobFirstPersonYaw += (s16)(yawOffset * weight);
+    gHobFirstPersonPitch = CLAMP((s32)gHobFirstPersonPitch + (s16)(pitchOffset * weight), -14564, 14564);
+    gHobGameplayLookOffsetYaw = gHobGameplayLookOffsetPitch = 0;
+    // Roll has no persistent player reference; the camera eases it to zero.
+    gHobGameplayHeadMode = 0;
+    gHobGameplayHeadSampleMode = 0;
+    Play_GetCamera(play, CAM_ID_MAIN)->inputDir.y = gHobFirstPersonYaw;
+    Play_GetCamera(play, CAM_ID_MAIN)->inputDir.x = -gHobFirstPersonPitch;
+}
+// END NEW
+
+// NEW: independent camera controls with animation ownership.
 // This intentionally leaves movement, Z-targeting and item inputs to vanilla.
 static void Player_HobGameplayPerspectiveInput(PlayState* play, Player* this, Input* input) {
     s32 toggle;
@@ -12815,8 +12838,32 @@ static void Player_HobGameplayPerspectiveInput(PlayState* play, Player* this, In
         pitchStep = (((buttons & BTN_CDOWN) != 0) - ((buttons & BTN_CUP) != 0)) * 546;
     }
 
-    gHobFirstPersonYaw += yawStep;
-    gHobFirstPersonPitch = CLAMP((s32)gHobFirstPersonPitch + pitchStep, -14564, 14564);
+    // NEW: finish a natural handoff before applying any new player input.
+    if (gHobGameplayHeadMode == 4) {
+        Player_HobCommitGameplayLook(play, true);
+    }
+
+    // A physical look input interrupts the actual optional idle animation,
+    // just like locomotion. Transfer the visible direction before either
+    // stick is processed, not the final pose of the interrupted fidget.
+    if ((this->actionFunc == Player_Action_Idle) &&
+        (Player_CheckForIdleAnim(this) > IDLE_ANIM_NONE) &&
+        (this->stateFlags2 & PLAYER_STATE2_IDLE_FIDGET) &&
+        (yawStep || pitchStep || input->rel.stick_x || input->rel.stick_y)) {
+        if (gHobGameplayHeadMode == 2) {
+            Player_HobCommitGameplayLook(play, false);
+        }
+        Player_AnimChangeOnceMorph(play, this, Player_GetIdleAnim(this));
+        this->stateFlags2 &= ~PLAYER_STATE2_IDLE_FIDGET;
+    }
+
+    // Mandatory actions retain camera ownership. Do not accumulate hidden
+    // right-stick rotation or feed animated yaw into movement mid-action.
+    if (gHobGameplayHeadMode != 3) {
+        gHobFirstPersonYaw += yawStep;
+        gHobFirstPersonPitch = CLAMP((s32)gHobFirstPersonPitch + pitchStep, -14564, 14564);
+    }
+    // END NEW
 
     // Movement reads camera inputDir during this same Player_Update.
     Play_GetCamera(play, CAM_ID_MAIN)->inputDir.y = gHobFirstPersonYaw;
@@ -12830,17 +12877,32 @@ static void Player_HobGameplayPerspectiveInput(PlayState* play, Player* this, In
 static void Player_HobUpdateGameplayHeadMode(PlayState* play, Player* this) {
     s32 idleAnim;
     s32 idleInput;
+    s32 previousMode = gHobGameplayHeadMode;
+    s32 nextMode = 0;
 
-    gHobGameplayHeadMode = 0;
     if (!gHobGameplayPerspective || !HobInput_UsesDpadItems()) {
         gHobGameplayHeadCalibrated = false;
         gHobGameplayHeadSampleMode = 0;
     }
     if (!gHobFirstPersonActive) {
+        gHobGameplayHeadMode = 0;
+        gHobGameplayHeadSampleMode = 0;
         gHobGameplayLookOffsetYaw = gHobGameplayLookOffsetPitch = gHobGameplayLookOffsetRoll = 0;
+        previousMode = 0;
     }
-    if (!Player_HobCanUseGameplayPerspective(play, this) || (gHobDebugMode != HOB_DEBUG_NONE)) {
+    if (!Player_HobCanUseGameplayPerspective(play, this)) {
+        gHobGameplayHeadMode = 0;
+        gHobGameplayHeadSampleMode = 0;
         return;
+    }
+    if (gHobDebugMode != HOB_DEBUG_NONE) {
+        return;
+    }
+    // Input can be suppressed during full-body actions. Complete a pending
+    // handoff here too, if the raw-input path did not already consume it.
+    if (previousMode == 4) {
+        Player_HobCommitGameplayLook(play, true);
+        previousMode = 0;
     }
 
     idleAnim = Player_CheckForIdleAnim(this);
@@ -12858,23 +12920,15 @@ static void Player_HobUpdateGameplayHeadMode(PlayState* play, Player* this) {
         (ABS(this->actor.focus.rot.x) < 600) &&
         (ABS((s16)(this->actor.focus.rot.y - this->actor.shape.rot.y)) < 600)) {
         if (!gHobGameplayHeadCalibrated) {
-            gHobGameplayHeadMode = 1;
+            nextMode = 1;
         }
-        return;
-    }
-
-    if (!gHobFirstPersonActive) {
-        return;
-    }
-    if ((this->actionFunc == Player_Action_Idle) && (idleAnim > IDLE_ANIM_NONE) &&
-        (this->stateFlags2 & PLAYER_STATE2_IDLE_FIDGET)) {
+    } else if (gHobFirstPersonActive && (this->actionFunc == Player_Action_Idle) && (idleAnim > IDLE_ANIM_NONE) &&
+               (this->stateFlags2 & PLAYER_STATE2_IDLE_FIDGET)) {
         if (idleInput && (this->speedXZ == 0.0f) && (this->actor.speed == 0.0f)) {
-            gHobGameplayHeadMode = 2;
+            nextMode = 2;
         }
-        return;
-    }
-
-    if ((this->stateFlags1 & (PLAYER_STATE1_13 | PLAYER_STATE1_14 | PLAYER_STATE1_18 |
+    } else if (gHobFirstPersonActive &&
+        ((this->stateFlags1 & (PLAYER_STATE1_13 | PLAYER_STATE1_14 | PLAYER_STATE1_18 |
                               PLAYER_STATE1_19 | PLAYER_STATE1_21)) ||
         (this->stateFlags2 & PLAYER_STATE2_8) ||
         (this->actionFunc == Player_Action_8084411C) ||
@@ -12886,9 +12940,21 @@ static void Player_HobUpdateGameplayHeadMode(PlayState* play, Player* this) {
         (this->actionFunc == Player_Action_TryOpeningDoor) ||
         (this->actionFunc == Player_Action_8084EFC0) ||
         (this->actionFunc == Player_Action_HobRoomResetCast) ||
-        ((this->actionFunc == Player_Action_Idle) && (idleAnim == IDLE_ANIM_NONE))) {
-        gHobGameplayHeadMode = 3;
+        ((this->actionFunc == Player_Action_Idle) && (idleAnim == IDLE_ANIM_NONE)))) {
+        nextMode = 3;
     }
+
+    // A continuous chain of owned animations (e.g. jump -> landing -> stop)
+    // retains ownership. On exit, sample the first new pose during the draw;
+    // the following update commits it before new look/movement input.
+    if (gHobFirstPersonActive && gHobGameplayHeadCalibrated &&
+        ((previousMode == 2) || (previousMode == 3)) && (nextMode < 2)) {
+        nextMode = 4;
+    }
+    if (nextMode != previousMode) {
+        gHobGameplayHeadSampleMode = 0;
+    }
+    gHobGameplayHeadMode = nextMode;
 }
 // END NEW
 
