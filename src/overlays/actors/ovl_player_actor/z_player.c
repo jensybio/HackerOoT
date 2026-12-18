@@ -11223,6 +11223,7 @@ void Player_Init(Actor* thisx, PlayState* play2) {
     gHobNeutralEyeValid = 0;
     // NEW: keep the requested perspective across scene loads.
     gHobFirstPersonActive = false;
+    gHobGameplayWalkingHeadBob = false;
     gHobHeadLookMode = 0;
     gHobHeadLookCalibrated = false;
     gHobHeadLookTargetPitch = gHobHeadLookTargetYaw = 0;
@@ -11987,6 +11988,7 @@ void Player_UpdateCamAndSeqModes(PlayState* play, Player* this) {
         // NEW: recompute actual ownership on every native camera selection.
         if (this == GET_PLAYER(play)) {
             gHobFirstPersonActive = false;
+            gHobGameplayWalkingHeadBob = false;
         }
         // END NEW
 
@@ -12062,6 +12064,16 @@ void Player_UpdateCamAndSeqModes(PlayState* play, Player* this) {
 
                 Camera_RequestMode(camera, CAM_MODE_FIRST_PERSON);
                 gHobFirstPersonActive = (camera->mode == CAM_MODE_FIRST_PERSON);
+                // NEW: damp only normal grounded walk/run. Keep full skeletal
+                // camera displacement for idle, climbing, swimming and actions.
+                gHobGameplayWalkingHeadBob =
+                    gHobFirstPersonActive && (camMode == CAM_MODE_NORMAL) &&
+                    ((this->actionFunc == Player_Action_80842180) ||
+                     (this->actionFunc == Player_Action_8084227C)) &&
+                    (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) &&
+                    !(this->stateFlags1 & (PLAYER_STATE1_23 | PLAYER_STATE1_27)) &&
+                    (this->speedXZ != 0.0f);
+                // END NEW
                 if (!gHobFirstPersonActive) {
                     Camera_RequestMode(camera, camMode);
                 }
@@ -13182,10 +13194,14 @@ void Player_Draw(Actor* thisx, PlayState* play2) {
 
         if ((this == GET_PLAYER(play)) && gHobFirstPersonActive &&
             (play->activeCamId == CAM_ID_MAIN) && (GET_ACTIVE_CAM(play)->mode == CAM_MODE_FIRST_PERSON)) {
-            // NEW: optional normal gameplay body without head/hat geometry.
-            // The native aiming path below still uses dedicated first-person arms.
-            overrideLimbDraw = gHobFirstPersonBodyVisible ? Player_OverrideLimbDrawGameplayEmbodied :
-                                                            Player_OverrideLimbDrawGameplayFirstPerson;
+            // NEW: keep the ordinary full model when both visibility options
+            // are enabled; otherwise reuse the existing headless/hidden paths.
+            // Native aiming below remains untouched.
+            if (!gHobFirstPersonBodyVisible) {
+                overrideLimbDraw = Player_OverrideLimbDrawGameplayFirstPerson;
+            } else if (!gHobFirstPersonHeadVisible) {
+                overrideLimbDraw = Player_OverrideLimbDrawGameplayEmbodied;
+            }
         } else if (this->unk_6AD != 0) {
             Vec3f projectedHeadPos;
 
