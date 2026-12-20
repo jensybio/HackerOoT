@@ -4482,7 +4482,7 @@ s32 Camera_Subj2(Camera* camera) {
 }
 
 // Use the Normal1 interpolation law, with a wide signed difference for
-// climbing's bounded yaw interval. In particular, +100 to -100 must travel
+// climbing's bounded yaw interval. In particular, +105 to -105 must travel
 // through the front instead of wrapping through the rear blind zone.
 static s16 Camera_HobClimbLerp(s16 target, s16 cur, f32 scale) {
     s32 diff = (s32)target - cur;
@@ -4519,9 +4519,11 @@ static void Camera_HobUpdateClimbCenter(s16 animatedPitch) {
             break;
         case HOB_CLIMB_DIR_LEFT:
             yaw = HOB_CLIMB_YAW_SIDE;
+            pitch = -animatedPitch;
             break;
         case HOB_CLIMB_DIR_RIGHT:
             yaw = -HOB_CLIMB_YAW_SIDE;
+            pitch = -animatedPitch;
             break;
         default:
             return;
@@ -4614,10 +4616,7 @@ s32 Camera_Subj3(Camera* camera) {
             s16 bodyYaw = camera->player->actor.shape.rot.y;
             s16 animatedYaw = gHobFirstPersonYaw + gHobGameplayLookOffsetYaw;
             f32 weight = lookWeight * (gHobClimbHeadBob * 0.01f);
-            s32 minPitch;
-            f32 r;
-            f32 r2;
-            f32 ellipse;
+            s32 minPitch = -0x3F00;
 
             // Scale the complete skeletal rotation around a stable
             // body-relative, horizontal pose. The look input and automatic
@@ -4628,15 +4627,8 @@ s32 Camera_Subj3(Camera* camera) {
 
             Camera_HobUpdateClimbCenter(sp60.rot.x);
 
-            // Rounded upper ellipse and a slightly flattened lower ellipse.
-            // Both meet at horizontal with a vertical tangent on each side.
-            // Apply the envelope after adding the animated head pitch.
-            r = (f32)gHobClimbLookYaw / HOB_CLIMB_YAW_MAX;
-            r2 = SQ(r);
-            ellipse = sqrtf(CLAMP_MIN(1.0f - r2, 0.0f));
-            minPitch = -(s32)(HOB_CLIMB_PITCH_UP * ellipse + 0.5f);
-            maxPitch = (s32)(HOB_CLIMB_PITCH_FRONT * ellipse * (1.0f - 0.4f * r2) + 0.5f);
-            minPitch = CLAMP_MIN(minPitch, -0x3F00);
+            // Independent limits like mounted aiming. Keep full vertical travel at either yaw limit.
+            maxPitch = HOB_CLIMB_PITCH_FRONT;
             gHobClimbMinPitchOffset = minPitch - sp60.rot.x;
             gHobClimbMaxPitchOffset = maxPitch - sp60.rot.x;
             headBob *= gHobClimbHeadBob * 0.01f;
