@@ -654,9 +654,9 @@ HobLocomotionScheme gHobLocomotionScheme = HOB_LOCOMOTION_STEERING;
 s32 gHobLocomotionBody = true;
 s32 gHobLocomotionFootsteps = true;
 s32 gHobLocomotionHeadBob = 100;
+s32 gHobWalkingHeadBob = 50;
 s32 gHobLocomotionHeadLook = 100;
 s32 gHobLocomotionHeadRoll = 100;
-// NEW: choose the experiment by default; inspection remains selectable.
 s32 gHobGameplayPerspective = true;
 s32 gHobAutoZStrafe = true;
 s32 gHobFirstPersonBodyVisible = true;
@@ -666,7 +666,7 @@ s32 gHobFirstPersonRequested = false;
 s32 gHobFirstPersonActive = false;
 s16 gHobFirstPersonYaw;
 s16 gHobFirstPersonPitch;
-s32 gHobThirdPersonAutoCenter = true;
+s32 gHobThirdPersonAutoCenter = false;
 // NEW: separate skeletal sample and camera-only blended offsets.
 s32 gHobGameplayHeadMode;
 s32 gHobGameplayHeadCalibrated;
@@ -706,7 +706,6 @@ f32 gHobNeutralEyeX;
 f32 gHobNeutralEyeY;
 f32 gHobNeutralEyeZ;
 static s32 sHobLocomotionRow = 0;
-static Input sHobDiagnosticPads[2];
 // END NEW
 
 static s32 sHobRoomResetSfxPlayed = false;
@@ -733,24 +732,29 @@ static const char* sHobDebugNames[] = {
 
     // NEW
     "Controller Scheme",
-    "Locomotion Lab",
+    "First Person Mode Settings",
     // END NEW
 };
 
 // NEW
 static const char* sHobControllerSchemeNames[] = {
     "Vanilla",
-    "Experimental A",
-    "Experimental B",
+    "Classic Controller experimental",
+    "Modern Controller experimental",
 };
-static const char* sHobLocomotionNames[] = {
-    "Free Strafe", "Steering + Z-Strafe",
-};
-static const char* sHobLocomotionRows[] = {
-    "Scheme", "Body Animations", "Footstep SFX", "Natural Head Bob", "Natural Head Look", "Architecture",
-    "Body Visibility", "Head Visibility", "Natural Head Roll", "Auto Z-Strafe",
-    "Climb Auto-Center", "Climb Natural Head Bob", "Climb Quick Turn",
-    "3P Auto-Center",
+
+static const struct {
+    const char* label;
+    s32* value;
+    s32 y;
+    s32 isToggle;
+} sHobLocomotionRows[] = {
+    { "Natural Head Bob (position)", &gHobLocomotionHeadBob, 7, false },
+    { "Natural Head Look (pitch, yaw)", &gHobLocomotionHeadLook, 8, false },
+    { "Natural Head Roll (tilt)", &gHobLocomotionHeadRoll, 9, false },
+    { "Walking Head Bob", &gHobWalkingHeadBob, 12, false },
+    { "Climbing Head Motion", &gHobClimbHeadBob, 13, false },
+    { "3P Auto-Center", &gHobThirdPersonAutoCenter, 16, true },
 };
 // END NEW
 
@@ -1037,13 +1041,6 @@ static void HobDebug_Update(PlayState* play) {
                     % HOB_CONTROLLER_SCHEME_COUNT;
             }
 
-            if ((gHobControllerScheme == HOB_CONTROLLER_EXPERIMENTAL_B) &&
-                (input->press.button & (BTN_DUP | BTN_DDOWN))) {
-                gHobAnalogResponse = (gHobAnalogResponse == HOB_ANALOG_RESPONSE_OOT_NATIVE)
-                                         ? HOB_ANALOG_RESPONSE_QUADRATIC
-                                         : HOB_ANALOG_RESPONSE_OOT_NATIVE;
-            }
-
             if (input->press.button & (BTN_A | BTN_B)) {
                 gHobDebugMode = HOB_DEBUG_MENU;
             }
@@ -1060,56 +1057,13 @@ static void HobDebug_Update(PlayState* play) {
                 sHobLocomotionRow = (sHobLocomotionRow + 1) % HOB_LOCOMOTION_ROW_COUNT;
             }
             if (input->press.button & (BTN_DLEFT | BTN_DRIGHT)) {
-                switch (sHobLocomotionRow) {
-                    case 0:
-                        gHobLocomotionScheme = (gHobLocomotionScheme + HOB_LOCOMOTION_COUNT +
-                            ((input->press.button & BTN_DLEFT) ? -1 : 1)) % HOB_LOCOMOTION_COUNT;
-                        break;
-                    case 1:
-                        gHobLocomotionBody = !gHobLocomotionBody;
-                        break;
-                    case 2:
-                        gHobLocomotionFootsteps = !gHobLocomotionFootsteps;
-                        break;
-                    case 3:
-                        gHobLocomotionHeadBob = CLAMP(gHobLocomotionHeadBob +
-                            ((input->press.button & BTN_DLEFT) ? -5 : 5), 0, 100);
-                        break;
-                    case 4:
-                        gHobLocomotionHeadLook = CLAMP(gHobLocomotionHeadLook +
-                            ((input->press.button & BTN_DLEFT) ? -5 : 5), 0, 100);
-                        break;
-                    case 5:
-                        gHobGameplayPerspective = !gHobGameplayPerspective;
-                        gHobFirstPersonRequested = false;
-                        gHobFirstPersonActive = false;
-                        break;
-                    case 6:
-                        gHobFirstPersonBodyVisible = !gHobFirstPersonBodyVisible;
-                        break;
-                    case 7:
-                        gHobFirstPersonHeadVisible = !gHobFirstPersonHeadVisible;
-                        break;
-                    case 8:
-                        gHobLocomotionHeadRoll = CLAMP(gHobLocomotionHeadRoll +
-                            ((input->press.button & BTN_DLEFT) ? -5 : 5), 0, 100);
-                        break;
-                    case 9:
-                        gHobAutoZStrafe = !gHobAutoZStrafe;
-                        break;
-                    case 10:
-                        gHobClimbAutoCenter = !gHobClimbAutoCenter;
-                        break;
-                    case 11:
-                        gHobClimbHeadBob = CLAMP(gHobClimbHeadBob +
-                            ((input->press.button & BTN_DLEFT) ? -5 : 5), 0, 100);
-                        break;
-                    case 12:
-                        gHobClimbQuickTurn = !gHobClimbQuickTurn;
-                        break;
-                    case 13:
-                        gHobThirdPersonAutoCenter = !gHobThirdPersonAutoCenter;
-                        break;
+                s32* value = sHobLocomotionRows[sHobLocomotionRow].value;
+                s32 step = (input->press.button & BTN_DLEFT) ? -5 : 5;
+
+                if (sHobLocomotionRows[sHobLocomotionRow].isToggle) {
+                    *value = !*value;
+                } else {
+                    *value = CLAMP(*value + step, 0, 100);
                 }
             }
             if (input->press.button & (BTN_A | BTN_B)) {
@@ -1298,73 +1252,35 @@ void HobDebug_Draw(GfxPrint* printer) {
                 "< %s >",
                 sHobControllerSchemeNames[gHobControllerScheme]
             );
-
-            GfxPrint_SetColor(printer, 255, 255, 255, 255);
-            for (i = 0; i < 2; i++) {
-                GfxPrint_SetPos(printer, 3, 12 + i * 3);
-                GfxPrint_Printf(printer, "P%d %s raw %4d %4d", i + 1,
-                                sHobDiagnosticPads[i].cur.errno == 0 ? "OK" : "ERR",
-                                sHobDiagnosticPads[i].cur.stick_x, sHobDiagnosticPads[i].cur.stick_y);
-                GfxPrint_SetPos(printer, 3, 13 + i * 3);
-                GfxPrint_Printf(printer, "   adj %4d %4d Z:%d L:%d R:%d",
-                                sHobDiagnosticPads[i].rel.stick_x, sHobDiagnosticPads[i].rel.stick_y,
-                                (sHobDiagnosticPads[i].cur.button & BTN_Z) != 0,
-                                (sHobDiagnosticPads[i].cur.button & BTN_L) != 0,
-                                (sHobDiagnosticPads[i].cur.button & BTN_R) != 0);
-            }
-            GfxPrint_SetPos(printer, 3, 18);
-            GfxPrint_Printf(printer, "Look: %s",
-                            gHobControllerScheme == HOB_CONTROLLER_VANILLA ? "Vanilla" :
-                            (gHobControllerScheme == HOB_CONTROLLER_EXPERIMENTAL_B &&
-                             sHobDiagnosticPads[1].cur.errno == 0) ? "Port 2 analog" : "Port 1 C-buttons");
-            if (gHobControllerScheme == HOB_CONTROLLER_EXPERIMENTAL_B) {
-                GfxPrint_SetPos(printer, 3, 20);
-                GfxPrint_SetColor(printer, 255, 220, 80, 255);
-                GfxPrint_Printf(printer, "Response: %s",
-                                gHobAnalogResponse == HOB_ANALOG_RESPONSE_OOT_NATIVE ? "OoT Native" : "Quadratic");
-                GfxPrint_SetPos(printer, 3, 21);
-                GfxPrint_SetColor(printer, 255, 255, 255, 255);
-                GfxPrint_Printf(printer, "D-up/down: response");
-                GfxPrint_SetPos(printer, 3, 22);
-                GfxPrint_Printf(printer, "R3 (P2 R): perspective");
-            }
             break;
         case HOB_DEBUG_LOCOMOTION_LAB:
-            GfxPrint_SetPos(printer, 3, 5);
             GfxPrint_SetColor(printer, 100, 220, 255, 255);
-            GfxPrint_Printf(printer, "First Person Locomotion");
+            GfxPrint_SetPos(printer, 2, 4);
+            GfxPrint_Printf(printer, "First Person Mode Settings");
+            GfxPrint_SetPos(printer, 2, 6);
+            GfxPrint_Printf(printer, "Natural Head Movement (Camera)");
+            GfxPrint_SetPos(printer, 2, 11);
+            GfxPrint_Printf(printer, "Specific Case Tuning");
+            GfxPrint_SetPos(printer, 2, 15);
+            GfxPrint_Printf(printer, "Third Person");
+            GfxPrint_SetPos(printer, 2, 23);
+            GfxPrint_Printf(printer, "Gameplay v3.3.7");
+
             for (i = 0; i < HOB_LOCOMOTION_ROW_COUNT; i++) {
-                const char* value;
-                if (i == 0) {
-                    value = sHobLocomotionNames[gHobLocomotionScheme];
-                } else {
-                    value = (i == 1 ? gHobLocomotionBody :
-                             i == 2 ? gHobLocomotionFootsteps :
-                             i == 6 ? gHobFirstPersonBodyVisible :
-                             i == 7 ? gHobFirstPersonHeadVisible :
-                             i == 9 ? gHobAutoZStrafe :
-                             i == 10 ? gHobClimbAutoCenter :
-                             i == 12 ? gHobClimbQuickTurn :
-                             i == 13 ? gHobThirdPersonAutoCenter : false) ? "ON" : "OFF";
-                }
-                GfxPrint_SetPos(printer, 3, 7 + i);
+                s32 value = *sHobLocomotionRows[i].value;
+
                 if (i == sHobLocomotionRow) {
                     GfxPrint_SetColor(printer, 255, 220, 80, 255);
                 } else {
                     GfxPrint_SetColor(printer, 255, 255, 255, 255);
                 }
-                if (i == 5) {
-                    GfxPrint_Printf(printer, "%s %s: %s", i == sHobLocomotionRow ? ">" : " ",
-                                    sHobLocomotionRows[i],
-                                    gHobGameplayPerspective ? "Gameplay 3.3.7" : "Inspection 2.2.4");
-                } else if ((i == 3) || (i == 4) || (i == 8) || (i == 11)) {
-                    GfxPrint_Printf(printer, "%s %s: %d%%", i == sHobLocomotionRow ? ">" : " ",
-                                    sHobLocomotionRows[i], i == 3 ? gHobLocomotionHeadBob :
-                                        i == 4 ? gHobLocomotionHeadLook :
-                                        i == 8 ? gHobLocomotionHeadRoll : gHobClimbHeadBob);
+                GfxPrint_SetPos(printer, 2, sHobLocomotionRows[i].y);
+                GfxPrint_Printf(printer, "%s %s", i == sHobLocomotionRow ? ">" : " ", sHobLocomotionRows[i].label);
+                GfxPrint_SetPos(printer, 35, sHobLocomotionRows[i].y);
+                if (sHobLocomotionRows[i].isToggle) {
+                    GfxPrint_Printf(printer, "%s", value ? "ON" : "OFF");
                 } else {
-                    GfxPrint_Printf(printer, "%s %s: %s", i == sHobLocomotionRow ? ">" : " ",
-                                    sHobLocomotionRows[i], value);
+                    GfxPrint_Printf(printer, "%d%%", value);
                 }
             }
             break;
@@ -1494,8 +1410,6 @@ void Play_Update(PlayState* this) {
     sHobRoomResetSfxPlayed = false;
     // NEW: capture reservations before debug consumes the physical input.
     HobInput_UpdateDebugReservations(&input[0]);
-    sHobDiagnosticPads[0] = input[0];
-    sHobDiagnosticPads[1] = input[1];
     // END NEW
     HobDebug_Update(this);
 

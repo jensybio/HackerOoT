@@ -58,6 +58,7 @@ extern HobLocomotionScheme gHobLocomotionScheme;
 extern s32 gHobLocomotionBody;
 extern s32 gHobLocomotionFootsteps;
 extern s32 gHobLocomotionHeadBob; // percentage, 0-100
+extern s32 gHobWalkingHeadBob; // percentage of general position bob during grounded movement
 extern s32 gHobLocomotionHeadLook; // percentage, 0-100
 extern s32 gHobLocomotionHeadRoll; // percentage, 0-100; gameplay only
 

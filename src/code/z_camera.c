@@ -4572,7 +4572,7 @@ s32 Camera_Subj3(Camera* camera) {
     CameraModeValue* values;
     Vec3f* pad2;
     f32 playerHeight;
-    s32 headBob = 100;
+    f32 headBob = 100.0f;
 
     sp60 = Actor_GetFocus(&camera->player->actor);
     playerHeight = Player_GetHeight(camera->player);
@@ -4586,6 +4586,7 @@ s32 Camera_Subj3(Camera* camera) {
         s32 maxPitch = 0x3F00;
         f32 lookWeight = gHobLocomotionHeadLook * 0.01f;
 
+        headBob = gHobLocomotionHeadBob;
         // NEW: both fidgets and actions own absolute skeletal look.
         // Keep the previous visual orientation while awaiting the first
         // post-animation draw (mode 4), or a fresh sample after a mode change.
@@ -4612,7 +4613,7 @@ s32 Camera_Subj3(Camera* camera) {
         if (gHobClimbLookActive) {
             s16 bodyYaw = camera->player->actor.shape.rot.y;
             s16 animatedYaw = gHobFirstPersonYaw + gHobGameplayLookOffsetYaw;
-            f32 weight = gHobClimbHeadBob * 0.01f;
+            f32 weight = lookWeight * (gHobClimbHeadBob * 0.01f);
             s32 minPitch;
             f32 r;
             f32 r2;
@@ -4638,13 +4639,13 @@ s32 Camera_Subj3(Camera* camera) {
             minPitch = CLAMP_MIN(minPitch, -0x3F00);
             gHobClimbMinPitchOffset = minPitch - sp60.rot.x;
             gHobClimbMaxPitchOffset = maxPitch - sp60.rot.x;
-            headBob = gHobClimbHeadBob;
+            headBob *= gHobClimbHeadBob * 0.01f;
 
             sp60.rot.y += gHobClimbLookYaw;
             sp60.rot.x = CLAMP((s32)sp60.rot.x + gHobClimbLookPitch, minPitch, maxPitch);
         } else {
             if (gHobGameplayWalkingHeadBob) {
-                headBob = gHobLocomotionHeadBob;
+                headBob *= gHobWalkingHeadBob * 0.01f;
             }
             // Keep the existing offset blend during dismount.
             sp60.rot.y += gHobClimbLookYaw;
@@ -4793,8 +4794,8 @@ s32 Camera_Subj3(Camera* camera) {
     // look to inputDir, and native aim/inspection keep the original zero roll.
     camera->roll = (gHobFirstPersonActive && (camera->camId == CAM_ID_MAIN) &&
                     (camera->player == GET_PLAYER(camera->play)) && (camera->player->unk_6AD == 0)) ?
-                       (s16)(gHobGameplayLookOffsetRoll *
-                             ((gHobClimbLookActive ? gHobClimbHeadBob : gHobLocomotionHeadRoll) * 0.01f)) : 0;
+                       (s16)(gHobGameplayLookOffsetRoll * (gHobLocomotionHeadRoll * 0.01f) *
+                             (gHobClimbLookActive ? gHobClimbHeadBob * 0.01f : 1.0f)) : 0;
     camera->atLERPStepScale = 0.0f;
     return 1;
 }
