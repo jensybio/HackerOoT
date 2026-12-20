@@ -442,7 +442,8 @@ void EnBox_WaitOpen(EnBox* this, PlayState* play) {
     } else {
         player = GET_PLAYER(play);
         Actor_WorldToActorCoords(&this->dyna.actor, &sp4C, &player->actor.world.pos);
-        if (sp4C.z > -50.0f && sp4C.z < 0.0f && fabsf(sp4C.y) < 10.0f && fabsf(sp4C.x) < 20.0f &&
+        if (sp4C.z > -Actor_HobInteractionRange(50.0f) && sp4C.z < 0.0f && fabsf(sp4C.y) < 10.0f &&
+            fabsf(sp4C.x) < 20.0f &&
             Player_IsFacingActor(&this->dyna.actor, 0x3000, play)) {
             Actor_OfferGetItemNearby(&this->dyna.actor, play, -PARAMS_GET_U(this->dyna.actor.params, 5, 7));
         }

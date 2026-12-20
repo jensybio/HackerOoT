@@ -341,7 +341,7 @@ void EnKusa_Main(EnKusa* this, PlayState* play) {
 
             if (this->actor.xzDistToPlayer < 400.0f) {
                 CollisionCheck_SetOC(play, &play->colChkCtx, &this->collider.base);
-                if (this->actor.xzDistToPlayer < 100.0f) {
+                if (this->actor.xzDistToPlayer < Actor_HobInteractionRange(100.0f)) {
                     Actor_OfferCarry(&this->actor, play);
                 }
             }

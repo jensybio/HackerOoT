@@ -384,7 +384,7 @@ void EnIshi_Wait(EnIshi* this, PlayState* play) {
         CollisionCheck_SetAC(play, &play->colChkCtx, &this->collider.base);
         if (this->actor.xzDistToPlayer < 400.0f) {
             CollisionCheck_SetOC(play, &play->colChkCtx, &this->collider.base);
-            if (this->actor.xzDistToPlayer < 90.0f) {
+            if (this->actor.xzDistToPlayer < Actor_HobInteractionRange(90.0f)) {
                 // GI_NONE in these cases allows the player to lift the actor
                 if (type == ROCK_LARGE) {
                     Actor_OfferGetItem(&this->actor, play, GI_NONE, 80.0f, 20.0f);

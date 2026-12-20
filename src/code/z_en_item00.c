@@ -854,8 +854,9 @@ void EnItem00_Update(Actor* thisx, PlayState* play) {
         return;
     }
 
-    if (!((this->actor.xzDistToPlayer <= 30.0f) && (this->actor.yDistToPlayer >= -50.0f) &&
-          (this->actor.yDistToPlayer <= 50.0f))) {
+    if (!((this->actor.yDistToPlayer >= -50.0f) && (this->actor.yDistToPlayer <= 50.0f) &&
+          (this->actor.xzDistToPlayer <=
+           Actor_HobReachableRange(&this->actor, play, 30.0f, this->actor.xzDistToPlayer)))) {
         if (!Actor_HasParent(&this->actor, play)) {
             return;
         }

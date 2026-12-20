@@ -63,7 +63,7 @@ void En_Plaque_DoNothing(En_Plaque* this, PlayState* play) {
     }
 
     if (Player_IsFacingActor(&this->actor, 0x4000, play)) {
-        Actor_OfferTalkExchange(&this->actor, play, 40.0f, 100.0f, EXCH_ITEM_NONE);
+        Actor_OfferTalkExchange(&this->actor, play, 50.0f, 100.0f, EXCH_ITEM_NONE);
     }
 
 }

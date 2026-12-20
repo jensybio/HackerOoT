@@ -1613,7 +1613,7 @@ void Camera_HobBeginThirdPerson(Camera* camera) {
     if ((camera->player != NULL) && gHobFirstPersonActive && (camera->mode == CAM_MODE_FIRST_PERSON) &&
         (camera->camId == CAM_ID_MAIN) && (camera->play->activeCamId == CAM_ID_MAIN) &&
         (camera->status == CAM_STAT_ACTIVE) && (camera->player == GET_PLAYER(camera->play))) {
-        sHobExitFrames = gHobSmoothThirdPerson ? CLAMP_MIN(CAM_DEFAULT_ANIM_TIME, 1) : 1;
+        sHobExitFrames = CLAMP_MIN(CAM_DEFAULT_ANIM_TIME, 1);
     }
 }
 

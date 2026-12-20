@@ -70,7 +70,7 @@ extern s32 gHobGameplayWalkingHeadBob;
 extern s32 gHobFirstPersonRequested;
 extern s32 gHobFirstPersonActive;
 extern s32 gHobFirstPersonViewReady;
-extern s32 gHobSmoothThirdPerson;
+extern s32 gHobInteractionRangeBonus;
 extern s16 gHobFirstPersonYaw;
 extern s16 gHobFirstPersonPitch;
 extern s32 gHobThirdPersonAutoCenter;

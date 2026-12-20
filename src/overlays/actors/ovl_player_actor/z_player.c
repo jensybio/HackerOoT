@@ -5516,6 +5516,18 @@ s32 Player_ActionHandler_1(Player* this, PlayState* play) {
             if (this->doorType == PLAYER_DOORTYPE_SLIDING) {
                 SlidingDoorActorBase* slidingDoor = (SlidingDoorActorBase*)doorActor;
 
+                // Shutter travel is relative to Link's starting position. From
+                // extended reach, start inside the native 50-unit door zone.
+                if (gHobFirstPersonActive && (gHobInteractionRangeBonus > 0)) {
+                    Vec3f local;
+
+                    Actor_WorldToActorCoords(doorActor, &local, &this->actor.world.pos);
+                    if (fabsf(local.z) >= 50.0f) {
+                        this->actor.world.pos.x = doorActor->world.pos.x + (doorDirection * 40.0f * sp74);
+                        this->actor.world.pos.z = doorActor->world.pos.z + (doorDirection * 40.0f * sp78);
+                    }
+                }
+
                 this->yaw = slidingDoor->dyna.actor.home.rot.y;
                 if (doorDirection > 0) {
                     this->yaw -= 0x8000;

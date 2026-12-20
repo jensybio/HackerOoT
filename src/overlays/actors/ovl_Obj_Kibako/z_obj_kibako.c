@@ -222,7 +222,7 @@ void ObjKibako_Idle(ObjKibako* this, PlayState* play) {
                 CollisionCheck_SetOC(play, &play->colChkCtx, &this->collider.base);
             }
         }
-        if (this->actor.xzDistToPlayer < 100.0f) {
+        if (this->actor.xzDistToPlayer < Actor_HobInteractionRange(100.0f)) {
             Actor_OfferCarry(&this->actor, play);
         }
     }

@@ -698,6 +698,8 @@ PosRot Actor_GetWorld(Actor* actor);
 PosRot Actor_GetWorldPosShapeRot(Actor* actor);
 s32 Attention_ShouldReleaseLockOn(Actor* actor, struct Player* player, s32 ignoreLeash);
 s32 Actor_TalkOfferAccepted(Actor* actor, struct PlayState* play);
+f32 Actor_HobInteractionRange(f32 baseRange);
+f32 Actor_HobReachableRange(Actor* actor, struct PlayState* play, f32 baseRange, f32 distance);
 s32 Actor_OfferTalkExchange(Actor* actor, struct PlayState* play, f32 xzRange, f32 yRange, u32 exchangeItemId);
 s32 Actor_OfferTalkExchangeEquiCylinder(Actor* actor, struct PlayState* play, f32 radius, u32 exchangeItemId);
 s32 Actor_OfferTalk(Actor* actor, struct PlayState* play, f32 radius);

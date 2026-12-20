@@ -20,6 +20,7 @@
 #include "z_lib.h"
 #include "zelda_arena.h"
 #include "actor.h"
+#include "hob_debug.h"
 #include "audio.h"
 #include "effect.h"
 #include "light.h"
@@ -1768,6 +1769,35 @@ s32 Actor_TalkOfferAccepted(Actor* actor, PlayState* play) {
     return false;
 }
 
+// Only expand horizontal interaction tests. A local prefilter and the final
+// offer each receive their own vanilla limit, never an already boosted value.
+f32 Actor_HobInteractionRange(f32 baseRange) {
+    return gHobFirstPersonActive ? baseRange + gHobInteractionRangeBonus : baseRange;
+}
+
+// Check walls only for the extra reach. Ignore the target's own dynamic
+// collision and stop just short of wall-mounted signs and doors.
+f32 Actor_HobReachableRange(Actor* actor, PlayState* play, f32 baseRange, f32 distance) {
+    f32 range = Actor_HobInteractionRange(baseRange);
+
+    if ((range > baseRange) && (distance >= baseRange) && (distance <= range)) {
+        Vec3f from = GET_PLAYER(play)->actor.world.pos;
+        Vec3f to = actor->world.pos;
+        Vec3f hit;
+        CollisionPoly* poly;
+        s32 bgId;
+
+        from.y += 20.0f;
+        to.y += 20.0f;
+        to.x += Math_SinS(actor->yawTowardsPlayer) * 5.0f;
+        to.z += Math_CosS(actor->yawTowardsPlayer) * 5.0f;
+        if (BgCheck_EntityLineTest2(&play->colCtx, &from, &to, &hit, &poly, true, true, true, false, &bgId, actor)) {
+            return baseRange;
+        }
+    }
+    return range;
+}
+
 /**
  * This function covers offering the ability to talk with the player.
  * Passing an exchangeItemId (see `ExchangeItemID`) allows the player to also use the item to initiate the
@@ -1780,6 +1810,10 @@ s32 Actor_TalkOfferAccepted(Actor* actor, PlayState* play) {
  */
 s32 Actor_OfferTalkExchange(Actor* actor, PlayState* play, f32 xzRange, f32 yRange, u32 exchangeItemId) {
     Player* player = GET_PLAYER(play);
+
+    if (!(actor->flags & ACTOR_FLAG_TALK_OFFER_AUTO_ACCEPTED) && !actor->isLockedOn) {
+        xzRange = Actor_HobReachableRange(actor, play, xzRange, actor->xzDistToPlayer);
+    }
 
     if ((player->actor.flags & ACTOR_FLAG_TALK) || ((exchangeItemId != EXCH_ITEM_NONE) && Player_InCsMode(play)) ||
         (!actor->isLockedOn &&
@@ -1883,6 +1917,11 @@ s32 Actor_OfferGetItem(Actor* actor, PlayState* play, s32 getItemId, f32 xzRange
         if ((((player->heldActor != NULL) || (player->talkActor == actor)) && (getItemId > GI_NONE) &&
              (getItemId < GI_MAX)) ||
             (!(player->stateFlags1 & (PLAYER_STATE1_CARRYING_ACTOR | PLAYER_STATE1_29)))) {
+            // Keep scripted NPC rewards at their authored distance. Carry offers
+            // (including Ruto), chests and loose items still get the bonus.
+            if (!((actor->category == ACTORCAT_NPC) && (getItemId > GI_NONE) && (getItemId < GI_MAX))) {
+                xzRange = Actor_HobReachableRange(actor, play, xzRange, actor->xzDistToPlayer);
+            }
             if ((actor->xzDistToPlayer < xzRange) && (fabsf(actor->yDistToPlayer) < yRange)) {
                 s16 yawDiff = actor->yawTowardsPlayer - player->actor.shape.rot.y;
                 s32 absYawDiff = ABS(yawDiff);

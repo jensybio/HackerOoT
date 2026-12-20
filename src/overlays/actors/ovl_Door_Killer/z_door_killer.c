@@ -450,8 +450,8 @@ void DoorKiller_Wait(DoorKiller* this, PlayState* play) {
         this->actionFunc = DoorKiller_Die;
         SfxSource_PlaySfxAtFixedWorldPos(play, &this->actor.world.pos, 20, NA_SE_EN_KDOOR_BREAK);
     } else if (!Player_InCsMode(play) && (fabsf(playerPosRelToDoor.y) < 20.0f) &&
-               (fabsf(playerPosRelToDoor.x) < 20.0f) && (playerPosRelToDoor.z < 50.0f) &&
-               (playerPosRelToDoor.z > 0.0f)) {
+               (fabsf(playerPosRelToDoor.x) < 20.0f) && (playerPosRelToDoor.z > 0.0f) &&
+               (playerPosRelToDoor.z < Actor_HobReachableRange(&this->actor, play, 50.0f, playerPosRelToDoor.z))) {
         // Set player properties to make the door openable if within range
         angleToFacingPlayer = player->actor.shape.rot.y - this->actor.shape.rot.y;
         if (playerPosRelToDoor.z > 0.0f) {
