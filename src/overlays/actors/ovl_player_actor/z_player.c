@@ -399,6 +399,7 @@ static s32 sHobAutoParallel;
 // NEW: per-update permission, set only by valid player look input.
 static s32 sHobGameplayPitchCanCenter;
 static s32 sHobClimbCanCenter;
+static s32 sHobClimbLookHeld;
 static s32 sHobClimbInputValid;
 #define HOB_QUICK_TURN_TICKS 6
 static s32 sHobQuickTurnPending;
@@ -11298,6 +11299,7 @@ void Player_Init(Actor* thisx, PlayState* play2) {
     gHobGameplayHeadSampleMode = 0;
     gHobGameplayLookOffsetYaw = gHobGameplayLookOffsetPitch = gHobGameplayLookOffsetRoll = 0;
     gHobClimbLookActive = false;
+    sHobClimbLookHeld = false;
     gHobClimbDirection = HOB_CLIMB_DIR_NONE;
     gHobClimbCenterReady = false;
     gHobClimbSwingTimer = -1;
@@ -12108,7 +12110,6 @@ void Player_UpdateCamAndSeqModes(PlayState* play, Player* this) {
         // NEW: recompute actual ownership on every native camera selection.
         if (this == GET_PLAYER(play)) {
             gHobFirstPersonActive = false;
-            gHobFirstPersonViewReady = false;
             gHobGameplayWalkingHeadBob = false;
         }
         // END NEW
@@ -12966,16 +12967,19 @@ static void Player_HobUpdateClimbLook(Player* this, Input* input) {
             gHobClimbDirection = direction;
             gHobClimbSwingTimer = -1;
         }
-        gHobClimbCenterReady = gHobClimbAutoCenter && sHobClimbCanCenter &&
+        // A fresh direction, even the previous one, releases a stationary manual view.
+        if (sHobClimbCanCenter && (direction != HOB_CLIMB_DIR_NONE)) {
+            sHobClimbLookHeld = false;
+        }
+        gHobClimbCenterReady = gHobClimbAutoCenter && sHobClimbCanCenter && !sHobClimbLookHeld &&
                                (gHobClimbDirection != HOB_CLIMB_DIR_NONE);
         if (!gHobClimbCenterReady || !wasReady) {
-            // The camera begins its own countdown on a new direction or
-            // release of the look stick. Movement/rest does not reset it.
             gHobClimbSwingTimer = -1;
         }
         return;
     }
 
+    sHobClimbLookHeld = false;
     gHobClimbDirection = HOB_CLIMB_DIR_NONE;
     gHobClimbCenterReady = false;
     gHobClimbSwingTimer = -1;
@@ -13104,6 +13108,7 @@ static void Player_HobGameplayPerspectiveInput(PlayState* play, Player* this, In
                  : ((input->cur.button & BTN_L) &&
                     (sHobCameraPress & (gHobFirstPersonRequested ? BTN_CDOWN : BTN_CUP)));
     if (toggle) {
+        gHobFirstPersonViewReady = false;
         gHobFirstPersonRequested = !gHobFirstPersonRequested;
         Sfx_PlaySfxCentered(NA_SE_SY_CAMERA_ZOOM_UP);
         if (gHobFirstPersonRequested) {
@@ -13162,6 +13167,9 @@ static void Player_HobGameplayPerspectiveInput(PlayState* play, Player* this, In
             s32 pitch = CLAMP(gHobClimbLookPitch, gHobClimbMinPitchOffset, gHobClimbMaxPitchOffset);
 
             gHobClimbLookPitch = CLAMP(pitch + pitchStep, gHobClimbMinPitchOffset, gHobClimbMaxPitchOffset);
+        }
+        if (yawStep || pitchStep) {
+            sHobClimbLookHeld = true;
         }
         sHobClimbInputValid = true;
         // Check the mount phase before the action can finish it this frame.
@@ -13295,6 +13303,7 @@ void Player_Update(Actor* thisx, PlayState* play) {
         if (!gHobFirstPersonActive) {
             // Camera_Update can release first person after the previous player update.
             gHobClimbLookActive = false;
+            sHobClimbLookHeld = false;
             gHobClimbDirection = HOB_CLIMB_DIR_NONE;
             gHobClimbCenterReady = false;
             gHobClimbSwingTimer = -1;

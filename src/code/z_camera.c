@@ -4688,6 +4688,11 @@ s32 Camera_Subj3(Camera* camera) {
     }
     // END NEW
 
+    // The second Subj3 pass runs after Player_Draw. Keep its result for the
+    // next draw unless this is a fresh transition.
+    if ((camera->camId == CAM_ID_MAIN) && RELOAD_PARAMS(camera)) {
+        gHobFirstPersonViewReady = false;
+    }
     if (camera->play->view.unk_124 == 0) {
         camera->play->view.unk_124 = camera->camId | 0x50;
         return true;
@@ -8395,6 +8400,10 @@ Vec3s Camera_Update(Camera* camera) {
     }
     // END NEW
 
+    if ((camera->camId == CAM_ID_MAIN) && !gHobFirstPersonActive) {
+        gHobFirstPersonViewReady = false;
+    }
+
     if (ENABLE_DEBUG_CAM_UPDATE) {
         PRINTF("camera: in %x\n", camera);
     }
@@ -8505,6 +8514,7 @@ Vec3s Camera_Update(Camera* camera) {
          (camera->mode != CAM_MODE_FIRST_PERSON) || (sOOBTimer >= 200) ||
          (sCameraSettings[camera->setting].cameraModes[camera->mode].funcIdx != CAM_FUNC_SUBJ3))) {
         gHobFirstPersonActive = false;
+        gHobFirstPersonViewReady = false;
     }
     // END NEW
     // Check the final setting/mode after any scene or background camera requests.

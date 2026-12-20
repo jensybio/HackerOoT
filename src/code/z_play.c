@@ -1218,7 +1218,7 @@ void HobDebug_Draw(GfxPrint* printer) {
             GfxPrint_SetPos(printer, 2, 17);
             GfxPrint_Printf(printer, "Third Person");
             GfxPrint_SetPos(printer, 2, 25);
-            GfxPrint_Printf(printer, "Gameplay v3.3.8");
+            GfxPrint_Printf(printer, "Gameplay v3.3.9");
 
             for (i = 0; i < HOB_LOCOMOTION_ROW_COUNT; i++) {
                 s32 value = *sHobLocomotionRows[i].value;
