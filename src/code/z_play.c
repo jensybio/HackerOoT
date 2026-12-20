@@ -668,6 +668,7 @@ s32 gHobFirstPersonViewReady = false;
 s16 gHobFirstPersonYaw;
 s16 gHobFirstPersonPitch;
 s32 gHobThirdPersonAutoCenter = false;
+s32 gHobSmoothThirdPerson = false;
 // NEW: separate skeletal sample and camera-only blended offsets.
 s32 gHobGameplayHeadMode;
 s32 gHobGameplayHeadCalibrated;
@@ -754,6 +755,7 @@ static const struct {
     { "Natural Head Roll (tilt)", &gHobLocomotionHeadRoll, 11, false },
     { "Walking Head Bob", &gHobWalkingHeadBob, 14, false },
     { "Climbing Head Motion", &gHobClimbHeadBob, 15, false },
+    { "3P Camera Transition", &gHobSmoothThirdPerson, 16, true },
     { "3P Auto-Center", &gHobThirdPersonAutoCenter, 18, true },
 };
 // END NEW
@@ -1218,7 +1220,7 @@ void HobDebug_Draw(GfxPrint* printer) {
             GfxPrint_SetPos(printer, 2, 17);
             GfxPrint_Printf(printer, "Third Person");
             GfxPrint_SetPos(printer, 2, 25);
-            GfxPrint_Printf(printer, "Gameplay v3.3.10.3");
+            GfxPrint_Printf(printer, "Gameplay v3.3.11");
 
             for (i = 0; i < HOB_LOCOMOTION_ROW_COUNT; i++) {
                 s32 value = *sHobLocomotionRows[i].value;
@@ -1230,6 +1232,11 @@ void HobDebug_Draw(GfxPrint* printer) {
                 }
                 GfxPrint_SetPos(printer, 2, sHobLocomotionRows[i].y);
                 GfxPrint_Printf(printer, "%s %s", i == sHobLocomotionRow ? ">" : " ", sHobLocomotionRows[i].label);
+                if (sHobLocomotionRows[i].value == &gHobSmoothThirdPerson) {
+                    GfxPrint_SetPos(printer, 32, sHobLocomotionRows[i].y);
+                    GfxPrint_Printf(printer, "%s", value ? "Smooth" : "Instant");
+                    continue;
+                }
                 GfxPrint_SetPos(printer, 35, sHobLocomotionRows[i].y);
                 if (sHobLocomotionRows[i].isToggle) {
                     GfxPrint_Printf(printer, "%s", value ? "ON" : "OFF");

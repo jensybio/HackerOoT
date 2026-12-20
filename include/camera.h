@@ -1663,6 +1663,7 @@ s32 Camera_RequestMode(Camera* camera, s16 mode);
 s32 Camera_CheckValidMode(Camera* camera, s16 mode);
 // NEW
 s32 Camera_HobSupportsGameplayFirstPerson(Camera* camera);
+void Camera_HobBeginThirdPerson(Camera* camera);
 // END NEW
 s32 Camera_RequestSetting(Camera* camera, s16 setting);
 s32 Camera_RequestBgCam(Camera* camera, s32 requestedBgCamIndex);

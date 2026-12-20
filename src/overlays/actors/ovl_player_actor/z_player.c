@@ -5357,6 +5357,7 @@ s32 Player_HandleExitsAndVoids(PlayState* play, Player* this, CollisionPoly* pol
                 ((sp34 < 100) || (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND))) {
 
                 if (temp == FLOOR_TYPE_11) {
+                    Camera_HobBeginThirdPerson(Play_GetCamera(play, CAM_ID_MAIN));
                     Sfx_PlaySfxCentered2(NA_SE_OC_SECRET_HOLE_OUT);
                     func_800F6964(5);
                     gSaveContext.seqId = (u8)NA_BGM_DISABLED;
@@ -5611,6 +5612,7 @@ s32 Player_ActionHandler_1(Player* this, PlayState* play) {
                 // If the door actor is not DoorKiller
                 if (this->doorType != PLAYER_DOORTYPE_FAKE) {
                     // The door actor is EnDoor
+                    Camera_HobBeginThirdPerson(Play_GetCamera(play, CAM_ID_MAIN));
 
                     this->stateFlags1 |= PLAYER_STATE1_29;
                     Actor_DisableLens(play);

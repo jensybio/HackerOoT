@@ -1605,6 +1605,54 @@ s32 Camera_Noop(Camera* camera) {
     return true;
 }
 
+// Only the two player actions that inherit the first-person eye opt in.
+// Sample ownership before the native setting change clears first person.
+static s32 sHobExitFrames;
+
+void Camera_HobBeginThirdPerson(Camera* camera) {
+    if ((camera->player != NULL) && gHobFirstPersonActive && (camera->mode == CAM_MODE_FIRST_PERSON) &&
+        (camera->camId == CAM_ID_MAIN) && (camera->play->activeCamId == CAM_ID_MAIN) &&
+        (camera->status == CAM_STAT_ACTIVE) && (camera->player == GET_PLAYER(camera->play))) {
+        sHobExitFrames = gHobSmoothThirdPerson ? CLAMP_MIN(CAM_DEFAULT_ANIM_TIME, 1) : 1;
+    }
+}
+
+// Run before the native camera function, including the door's initial hold.
+// Never take over its second shot or advance the native timers ourselves.
+static void Camera_HobUpdateThirdPerson(Camera* camera) {
+    VecGeo offset;
+    Vec3f target;
+    f32 step;
+
+    if ((camera->setting == CAM_SET_DOORC) || (camera->setting == CAM_SET_DOOR0)) {
+        if ((camera->animState > 1) || (camera->paramData.doorParams.timer1 <= 1)) {
+            sHobExitFrames = 0;
+            return;
+        }
+    } else if (camera->setting != CAM_SET_SCENE_TRANSITION) {
+        sHobExitFrames = 0;
+        return;
+    }
+
+    // Use Camera_InitDataUsingPlayer's entrance pose without resetting the
+    // scene, interface, camera mode or the player's first-person preference.
+    camera->at = camera->playerPosRot.pos;
+    camera->at.y += Player_GetHeight(camera->player);
+    offset.r = 180.0f;
+    offset.pitch = 0x71C;
+    offset.yaw = camera->playerPosRot.rot.y - 0x7FFF;
+    target = Camera_AddVecGeoToVec3f(&camera->at, &offset);
+
+    step = 1.0f / sHobExitFrames;
+    Camera_LERPCeilVec3f(&target, &camera->eye, step, step, 0.01f);
+    Camera_BGCheck(camera, &camera->at, &camera->eye);
+    camera->eyeNext = camera->eye;
+    camera->dist = OLib_Vec3fDist(&camera->at, &camera->eye);
+    Math_Vec3f_Diff(&camera->at, &camera->playerPosRot.pos, &camera->playerToAtOffset);
+    camera->roll = 0;
+    sHobExitFrames--;
+}
+
 // Hero of Blocks: manual orbit is local to the ordinary main camera.
 // Keep the desired angles independent of collision-adjusted eye position.
 static s32 sHobThirdPersonAllowed;
@@ -7926,6 +7974,9 @@ void Camera_InitDataUsingPlayer(Camera* camera, Player* player) {
     f32 playerToAtOffsetY;
     Vec3f* at = &camera->at;
 
+    if (camera->camId == CAM_ID_MAIN) {
+        sHobExitFrames = 0;
+    }
     playerPosRot = Actor_GetWorldPosShapeRot(&player->actor);
     playerToAtOffsetY = Player_GetHeight(player);
     camera->player = player;
@@ -8386,6 +8437,12 @@ Vec3s Camera_Update(Camera* camera) {
 
     player = camera->play->cameraPtrs[CAM_ID_MAIN]->player;
 
+    if ((camera->camId == CAM_ID_MAIN) && ((camera->status != CAM_STAT_ACTIVE) ||
+        (camera->play->activeCamId != CAM_ID_MAIN) || (camera->player == NULL) ||
+        (camera->play->csCtx.state != CS_STATE_IDLE))) {
+        sHobExitFrames = 0;
+    }
+
     // Clear ownership even on Camera_Update's early-return paths.
     if ((camera->camId == CAM_ID_MAIN) && (!hobOrbitUnlocked || !Camera_HobCanOrbit(camera))) {
         sHobThirdPersonOrbitActive = false;
@@ -8523,6 +8580,9 @@ Vec3s Camera_Update(Camera* camera) {
         sHobThirdPersonOrbitActive = false;
     }
     if (sOOBTimer < 200) {
+        if ((camera->camId == CAM_ID_MAIN) && (sHobExitFrames > 0)) {
+            Camera_HobUpdateThirdPerson(camera);
+        }
         sCameraFunctions[sCameraSettings[camera->setting].cameraModes[camera->mode].funcIdx](camera);
     } else if (camera->player != NULL) {
         eyeAtAngle = OLib_Vec3fDiffToVecGeo(&camera->at, &camera->eye);
