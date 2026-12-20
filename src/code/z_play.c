@@ -664,6 +664,7 @@ s32 gHobFirstPersonHeadVisible = false;
 s32 gHobGameplayWalkingHeadBob = false;
 s32 gHobFirstPersonRequested = false;
 s32 gHobFirstPersonActive = false;
+s32 gHobFirstPersonViewReady = false;
 s16 gHobFirstPersonYaw;
 s16 gHobFirstPersonPitch;
 s32 gHobThirdPersonAutoCenter = false;
@@ -728,7 +729,6 @@ static const char* sHobDebugNames[] = {
     "Free Flight",
     "Animation Viewer",
     "Music Viewer",
-    "Reset Aesthetics",
 
     // NEW
     "Controller Scheme",
@@ -749,23 +749,14 @@ static const struct {
     s32 y;
     s32 isToggle;
 } sHobLocomotionRows[] = {
-    { "Natural Head Bob (position)", &gHobLocomotionHeadBob, 7, false },
-    { "Natural Head Look (pitch, yaw)", &gHobLocomotionHeadLook, 8, false },
-    { "Natural Head Roll (tilt)", &gHobLocomotionHeadRoll, 9, false },
-    { "Walking Head Bob", &gHobWalkingHeadBob, 12, false },
-    { "Climbing Head Motion", &gHobClimbHeadBob, 13, false },
-    { "3P Auto-Center", &gHobThirdPersonAutoCenter, 16, true },
+    { "Natural Head Bob (position)", &gHobLocomotionHeadBob, 9, false },
+    { "Natural Head Look (pitch, yaw)", &gHobLocomotionHeadLook, 10, false },
+    { "Natural Head Roll (tilt)", &gHobLocomotionHeadRoll, 11, false },
+    { "Walking Head Bob", &gHobWalkingHeadBob, 14, false },
+    { "Climbing Head Motion", &gHobClimbHeadBob, 15, false },
+    { "3P Auto-Center", &gHobThirdPersonAutoCenter, 18, true },
 };
 // END NEW
-
-static const char* sHobResetAestheticsNames[] = {
-    "Original",
-    "Magic Vortex",
-    "Magic Coating",
-    "Magic Orb",
-    "Orb + Vortex",
-    "Orb + Coating",
-};
 
 static const char* sHobMusicNames[] = {
     "Enemy Battle",
@@ -1004,28 +995,6 @@ static void HobDebug_Update(PlayState* play) {
                               BTN_A | BTN_B;
             break;
 
-        case HOB_DEBUG_RESET_AESTHETICS:
-            if (input->press.button & BTN_DLEFT) {
-                gHobResetAesthetics =
-                    (gHobResetAesthetics + HOB_RESET_AESTHETICS_COUNT - 1)
-                    % HOB_RESET_AESTHETICS_COUNT;
-            }
-
-            if (input->press.button & BTN_DRIGHT) {
-                gHobResetAesthetics =
-                    (gHobResetAesthetics + 1)
-                    % HOB_RESET_AESTHETICS_COUNT;
-            }
-
-            if (input->press.button & (BTN_A | BTN_B)) {
-                gHobDebugMode = HOB_DEBUG_MENU;
-            }
-
-            consumedButtons = BTN_DUP | BTN_DDOWN |
-                              BTN_DLEFT | BTN_DRIGHT |
-                              BTN_A | BTN_B;
-            break;
-
         // NEW
         case HOB_DEBUG_CONTROLLER_SCHEME:
             if (input->press.button & BTN_DLEFT) {
@@ -1224,21 +1193,6 @@ void HobDebug_Draw(GfxPrint* printer) {
             GfxPrint_Printf(printer, "Animation Viewer");
             break;
 
-        case HOB_DEBUG_RESET_AESTHETICS:
-            GfxPrint_SetPos(printer, 3, 8);
-            GfxPrint_SetColor(printer, 100, 220, 255, 255);
-            GfxPrint_Printf(printer, "Reset Aesthetics");
-
-            GfxPrint_SetPos(printer, 3, 10);
-            GfxPrint_SetColor(printer, 255, 220, 80, 255);
-            GfxPrint_Printf(printer, "< %s >", sHobResetAestheticsNames[gHobResetAesthetics]);
-
-            GfxPrint_SetPos(printer, 3, 12);
-            GfxPrint_SetColor(printer, 255, 255, 255, 255);
-            GfxPrint_Printf(printer, "SFX: %s",
-                            gHobResetAesthetics == HOB_RESET_ORIGINAL ? "None" : "Magic Wind Warp");
-            break;
-
         // NEW
         case HOB_DEBUG_CONTROLLER_SCHEME:
             GfxPrint_SetPos(printer, 3, 8);
@@ -1257,14 +1211,14 @@ void HobDebug_Draw(GfxPrint* printer) {
             GfxPrint_SetColor(printer, 100, 220, 255, 255);
             GfxPrint_SetPos(printer, 2, 4);
             GfxPrint_Printf(printer, "First Person Mode Settings");
-            GfxPrint_SetPos(printer, 2, 6);
+            GfxPrint_SetPos(printer, 2, 8);
             GfxPrint_Printf(printer, "Natural Head Movement (Camera)");
-            GfxPrint_SetPos(printer, 2, 11);
+            GfxPrint_SetPos(printer, 2, 13);
             GfxPrint_Printf(printer, "Specific Case Tuning");
-            GfxPrint_SetPos(printer, 2, 15);
+            GfxPrint_SetPos(printer, 2, 17);
             GfxPrint_Printf(printer, "Third Person");
-            GfxPrint_SetPos(printer, 2, 23);
-            GfxPrint_Printf(printer, "Gameplay v3.3.7");
+            GfxPrint_SetPos(printer, 2, 25);
+            GfxPrint_Printf(printer, "Gameplay v3.3.8");
 
             for (i = 0; i < HOB_LOCOMOTION_ROW_COUNT; i++) {
                 s32 value = *sHobLocomotionRows[i].value;

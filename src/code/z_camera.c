@@ -4740,6 +4740,11 @@ s32 Camera_Subj3(Camera* camera) {
     tGeo.r = rwData->r;
     tGeo.yaw = rwData->yaw;
     tGeo.pitch = rwData->pitch;
+    // Sample before decrement: the last transition frame still uses the interpolated eye.
+    if (camera->camId == CAM_ID_MAIN) {
+        gHobFirstPersonViewReady = gHobFirstPersonActive && (camera->mode == CAM_MODE_FIRST_PERSON) &&
+                                   (rwData->animTimer == 0);
+    }
     if (rwData->animTimer != 0) {
         temp_f0_3 = (1.0f / rwData->animTimer);
         at->x = F32_LERPIMP(at->x, sp98.x, temp_f0_3);

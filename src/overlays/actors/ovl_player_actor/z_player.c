@@ -11290,6 +11290,7 @@ void Player_Init(Actor* thisx, PlayState* play2) {
     gHobNeutralEyeValid = 0;
     // NEW: keep the requested perspective across scene loads.
     gHobFirstPersonActive = false;
+    gHobFirstPersonViewReady = false;
     gHobGameplayWalkingHeadBob = false;
     // NEW: never carry a previous scene's head calibration or visual offset.
     gHobGameplayHeadMode = 0;
@@ -12107,6 +12108,7 @@ void Player_UpdateCamAndSeqModes(PlayState* play, Player* this) {
         // NEW: recompute actual ownership on every native camera selection.
         if (this == GET_PLAYER(play)) {
             gHobFirstPersonActive = false;
+            gHobFirstPersonViewReady = false;
             gHobGameplayWalkingHeadBob = false;
         }
         // END NEW
@@ -13674,12 +13676,10 @@ void Player_Draw(Actor* thisx, PlayState* play2) {
 
         if ((this == GET_PLAYER(play)) && gHobFirstPersonActive &&
             (play->activeCamId == CAM_ID_MAIN) && (GET_ACTIVE_CAM(play)->mode == CAM_MODE_FIRST_PERSON)) {
-            // NEW: keep the ordinary full model when both visibility options
-            // are enabled; otherwise reuse the existing headless/hidden paths.
-            // Native aiming below remains untouched.
+            // Keep the head during the approach. Native aiming below remains untouched.
             if (!gHobFirstPersonBodyVisible) {
                 overrideLimbDraw = Player_OverrideLimbDrawGameplayFirstPerson;
-            } else if (!gHobFirstPersonHeadVisible) {
+            } else if (gHobFirstPersonViewReady && !gHobFirstPersonHeadVisible) {
                 overrideLimbDraw = Player_OverrideLimbDrawGameplayEmbodied;
             }
         } else if (this->unk_6AD != 0) {

@@ -10,7 +10,6 @@ typedef enum {
     HOB_DEBUG_FREE_FLIGHT,
     HOB_DEBUG_ANIMATION,
     HOB_DEBUG_MUSIC,
-    HOB_DEBUG_RESET_AESTHETICS,
 
     // NEW
     HOB_DEBUG_CONTROLLER_SCHEME,
@@ -70,6 +69,7 @@ extern s32 gHobFirstPersonHeadVisible;
 extern s32 gHobGameplayWalkingHeadBob;
 extern s32 gHobFirstPersonRequested;
 extern s32 gHobFirstPersonActive;
+extern s32 gHobFirstPersonViewReady;
 extern s16 gHobFirstPersonYaw;
 extern s16 gHobFirstPersonPitch;
 extern s32 gHobThirdPersonAutoCenter;
