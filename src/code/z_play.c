@@ -687,8 +687,8 @@ s32 gHobClimbLookActive;
 HobClimbDirection gHobClimbDirection = HOB_CLIMB_DIR_NONE;
 s32 gHobClimbCenterReady;
 s32 gHobClimbSwingTimer = -1;
-s16 gHobClimbMinPitchOffset = -HOB_CLIMB_PITCH_UP;
-s16 gHobClimbMaxPitchOffset = HOB_CLIMB_PITCH_FRONT;
+s16 gHobClimbAnimatedPitch;
+s16 gHobClimbVisiblePitch;
 s16 gHobClimbLookYaw;
 s16 gHobClimbLookPitch;
 // END NEW
@@ -1218,7 +1218,7 @@ void HobDebug_Draw(GfxPrint* printer) {
             GfxPrint_SetPos(printer, 2, 17);
             GfxPrint_Printf(printer, "Third Person");
             GfxPrint_SetPos(printer, 2, 25);
-            GfxPrint_Printf(printer, "Gameplay v3.3.10.2");
+            GfxPrint_Printf(printer, "Gameplay v3.3.10.3");
 
             for (i = 0; i < HOB_LOCOMOTION_ROW_COUNT; i++) {
                 s32 value = *sHobLocomotionRows[i].value;

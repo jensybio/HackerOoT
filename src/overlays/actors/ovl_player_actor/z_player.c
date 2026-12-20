@@ -11303,8 +11303,7 @@ void Player_Init(Actor* thisx, PlayState* play2) {
     gHobClimbDirection = HOB_CLIMB_DIR_NONE;
     gHobClimbCenterReady = false;
     gHobClimbSwingTimer = -1;
-    gHobClimbMinPitchOffset = -HOB_CLIMB_PITCH_UP;
-    gHobClimbMaxPitchOffset = HOB_CLIMB_PITCH_FRONT;
+    gHobClimbAnimatedPitch = gHobClimbVisiblePitch = 0;
     gHobClimbLookYaw = gHobClimbLookPitch = 0;
     sHobQuickTurnPending = false;
     sHobQuickTurnTicks = 0;
@@ -12983,8 +12982,7 @@ static void Player_HobUpdateClimbLook(Player* this, Input* input) {
     gHobClimbDirection = HOB_CLIMB_DIR_NONE;
     gHobClimbCenterReady = false;
     gHobClimbSwingTimer = -1;
-    gHobClimbMinPitchOffset = -HOB_CLIMB_PITCH_UP;
-    gHobClimbMaxPitchOffset = HOB_CLIMB_PITCH_FRONT;
+    gHobClimbAnimatedPitch = gHobClimbVisiblePitch = 0;
     if ((gHobClimbLookYaw == 0) && (gHobClimbLookPitch == 0)) {
         return;
     }
@@ -13093,6 +13091,36 @@ static f32 Player_HobNativeAimStep(s32 stick) {
     return (stick < 0) ? step : -step;
 }
 
+// Begin at the last visible angle so reversing the stick never has to
+// unwind input beyond the boundary. Positive pitch looks down.
+static void Player_HobStepClimbLook(s32 yawStep, s32 pitchStep) {
+    s32 yaw = gHobClimbLookYaw + yawStep;
+    s32 pitch = gHobClimbVisiblePitch + pitchStep;
+
+    if (pitch > 0) {
+        // Project both axes onto the lower half-ellipse. At full side
+        // look a downward step must also pull yaw away from the pole.
+        f32 x = (f32)yaw / HOB_CLIMB_YAW_MAX;
+        f32 y = (f32)pitch / HOB_CLIMB_PITCH_FRONT;
+        f32 radiusSq = SQ(x) + SQ(y);
+
+        if (radiusSq > 1.0f) {
+            f32 scale = 1.0f / sqrtf(radiusSq);
+
+            yaw = (s32)(yaw * scale);
+            pitch = (s32)(pitch * scale);
+        }
+        // Even a one-unit pitch step needs room despite float rounding.
+        yaw = CLAMP(yaw, 1 - HOB_CLIMB_YAW_MAX, HOB_CLIMB_YAW_MAX - 1);
+    } else {
+        yaw = CLAMP(yaw, -HOB_CLIMB_YAW_MAX, HOB_CLIMB_YAW_MAX);
+        pitch = CLAMP_MIN(pitch, -0x3F00);
+    }
+
+    gHobClimbLookYaw = yaw;
+    gHobClimbLookPitch = pitch - gHobClimbAnimatedPitch;
+}
+
 // NEW: independent camera controls with animation ownership.
 // This intentionally leaves movement, Z-targeting and item inputs to vanilla.
 static void Player_HobGameplayPerspectiveInput(PlayState* play, Player* this, Input* input) {
@@ -13172,13 +13200,8 @@ static void Player_HobGameplayPerspectiveInput(PlayState* play, Player* this, In
     // The right stick adds to the animated gaze. Camera_Subj3 limits the
     // final downward angle after applying this frame's head animation.
     if (climbing) {
-        gHobClimbLookYaw = CLAMP((s32)gHobClimbLookYaw + yawStep, -HOB_CLIMB_YAW_MAX, HOB_CLIMB_YAW_MAX);
         if (yawStep || pitchStep) {
-            // Resume from the visible limit when reversing the stick. A
-            // passing head tilt alone must not recenter the stored offset.
-            s32 pitch = CLAMP(gHobClimbLookPitch, gHobClimbMinPitchOffset, gHobClimbMaxPitchOffset);
-
-            gHobClimbLookPitch = CLAMP(pitch + pitchStep, gHobClimbMinPitchOffset, gHobClimbMaxPitchOffset);
+            Player_HobStepClimbLook(yawStep, pitchStep);
             sHobClimbLookHeld = true;
         }
         sHobClimbInputValid = true;
@@ -13317,8 +13340,7 @@ void Player_Update(Actor* thisx, PlayState* play) {
             gHobClimbDirection = HOB_CLIMB_DIR_NONE;
             gHobClimbCenterReady = false;
             gHobClimbSwingTimer = -1;
-            gHobClimbMinPitchOffset = -HOB_CLIMB_PITCH_UP;
-            gHobClimbMaxPitchOffset = HOB_CLIMB_PITCH_FRONT;
+            gHobClimbAnimatedPitch = gHobClimbVisiblePitch = 0;
             gHobClimbLookYaw = gHobClimbLookPitch = 0;
         }
         // END NEW

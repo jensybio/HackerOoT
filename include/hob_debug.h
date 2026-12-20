@@ -107,8 +107,9 @@ extern s32 gHobClimbLookActive;
 extern HobClimbDirection gHobClimbDirection;
 extern s32 gHobClimbCenterReady;
 extern s32 gHobClimbSwingTimer;
-extern s16 gHobClimbMinPitchOffset;
-extern s16 gHobClimbMaxPitchOffset;
+// Last camera sample, before and after the climb look offset and limits.
+extern s16 gHobClimbAnimatedPitch;
+extern s16 gHobClimbVisiblePitch;
 extern s16 gHobClimbLookYaw;
 extern s16 gHobClimbLookPitch;
 // END NEW
