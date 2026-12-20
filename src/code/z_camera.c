@@ -4498,6 +4498,33 @@ static s16 Camera_HobClimbLerp(s16 target, s16 cur, f32 scale) {
     return cur + step;
 }
 
+// Only round the lower corners. Interpolate the down limits at 30, 45,
+// 60, 75, 90 and 105 degrees with shared slopes (degrees per segment).
+static s32 Camera_HobClimbDownLimit(s32 yaw) {
+    static const f32 down[] = { 80.0f, 74.0f, 62.0f, 50.0f, 43.0f, 40.0f };
+    static const f32 slope[] = { 0.0f, -8.0f, -12.0f, -9.0f, -4.0f, 0.0f };
+    f32 segment = (yaw < 0 ? -yaw : yaw) * (360.0f / (65536.0f * 15.0f)) - 2.0f;
+    s32 i;
+    f32 t;
+    f32 delta;
+    f32 pitch;
+
+    if (segment <= 0.0f) {
+        return HOB_CLIMB_PITCH_FRONT;
+    }
+    if (segment >= 5.0f) {
+        return HOB_CLIMB_PITCH_FRONT / 2;
+    }
+
+    // Cubic Hermite interpolation with flat ends and no overshoot.
+    i = (s32)segment;
+    t = segment - i;
+    delta = down[i + 1] - down[i];
+    pitch = down[i] + t * (slope[i] + t * (3.0f * delta - 2.0f * slope[i] - slope[i + 1] +
+                                           t * (slope[i] + slope[i + 1] - 2.0f * delta)));
+    return (s32)(pitch * (65536.0f / 360.0f) + 0.5f);
+}
+
 static void Camera_HobUpdateClimbCenter(s16 animatedPitch) {
     CameraModeValue* normalValues = sSetNormal0ModeNormalData;
     s16 yaw = 0;
@@ -4627,8 +4654,8 @@ s32 Camera_Subj3(Camera* camera) {
 
             Camera_HobUpdateClimbCenter(sp60.rot.x);
 
-            // Independent limits like mounted aiming. Keep full vertical travel at either yaw limit.
-            maxPitch = HOB_CLIMB_PITCH_FRONT;
+            // Keep yaw independent and clip only downward pitch after head motion.
+            maxPitch = Camera_HobClimbDownLimit(gHobClimbLookYaw);
             gHobClimbMinPitchOffset = minPitch - sp60.rot.x;
             gHobClimbMaxPitchOffset = maxPitch - sp60.rot.x;
             headBob *= gHobClimbHeadBob * 0.01f;

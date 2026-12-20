@@ -13086,12 +13086,20 @@ cancel:
 }
 // END NEW
 
+// Use the existing non-inverted free-look direction for both analog response profiles.
+static f32 Player_HobNativeAimStep(s32 stick) {
+    f32 step = (1.0f - Math_CosS(stick * 200)) * 1500.0f;
+
+    return (stick < 0) ? step : -step;
+}
+
 // NEW: independent camera controls with animation ownership.
 // This intentionally leaves movement, Z-targeting and item inputs to vanilla.
 static void Player_HobGameplayPerspectiveInput(PlayState* play, Player* this, Input* input) {
     s32 toggle;
     s32 pitchStep;
     s32 yawStep;
+    s32 climbing;
 
     if (!gHobGameplayPerspective || !HobInput_UsesDpadItems()) {
         gHobFirstPersonRequested = false;
@@ -13123,7 +13131,11 @@ static void Player_HobGameplayPerspectiveInput(PlayState* play, Player* this, In
     if (!gHobFirstPersonRequested || !gHobFirstPersonActive) {
         return;
     }
-    if (sHobAnalogAvailable) {
+    climbing = Player_HobIsClimbing(this);
+    if (sHobAnalogAvailable && climbing) {
+        yawStep = (s32)Player_HobNativeAimStep(sHobAnalogX);
+        pitchStep = (s32)Player_HobNativeAimStep(sHobAnalogY);
+    } else if (sHobAnalogAvailable) {
         yawStep = sHobAnalogX * -16;
         pitchStep = sHobAnalogY * -16;
     } else {
@@ -13159,16 +13171,14 @@ static void Player_HobGameplayPerspectiveInput(PlayState* play, Player* this, In
 
     // The right stick adds to the animated gaze. Camera_Subj3 limits the
     // final downward angle after applying this frame's head animation.
-    if (Player_HobIsClimbing(this)) {
+    if (climbing) {
         gHobClimbLookYaw = CLAMP((s32)gHobClimbLookYaw + yawStep, -HOB_CLIMB_YAW_MAX, HOB_CLIMB_YAW_MAX);
-        if (pitchStep != 0) {
+        if (yawStep || pitchStep) {
             // Resume from the visible limit when reversing the stick. A
             // passing head tilt alone must not recenter the stored offset.
             s32 pitch = CLAMP(gHobClimbLookPitch, gHobClimbMinPitchOffset, gHobClimbMaxPitchOffset);
 
             gHobClimbLookPitch = CLAMP(pitch + pitchStep, gHobClimbMinPitchOffset, gHobClimbMaxPitchOffset);
-        }
-        if (yawStep || pitchStep) {
             sHobClimbLookHeld = true;
         }
         sHobClimbInputValid = true;
@@ -13829,13 +13839,6 @@ static void Player_HobApplyLook(Player* this, s32 weaponAim, s32 pitchStep, s32 
 }
 
 // Vanilla's relative aiming response (func_8084ABD8), before angle integration.
-// Use the existing non-inverted free-look direction for both analog response profiles.
-static f32 Player_HobNativeAimStep(s32 stick) {
-    f32 step = (1.0f - Math_CosS(stick * 200)) * 1500.0f;
-
-    return (stick < 0) ? step : -step;
-}
-
 // Analog response profiles share the same camera state and angle constraints.
 static void Player_HobUpdateAnalogLook(Player* this, s32 weaponAim) {
     f32 x = sHobAnalogX / HOB_ANALOG_STICK_MAX;
