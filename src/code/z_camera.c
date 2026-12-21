@@ -4832,6 +4832,12 @@ s32 Camera_Subj3(Camera* camera) {
         (camera->mode == CAM_MODE_FIRST_PERSON) && (camera->player == GET_PLAYER(camera->play)) &&
         (camera->player->unk_6AD == 0)) {
         Camera_HobApplyAimPlacement(roData, playerHeight);
+        // Subj3 slot 8 holds the interface flags. Follow the current aim
+        // sample only; the engine animates the bars independently of the eye.
+        if (sHobAimProfiles[0] != NULL) {
+            roData->interfaceField = (roData->interfaceField & ~CAM_LETTERBOX_MASK) |
+                                     (sHobAimProfiles[0][8].val & CAM_LETTERBOX_MASK);
+        }
     }
     sp84.r = roData->eyeNextDist;
     sp84.yaw = sp60.rot.y - 0x7FFF;
