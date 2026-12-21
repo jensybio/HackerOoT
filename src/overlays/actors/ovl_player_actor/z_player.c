@@ -12073,6 +12073,23 @@ static s32 Player_HobCanUseGameplayPerspective(PlayState* play, Player* this) {
            (R_SCENE_CAM_TYPE != SCENE_CAM_TYPE_FIXED_TOGGLE_VIEWPOINT);
 }
 
+// Only surface swimming uses the ground-style facing lock. Dive, resurfacing,
+// knockback and ledge transitions have their own animation and yaw handling.
+static s32 Player_HobSwimLocomotion(Player* this) {
+    return (this->stateFlags1 & PLAYER_STATE1_27) && !(this->stateFlags1 & PLAYER_STATE1_10) &&
+           !(this->stateFlags2 & PLAYER_STATE2_10) && (this->currentBoots != PLAYER_BOOTS_IRON) &&
+           ((this->actionFunc == Player_Action_8084D610) || (this->actionFunc == Player_Action_8084D84C) ||
+            (this->actionFunc == Player_Action_8084DAB4));
+}
+
+// Check again after the action, which can start a dive or climb in this frame.
+static s32 Player_HobParallelLocomotion(Player* this) {
+    if (this->stateFlags1 & PLAYER_STATE1_27) {
+        return Player_HobSwimLocomotion(this);
+    }
+    return (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) && Player_HobGroundLocomotion(this);
+}
+
 // NEW: borrow only the vanilla Parallel locomotion flag during the action
 // update. Native Z targeting runs first and retains priority. No synthetic
 // input, target timer, lock-on actor, letterbox or camera-mode request.
@@ -12081,15 +12098,14 @@ static void Player_HobBeginAutoParallel(PlayState* play, Player* this) {
         !Player_HobCanUseGameplayPerspective(play, this) ||
         !Camera_HobSupportsGameplayFirstPerson(Play_GetCamera(play, CAM_ID_MAIN)) ||
         (Play_GetCamera(play, CAM_ID_MAIN)->stateFlags & CAM_STATE_LOCK_MODE) ||
-        (gHobDebugMode != HOB_DEBUG_NONE) || (this->focusActor != NULL) ||
-        (this->autoLockOnActor != NULL) || (this->actor.parent != NULL) ||
+        (this->focusActor != NULL) || (this->autoLockOnActor != NULL) || (this->actor.parent != NULL) ||
         (sControlInput->cur.button & BTN_Z) ||
         (this->stateFlags1 & (PLAYER_STATE1_PARALLEL | PLAYER_STATE1_FRIENDLY_ACTOR_FOCUS |
                               PLAYER_STATE1_LOCK_ON_FORCED_TO_RELEASE | PLAYER_STATE1_HOSTILE_LOCK_ON |
-                              PLAYER_STATE1_23 | PLAYER_STATE1_27 | PLAYER_STATE1_29 |
+                              PLAYER_STATE1_23 | PLAYER_STATE1_29 |
                               PLAYER_STATE1_13 | PLAYER_STATE1_14 | PLAYER_STATE1_18 |
                               PLAYER_STATE1_19 | PLAYER_STATE1_21)) ||
-        !(this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) || !Player_HobGroundLocomotion(this)) {
+        !Player_HobParallelLocomotion(this)) {
         return;
     }
 
@@ -12832,8 +12848,7 @@ void Player_UpdateCommon(Player* this, PlayState* play, Input* input) {
 
         // NEW: do not let normal shape-yaw follow the travel direction
         // after removing the scoped flag. Special actions retain vanilla.
-        if (hobAutoParallelThisFrame && Player_HobGroundLocomotion(this) &&
-            (this->focusActor == NULL) && (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) &&
+        if (hobAutoParallelThisFrame && Player_HobParallelLocomotion(this) && (this->focusActor == NULL) &&
             !(this->stateFlags2 & PLAYER_STATE2_6)) {
             this->unk_87C = this->parallelYaw - this->actor.shape.rot.y;
             this->actor.shape.rot.y = this->parallelYaw;

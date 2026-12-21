@@ -1798,65 +1798,31 @@ f32 Actor_HobReachableRange(Actor* actor, PlayState* play, f32 baseRange, f32 di
     return range;
 }
 
-const char* gHobDoorCheck = "none";
-s32 gHobDoorDistance;
-s32 gHobDoorRange;
-
 // Check the path to the native opening position, not through the doorway.
 s32 Actor_HobDoorInRange(Actor* door, PlayState* play, f32 forward, f32 startDistance, s32 aligned) {
-    static u32 lastFrame;
-    static f32 nearest;
-    Player* player = GET_PLAYER(play);
     f32 distance = fabsf(forward);
-    f32 range = Actor_HobInteractionRange(50.0f);
-    s16 yawDiff = player->actor.shape.rot.y - door->shape.rot.y;
-    const char* result = "pass";
-    s32 inRange = false;
 
-    if (forward > 0.0f) {
-        yawDiff = 0x8000 - yawDiff;
+    if (!aligned || (distance >= Actor_HobInteractionRange(50.0f))) {
+        return false;
     }
-    if (!aligned) {
-        result = "side/height";
-    } else if (distance >= range) {
-        result = "distance";
-    } else {
-        inRange = true;
-        if (distance >= 50.0f) {
-            Vec3f from = player->actor.world.pos;
-            Vec3f to = door->world.pos;
-            Vec3f hit;
-            CollisionPoly* poly;
-            s32 bgId;
-            f32 offset = (forward < 0.0f) ? -startDistance : startDistance;
+    if (distance >= 50.0f) {
+        Vec3f from = GET_PLAYER(play)->actor.world.pos;
+        Vec3f to = door->world.pos;
+        Vec3f hit;
+        CollisionPoly* poly;
+        s32 bgId;
+        f32 offset = (forward < 0.0f) ? -startDistance : startDistance;
 
-            to.x += Math_SinS(door->shape.rot.y) * offset;
-            to.z += Math_CosS(door->shape.rot.y) * offset;
-            from.y += 20.0f;
-            to.y += 20.0f;
-            if (BgCheck_EntityLineTest2(&play->colCtx, &from, &to, &hit, &poly, true, true, true, false, &bgId, door)) {
-                result = (bgId == BGCHECK_SCENE) ? "static hit" : "dynamic hit";
-                inRange = false;
-            }
-        }
-        // The caller handles facing separately (including ajar door behavior).
-        if (inRange && (ABS(yawDiff) >= 0x3000)) {
-            result = "facing";
+        to.x += Math_SinS(door->shape.rot.y) * offset;
+        to.z += Math_CosS(door->shape.rot.y) * offset;
+        from.y += 20.0f;
+        to.y += 20.0f;
+        if (BgCheck_EntityLineTest2(&play->colCtx, &from, &to, &hit, &poly, true, true, true, false, &bgId, door)) {
+            return false;
         }
     }
-
-    // Keep the nearest tested door's last result while the debug menu is open.
-    if ((gHobDebugMode == HOB_DEBUG_NONE) && (door->xzDistToPlayer < 500.0f) &&
-        ((lastFrame != play->gameplayFrames) || (door->xzDistToPlayer <= nearest))) {
-        lastFrame = play->gameplayFrames;
-        nearest = door->xzDistToPlayer;
-        gHobDoorCheck = result;
-        gHobDoorDistance = aligned ? (s32)distance : -1;
-        gHobDoorRange = (s32)range;
-    }
-    return inRange;
+    return true;
 }
-
 
 /**
  * This function covers offering the ability to talk with the player.
