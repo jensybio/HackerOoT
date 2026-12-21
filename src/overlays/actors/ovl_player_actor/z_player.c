@@ -11348,6 +11348,7 @@ void Player_Init(Actor* thisx, PlayState* play2) {
     // NEW: keep the requested perspective across scene loads.
     gHobFirstPersonActive = false;
     gHobFirstPersonViewReady = false;
+    Camera_HobUpdateAimPlacement(CAM_MODE_FIRST_PERSON);
     gHobGameplayWalkingHeadBob = false;
     // NEW: never carry a previous scene's head calibration or visual offset.
     gHobGameplayHeadMode = 0;
@@ -12930,8 +12931,18 @@ void Player_UpdateCommon(Player* this, PlayState* play, Input* input) {
         } else {
             Player_UpdateShapeYaw(this, play);
         }
-        if (Player_HobIsGameplayAiming(this, play) && (func_8002DD78(this) || func_808334B4(this))) {
-            Player_HobUpdateGameplayAim(this);
+        if (this == GET_PLAYER(play)) {
+            s16 aimMode = CAM_MODE_FIRST_PERSON;
+
+            if (Player_HobIsGameplayAiming(this, play) && (func_8002DD78(this) || func_808334B4(this))) {
+                Player_HobUpdateGameplayAim(this);
+                if (this->heldItemAction == PLAYER_IA_BOOMERANG) {
+                    aimMode = CAM_MODE_AIM_BOOMERANG;
+                } else {
+                    aimMode = LINK_IS_ADULT ? CAM_MODE_AIM_ADULT : CAM_MODE_AIM_CHILD;
+                }
+            }
+            Camera_HobUpdateAimPlacement(aimMode);
         }
         // END NEW
 

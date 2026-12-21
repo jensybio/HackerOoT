@@ -4606,6 +4606,62 @@ static void Camera_HobUpdateClimbCenter(s16 animatedPitch) {
                                              weight / CLAMP_MIN(pitchRate, 1.0f));
 }
 
+// Advance once per player update. Subj3 can run twice in one frame.
+// A four-sample moving average also handles interrupted draws and weapon swaps.
+static CameraModeValue* sHobAimProfiles[4];
+
+void Camera_HobUpdateAimPlacement(s16 mode) {
+    CameraModeValue* profile = NULL;
+    s32 i;
+
+    if (!gHobFirstPersonActive || !gHobFirstPersonViewReady) {
+        for (i = 0; i < ARRAY_COUNT(sHobAimProfiles); i++) {
+            sHobAimProfiles[i] = NULL;
+        }
+        return;
+    }
+
+    switch (mode) {
+        case CAM_MODE_AIM_ADULT:
+            profile = sSetNormal0ModeAimAdultData;
+            break;
+        case CAM_MODE_AIM_CHILD:
+            profile = sSetNormal0ModeAimChildData;
+            break;
+        case CAM_MODE_AIM_BOOMERANG:
+            profile = sSetNormal0ModeAimBoomerangData;
+            break;
+    }
+    for (i = ARRAY_COUNT(sHobAimProfiles) - 1; i > 0; i--) {
+        sHobAimProfiles[i] = sHobAimProfiles[i - 1];
+    }
+    sHobAimProfiles[0] = profile;
+}
+
+// Blend local Subj3 positions before pitch/yaw rotation. A NULL sample uses
+// the current gameplay profile. Never borrow the aim mode's FOV or interface.
+static void Camera_HobApplyAimPlacement(Subj3ReadOnlyData* data, f32 height) {
+    f32 weight = 1.0f / ARRAY_COUNT(sHobAimProfiles);
+    f32 eyeY = data->eyeNextYOffset;
+    f32 eye = data->eyeDist;
+    f32 next = data->eyeNextDist;
+    Vec3f offset = data->atOffset;
+    s32 i;
+
+    for (i = 0; i < ARRAY_COUNT(sHobAimProfiles); i++) {
+        CameraModeValue* values = sHobAimProfiles[i];
+
+        if (values != NULL) {
+            data->eyeNextYOffset += (CAM_DATA_SCALED(values[0].val) * height - eyeY) * weight;
+            data->eyeDist += (values[1].val - eye) * weight;
+            data->eyeNextDist += (values[2].val - next) * weight;
+            data->atOffset.x += (values[4].val * 0.1f - offset.x) * weight;
+            data->atOffset.y += (values[5].val * 0.1f - offset.y) * weight;
+            data->atOffset.z += (values[6].val * 0.1f - offset.z) * weight;
+        }
+    }
+}
+
 /**
  * First person view
  */
@@ -4758,6 +4814,11 @@ s32 Camera_Subj3(Camera* camera) {
     roData->atOffset.z = GET_NEXT_RO_DATA(values) * 0.1f;
     roData->fovTarget = GET_NEXT_RO_DATA(values);
     roData->interfaceField = GET_NEXT_RO_DATA(values);
+    if (gHobFirstPersonActive && gHobFirstPersonViewReady && (camera->camId == CAM_ID_MAIN) &&
+        (camera->mode == CAM_MODE_FIRST_PERSON) && (camera->player == GET_PLAYER(camera->play)) &&
+        (camera->player->unk_6AD == 0)) {
+        Camera_HobApplyAimPlacement(roData, playerHeight);
+    }
     sp84.r = roData->eyeNextDist;
     sp84.yaw = sp60.rot.y - 0x7FFF;
     sp84.pitch = sp60.rot.x;
