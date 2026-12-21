@@ -4638,6 +4638,20 @@ void Camera_HobUpdateAimPlacement(s16 mode) {
     sHobAimProfiles[0] = profile;
 }
 
+// The camera can run twice per frame. Read the same four samples as the
+// eye placement without advancing the transition a second time.
+f32 Camera_HobAimWeight(void) {
+    s32 i;
+    s32 count = 0;
+
+    for (i = 0; i < ARRAY_COUNT(sHobAimProfiles); i++) {
+        if (sHobAimProfiles[i] != NULL) {
+            count++;
+        }
+    }
+    return (f32)count / ARRAY_COUNT(sHobAimProfiles);
+}
+
 // Use the rendered eye, since the four-sample blend outlasts the button hold.
 // Standard 1P and bow views sit at 5 and 14 units. The first step back
 // toward the boomerang's 50-unit view is already 16.25 units away.

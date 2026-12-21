@@ -1665,6 +1665,7 @@ s32 Camera_CheckValidMode(Camera* camera, s16 mode);
 s32 Camera_HobSupportsGameplayFirstPerson(Camera* camera);
 void Camera_HobBeginThirdPerson(Camera* camera);
 void Camera_HobUpdateAimPlacement(s16 mode);
+f32 Camera_HobAimWeight(void);
 s32 Camera_HobBoomerangShowsBody(Camera* camera);
 // END NEW
 s32 Camera_RequestSetting(Camera* camera, s16 setting);

@@ -744,6 +744,11 @@ static const char* sHobControllerSchemeNames[] = {
     "Modern Controller experimental",
 };
 
+static s32 sHobGameplayFovX = 0;
+static s32 sHobGameplayFovY = 0;
+static s32 sHobAimingFovX = 100;
+static s32 sHobAimingFovY = 100;
+
 static const struct {
     const char* label;
     s32* value;
@@ -757,6 +762,10 @@ static const struct {
     { "Climbing Head Motion", &gHobClimbHeadBob, 15, false },
     { "Interaction Range Bonus", &gHobInteractionRangeBonus, 16, false },
     { "3P Auto-Center", &gHobThirdPersonAutoCenter, 18, true },
+    { "Gameplay FOV X", &sHobGameplayFovX, 20, false },
+    { "Gameplay FOV Y", &sHobGameplayFovY, 21, false },
+    { "Aiming FOV X", &sHobAimingFovX, 22, false },
+    { "Aiming FOV Y", &sHobAimingFovY, 23, false },
 };
 // END NEW
 
@@ -1033,6 +1042,8 @@ static void HobDebug_Update(PlayState* play) {
 
                 if (value == &gHobInteractionRangeBonus) {
                     *value = CLAMP(*value + step * 2, 0, 120);
+                } else if ((value == &sHobAimingFovX) || (value == &sHobAimingFovY)) {
+                    *value = CLAMP(*value + step, 0, 200);
                 } else if (sHobLocomotionRows[sHobLocomotionRow].isToggle) {
                     *value = !*value;
                 } else {
@@ -1221,8 +1232,10 @@ void HobDebug_Draw(GfxPrint* printer) {
             GfxPrint_Printf(printer, "Specific Case Tuning");
             GfxPrint_SetPos(printer, 2, 17);
             GfxPrint_Printf(printer, "Third Person");
+            GfxPrint_SetPos(printer, 2, 19);
+            GfxPrint_Printf(printer, "Field of View");
             GfxPrint_SetPos(printer, 2, 25);
-            GfxPrint_Printf(printer, "Gameplay v3.3.15.1.3");
+            GfxPrint_Printf(printer, "Gameplay v3.3.16");
 
             for (i = 0; i < HOB_LOCOMOTION_ROW_COUNT; i++) {
                 s32 value = *sHobLocomotionRows[i].value;
@@ -2134,6 +2147,31 @@ void Play_DisableMotionBlurPriority(void) {
 }
 #endif
 
+// 100% multiplies the visible span by tan(45 degrees) / tan(22.5 degrees).
+// Clamp the aim endpoint before blending, including for asymmetric axes.
+static f32 Play_HobFovScale(s32 gameplay, s32 modifier, f32 aimWeight) {
+    f32 aim = CLAMP(gameplay * modifier * 0.01f, 0.0f, 100.0f);
+    f32 percent = gameplay + (aim - gameplay) * aimWeight;
+
+    return 1.0f / (1.0f + 0.0141421356f * percent);
+}
+
+static void Play_HobApplyWorldView(PlayState* play) {
+    Camera* camera = GET_ACTIVE_CAM(play);
+
+    if ((sHobGameplayFovX || sHobGameplayFovY) && gHobFirstPersonActive && gHobFirstPersonViewReady &&
+        (play->activeCamId == CAM_ID_MAIN) && (camera->mode == CAM_MODE_FIRST_PERSON) &&
+        (camera->player != NULL) && (camera->player == GET_PLAYER(play)) && (camera->player->unk_6AD == 0) &&
+        (play->csCtx.state == CS_STATE_IDLE) && (play->transitionMode == TRANS_MODE_OFF) && !IS_DEBUG_CAM_ENABLED) {
+        f32 weight = Camera_HobAimWeight();
+
+        View_ApplyScaled(&play->view, VIEW_ALL, Play_HobFovScale(sHobGameplayFovX, sHobAimingFovX, weight),
+                         Play_HobFovScale(sHobGameplayFovY, sHobAimingFovY, weight));
+    } else {
+        View_Apply(&play->view, VIEW_ALL);
+    }
+}
+
 void Play_Draw(PlayState* this) {
     GraphicsContext* gfxCtx = this->state.gfxCtx;
     Lights* sp228;
@@ -2193,7 +2231,7 @@ void Play_Draw(PlayState* this) {
         POLY_XLU_DISP = Play_SetFog(this, POLY_XLU_DISP);
 
         View_SetPerspective(&this->view, this->view.fovy, this->view.zNear, this->lightCtx.zFar);
-        View_Apply(&this->view, VIEW_ALL);
+        Play_HobApplyWorldView(this);
 
         // The billboard matrix temporarily stores the viewing matrix
         Matrix_MtxToMtxF(&this->view.viewing, &this->billboardMtxF);

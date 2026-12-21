@@ -18,6 +18,7 @@
 vu32 sLogOnNextViewInit = true;
 
 s32 View_ApplyPerspective(View*);
+static s32 View_ApplyPerspectiveScaled(View* view, f32 scaleX, f32 scaleY);
 s32 View_ApplyOrtho(View*);
 
 #if ENABLE_F3DEX3
@@ -316,16 +317,24 @@ s32 View_StepDistortion(View* view, Mtx* projectionMtx) {
  * Apply view to POLY_OPA_DISP, POLY_XLU_DISP (and OVERLAY_DISP if ortho)
  */
 s32 View_Apply(View* view, s32 mask) {
+    return View_ApplyScaled(view, mask, 1.0f, 1.0f);
+}
+
+s32 View_ApplyScaled(View* view, s32 mask, f32 scaleX, f32 scaleY) {
     mask = (view->flags & mask) | (mask >> 4);
 
     if (mask & VIEW_PROJECTION_ORTHO) {
         return View_ApplyOrtho(view);
     } else {
-        return View_ApplyPerspective(view);
+        return View_ApplyPerspectiveScaled(view, scaleX, scaleY);
     }
 }
 
 s32 View_ApplyPerspective(View* view) {
+    return View_ApplyPerspectiveScaled(view, 1.0f, 1.0f);
+}
+
+static s32 View_ApplyPerspectiveScaled(View* view, f32 scaleX, f32 scaleY) {
     GraphicsContext* gfxCtx = view->gfxCtx;
     s32 width;
     s32 height;
@@ -369,6 +378,16 @@ s32 View_ApplyPerspective(View* view) {
                       R_PERSPECTIVE_NEAR, R_PERSPECTIVE_FAR, R_PERSPECTIVE_SCALE / 100.0f);
     } else {
         guPerspective(projection, &view->normal, view->fovy, aspect, view->zNear, view->zFar, view->scale);
+        // Scale the world frustum before copying the projection for culling
+        // and before water distortion. Leave depth and perspective normalization alone.
+        if ((scaleX != 1.0f) || (scaleY != 1.0f)) {
+            MtxF scaled;
+
+            Matrix_MtxToMtxF(projection, &scaled);
+            scaled.xx *= scaleX;
+            scaled.yy *= scaleY;
+            Matrix_MtxFToMtx(&scaled, projection);
+        }
     }
 
 #if DEBUG_FEATURES
