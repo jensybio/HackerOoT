@@ -3002,6 +3002,25 @@ s32 Player_UpperAction_Sword(Player* this, PlayState* play) {
     }
 }
 
+static s32 Player_HobGroundLocomotion(Player* this);
+static s32 Player_HobCanUseGameplayPerspective(PlayState* play, Player* this);
+
+// Keep the temporary movement flag distinct from a real Z lock or parallel view.
+static s32 Player_HobIsGameplayAiming(Player* this, PlayState* play) {
+    s32 item = this->heldItemAction;
+
+    return (((item >= PLAYER_IA_BOW) && (item <= PLAYER_IA_BOW_LIGHT)) ||
+            (item == PLAYER_IA_SLINGSHOT) || (item == PLAYER_IA_HOOKSHOT) ||
+            (item == PLAYER_IA_LONGSHOT) || (item == PLAYER_IA_BOOMERANG)) &&
+           gHobFirstPersonRequested && gHobFirstPersonActive && Player_HobCanUseGameplayPerspective(play, this) &&
+           (play->shootingGalleryStatus == 0) && (this->focusActor == NULL) && (this->autoLockOnActor == NULL) &&
+           (this->actor.parent == NULL) && (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) &&
+           !(this->stateFlags1 & (PLAYER_STATE1_23 | PLAYER_STATE1_27 | PLAYER_STATE1_29 |
+                                  PLAYER_STATE1_SHIELDING | PLAYER_STATE1_HOSTILE_LOCK_ON |
+                                  PLAYER_STATE1_FRIENDLY_ACTOR_FOCUS | PLAYER_STATE1_LOCK_ON_FORCED_TO_RELEASE)) &&
+           (sHobAutoParallel || !(this->stateFlags1 & PLAYER_STATE1_PARALLEL)) && Player_HobGroundLocomotion(this);
+}
+
 s32 Player_UpperAction_ChangeHeldItem(Player* this, PlayState* play) {
     if (LinkAnimation_Update(play, &this->upperSkelAnime) ||
         ((Player_ItemToItemAction(this->heldItemId) == this->heldItemAction) &&
@@ -3010,6 +3029,12 @@ s32 Player_UpperAction_ChangeHeldItem(Player* this, PlayState* play) {
         Player_SetUpperActionFunc(this, sItemActionUpdateFuncs[this->heldItemAction]);
         this->unk_834 = 0;
         this->idleType = PLAYER_IDLE_DEFAULT;
+        // Equipping the boomerang can synthesize a use even after a short tap.
+        // Only begin its throw sequence if the assigned button is still down.
+        if ((this->heldItemAction == PLAYER_IA_BOOMERANG) && Player_HobIsGameplayAiming(this, play) &&
+            ((u32)this->heldItemButton < ARRAY_COUNT(sItemButtons))) {
+            sUseHeldItem = (sControlInput->cur.button & sItemButtons[this->heldItemButton]) != 0;
+        }
         sHeldItemButtonIsHeldDown = sUseHeldItem;
 
         return this->upperActionFunc(this, play);
@@ -3111,6 +3136,9 @@ int func_80834E7C(PlayState* play) {
 }
 
 s32 func_80834EB8(Player* this, PlayState* play) {
+    if (Player_HobIsGameplayAiming(this, play)) {
+        return 1; // Keep gameplay Subj3 instead of entering the stationary aim action.
+    }
     if ((this->unk_6AD == 0) || (this->unk_6AD == 2)) {
         if (Player_IsZTargeting(this) ||
             (Camera_CheckValidMode(Play_GetCamera(play, CAM_ID_MAIN), CAM_MODE_AIM_ADULT) == 0)) {
@@ -3271,7 +3299,8 @@ s32 func_808353D8(Player* this, PlayState* play) {
             this->unk_834--;
         }
 
-        if (Player_IsZTargeting(this) || (this->unk_6AD != 0) || (this->stateFlags1 & PLAYER_STATE1_20)) {
+        if (Player_HobIsGameplayAiming(this, play) || Player_IsZTargeting(this) || (this->unk_6AD != 0) ||
+            (this->stateFlags1 & PLAYER_STATE1_20)) {
             if (this->unk_834 == 0) {
                 this->unk_834++;
             }
@@ -3441,7 +3470,7 @@ s32 func_808359FC(Player* this, PlayState* play) {
             boomerang->returnTimer = 20;
             this->stateFlags1 |= PLAYER_STATE1_BOOMERANG_THROWN;
 
-            if (!Player_CheckHostileLockOn(this)) {
+            if (!Player_CheckHostileLockOn(this) && !Player_HobIsGameplayAiming(this, play)) {
                 Player_SetParallel(this);
             }
 
@@ -11654,6 +11683,12 @@ void Player_UpdateInterface(PlayState* play, Player* this) {
             }
         }
 
+        if (Player_HobIsGameplayAiming(this, play) && !(this->stateFlags1 & PLAYER_STATE1_BOOMERANG_THROWN) &&
+            (this->upperActionFunc != Player_UpperAction_ChangeHeldItem) &&
+            (!Player_HoldsHookshot(this) || (this->actor.child != NULL))) {
+            doAction = DO_ACTION_PUTAWAY;
+            this->putAwayCooldownTimer = 0;
+        }
         if (doAction != DO_ACTION_PUTAWAY) {
             this->putAwayCooldownTimer = 20;
         } else if (this->putAwayCooldownTimer != 0) {
@@ -12141,7 +12176,46 @@ static s32 Player_HobCanOverrideCameraMode(s32 camMode) {
 }
 // END NEW
 
+// Both the upper-body pose and boomerang launch read focus rotation.
+// Apply before the action and again after native movement updates the torso.
+static void Player_HobUpdateGameplayAim(Player* this) {
+    this->actor.shape.rot.y = this->actor.focus.rot.y = gHobFirstPersonYaw;
+    this->actor.focus.rot.x = gHobFirstPersonPitch;
+    this->unk_6AE_rotFlags |= UNK6AE_ROT_FOCUS_Y;
+    func_80836AB8(this, true);
+}
+
+static void Player_HobHandleAimInput(Player* this, PlayState* play, Input* input) {
+    if (!Player_HobIsGameplayAiming(this, play) || (this->upperActionFunc == Player_UpperAction_ChangeHeldItem) ||
+        (this->stateFlags1 & (PLAYER_STATE1_START_CHANGING_HELD_ITEM | PLAYER_STATE1_BOOMERANG_THROWN)) ||
+        (Player_HoldsHookshot(this) && (this->actor.child == NULL))) {
+        return;
+    }
+
+    if ((gHobDebugMode == HOB_DEBUG_NONE) && CHECK_BTN_ANY(input->press.button, BTN_A | BTN_B)) {
+        // Consume cancel before either a sword/roll action or a release can fire.
+        input->press.button &= ~(BTN_A | BTN_B);
+        input->cur.button &= ~(BTN_A | BTN_B);
+        if ((this->heldActor != NULL) && (this->heldActor->id == ACTOR_EN_ARROW) &&
+            (this->heldActor->parent == &this->actor)) {
+            Actor_Kill(this->heldActor);
+            this->actor.child = this->heldActor = NULL;
+        }
+        this->unk_834 = 0;
+        Player_PutAwayHeldItem(play, this);
+        if (this->stateFlags1 & PLAYER_STATE1_START_CHANGING_HELD_ITEM) {
+            Player_StartChangingHeldItem(this, play);
+        }
+        return;
+    }
+    if (func_8002DD78(this) || func_808334B4(this)) {
+        Player_HobUpdateGameplayAim(this);
+    }
+}
+
 void Player_UpdateCamAndSeqModes(PlayState* play, Player* this) {
+    s32 hobBoomerangFlight = (this->stateFlags1 & PLAYER_STATE1_BOOMERANG_THROWN) &&
+                             Player_HobIsGameplayAiming(this, play);
     u8 seqMode;
     s32 pad;
     Actor* focusActor;
@@ -12182,7 +12256,7 @@ void Player_UpdateCamAndSeqModes(PlayState* play, Player* this) {
                 Camera_SetViewParam(Play_GetCamera(play, CAM_ID_MAIN), CAM_VIEW_TARGET, focusActor);
             } else if (this->stateFlags1 & PLAYER_STATE1_CHARGING_SPIN_ATTACK) {
                 camMode = CAM_MODE_CHARGE;
-            } else if (this->stateFlags1 & PLAYER_STATE1_BOOMERANG_THROWN) {
+            } else if ((this->stateFlags1 & PLAYER_STATE1_BOOMERANG_THROWN) && !hobBoomerangFlight) {
                 camMode = CAM_MODE_FOLLOW_BOOMERANG;
                 Camera_SetViewParam(Play_GetCamera(play, CAM_ID_MAIN), CAM_VIEW_TARGET, this->boomerangActor);
             } else if (this->stateFlags1 & (PLAYER_STATE1_13 | PLAYER_STATE1_14)) {
@@ -12806,6 +12880,7 @@ void Player_UpdateCommon(Player* this, PlayState* play, Input* input) {
         // NEW: run vanilla Parallel only inside the locomotion update.
         if (this == GET_PLAYER(play)) {
             Player_HobBeginAutoParallel(play, this);
+            Player_HobHandleAimInput(this, play, input);
             hobAutoParallelThisFrame = sHobAutoParallel;
         }
         // END NEW
@@ -12854,6 +12929,9 @@ void Player_UpdateCommon(Player* this, PlayState* play, Input* input) {
             this->actor.shape.rot.y = this->parallelYaw;
         } else {
             Player_UpdateShapeYaw(this, play);
+        }
+        if (Player_HobIsGameplayAiming(this, play) && (func_8002DD78(this) || func_808334B4(this))) {
+            Player_HobUpdateGameplayAim(this);
         }
         // END NEW
 
@@ -13586,6 +13664,7 @@ skip_update:;
         // action update. Do not center during idle, handoff, or animation
         // ownership, and never change the persistent yaw or visual roll.
         if (!Player_HobUpdateQuickTurn(play, this) && gHobFirstPersonActive && gHobGameplayWalkingHeadBob &&
+            !Player_HobIsGameplayAiming(this, play) &&
             (gHobGameplayHeadMode == 0) && sHobGameplayPitchCanCenter &&
             (gHobDebugMode == HOB_DEBUG_NONE)) {
             Math_SmoothStepToS(&gHobFirstPersonPitch, 0, 8, 700, 20);
