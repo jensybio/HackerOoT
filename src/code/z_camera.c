@@ -4638,6 +4638,20 @@ void Camera_HobUpdateAimPlacement(s16 mode) {
     sHobAimProfiles[0] = profile;
 }
 
+// Use the rendered eye, since the four-sample blend outlasts the button hold.
+// Standard 1P and bow views sit at 5 and 14 units. The first step back
+// toward the boomerang's 50-unit view is already 16.25 units away.
+s32 Camera_HobBoomerangShowsBody(Camera* camera) {
+    s32 i;
+
+    for (i = 0; i < ARRAY_COUNT(sHobAimProfiles); i++) {
+        if (sHobAimProfiles[i] == sSetNormal0ModeAimBoomerangData) {
+            return Math_Vec3f_DistXYZ(&camera->eye, &camera->at) > 15.0f;
+        }
+    }
+    return false;
+}
+
 // Blend local Subj3 positions before pitch/yaw rotation. A NULL sample uses
 // the current gameplay profile. Never borrow the aim mode's FOV or interface.
 static void Camera_HobApplyAimPlacement(Subj3ReadOnlyData* data, f32 height) {

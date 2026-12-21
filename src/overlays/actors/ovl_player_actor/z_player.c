@@ -13846,10 +13846,19 @@ void Player_Draw(Actor* thisx, PlayState* play2) {
         if ((this == GET_PLAYER(play)) && gHobFirstPersonActive &&
             (play->activeCamId == CAM_ID_MAIN) && (GET_ACTIVE_CAM(play)->mode == CAM_MODE_FIRST_PERSON)) {
             // Keep the head during the approach. Native aiming below remains untouched.
-            if (!gHobFirstPersonBodyVisible) {
+            if (gHobFirstPersonViewReady && Camera_HobBoomerangShowsBody(GET_ACTIVE_CAM(play))) {
+                // Use the ordinary close model, including the head and hat.
+                lod = 0;
+            } else if (!gHobFirstPersonBodyVisible) {
                 overrideLimbDraw = Player_OverrideLimbDrawGameplayFirstPerson;
             } else if (gHobFirstPersonViewReady && !gHobFirstPersonHeadVisible) {
-                overrideLimbDraw = Player_OverrideLimbDrawGameplayEmbodied;
+                if (Player_HobIsGameplayAiming(this, play) && (this->heldItemAction != PLAYER_IA_BOOMERANG) &&
+                    func_8002DD78(this) && (this->upperActionFunc != Player_UpperAction_ChangeHeldItem)) {
+                    lod = 0;
+                    overrideLimbDraw = Player_OverrideLimbDrawGameplayAim;
+                } else {
+                    overrideLimbDraw = Player_OverrideLimbDrawGameplayEmbodied;
+                }
             }
         } else if (this->unk_6AD != 0) {
             Vec3f projectedHeadPos;
@@ -13884,7 +13893,8 @@ void Player_Draw(Actor* thisx, PlayState* play2) {
             Matrix_RotateX(-sp78, MTXMODE_APPLY);
             // NEW: the reflected model is viewed from outside, so keep its head.
             Player_DrawGameplay(play, this, lod, gCullFrontDList,
-                                overrideLimbDraw == Player_OverrideLimbDrawGameplayEmbodied ?
+                                ((overrideLimbDraw == Player_OverrideLimbDrawGameplayEmbodied) ||
+                                 (overrideLimbDraw == Player_OverrideLimbDrawGameplayAim)) ?
                                     Player_OverrideLimbDrawGameplayDefault : overrideLimbDraw);
             this->actor.scale.y = -this->actor.scale.y;
             Matrix_Pop();

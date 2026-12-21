@@ -1042,6 +1042,8 @@ s32 Player_OverrideLimbDrawGameplayCommon(struct PlayState* play, s32 limbIndex,
 s32 Player_OverrideLimbDrawGameplayDefault(struct PlayState* play, s32 limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot,
                                            void* thisx);
 // NEW: normal gameplay model, without head/hat geometry.
+s32 Player_OverrideLimbDrawGameplayAim(struct PlayState* play, s32 limbIndex, Gfx** dList, Vec3f* pos,
+                                       Vec3s* rot, void* thisx);
 s32 Player_OverrideLimbDrawGameplayEmbodied(struct PlayState* play, s32 limbIndex, Gfx** dList, Vec3f* pos,
                                             Vec3s* rot, void* thisx);
 // END NEW

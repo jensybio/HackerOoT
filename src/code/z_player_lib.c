@@ -1138,7 +1138,7 @@ void Player_DrawImpl(PlayState* play, void** skeleton, Vec3s* jointTable, s32 dL
         if (LINK_IS_ADULT) {
             s32 strengthUpgrade = CUR_UPG_VALUE(UPG_STRENGTH);
 
-            if (strengthUpgrade >= 2) { // silver or gold gauntlets
+            if ((strengthUpgrade >= 2) && (overrideLimbDraw != Player_OverrideLimbDrawGameplayAim)) { // gauntlets
                 gDPPipeSync(POLY_OPA_DISP++);
 
                 color = &sGauntletColors[strengthUpgrade - 2];
@@ -1161,7 +1161,7 @@ void Player_DrawImpl(PlayState* play, void** skeleton, Vec3s* jointTable, s32 dL
                 gSPDisplayList(POLY_OPA_DISP++, bootDLists[1]);
             }
         } else {
-            if (Player_GetStrength() > PLAYER_STR_NONE) {
+            if ((Player_GetStrength() > PLAYER_STR_NONE) && (overrideLimbDraw != Player_OverrideLimbDrawGameplayAim)) {
                 gSPDisplayList(POLY_OPA_DISP++, gLinkChildGoronBraceletDL);
             }
         }
@@ -1436,28 +1436,42 @@ s32 Player_OverrideLimbDrawGameplayEmbodied(PlayState* play, s32 limbIndex, Gfx*
 }
 // END NEW
 
+// Vanilla aim meshes are selected per limb. Some child entries are deliberately
+// NULL because the Slingshot model includes more than just the hand.
+static Gfx* Player_FirstPersonAimLimb(Player* this, s32 limbIndex, Gfx* fallback) {
+    switch (limbIndex) {
+        case PLAYER_LIMB_L_FOREARM:
+            return sFirstPersonLeftForearmDLs[(void)0, gSaveContext.save.linkAge];
+        case PLAYER_LIMB_L_HAND:
+            return sFirstPersonLeftHandDLs[(void)0, gSaveContext.save.linkAge];
+        case PLAYER_LIMB_R_SHOULDER:
+            return sFirstPersonRightShoulderDLs[(void)0, gSaveContext.save.linkAge];
+        case PLAYER_LIMB_R_FOREARM:
+            return sFirstPersonForearmDLs[(void)0, gSaveContext.save.linkAge];
+        case PLAYER_LIMB_R_HAND:
+            return Player_HoldsHookshot(this) ? gLinkAdultRightHandHoldingHookshotFarDL
+                                              : sFirstPersonRightHandHoldingWeaponDLs[(void)0, gSaveContext.save.linkAge];
+        default:
+            return fallback;
+    }
+}
+
+s32 Player_OverrideLimbDrawGameplayAim(PlayState* play, s32 limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot,
+                                       void* thisx) {
+    s32 result = Player_OverrideLimbDrawGameplayEmbodied(play, limbIndex, dList, pos, rot, thisx);
+
+    if (!result) {
+        *dList = Player_FirstPersonAimLimb(thisx, limbIndex, *dList);
+    }
+    return result;
+}
+
 s32 Player_OverrideLimbDrawGameplayFirstPerson(PlayState* play, s32 limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot,
                                                void* thisx) {
     Player* this = (Player*)thisx;
 
     if (!Player_OverrideLimbDrawGameplayCommon(play, limbIndex, dList, pos, rot, thisx)) {
-        if (this->unk_6AD != 2) {
-            *dList = NULL;
-        } else if (limbIndex == PLAYER_LIMB_L_FOREARM) {
-            *dList = sFirstPersonLeftForearmDLs[(void)0, gSaveContext.save.linkAge];
-        } else if (limbIndex == PLAYER_LIMB_L_HAND) {
-            *dList = sFirstPersonLeftHandDLs[(void)0, gSaveContext.save.linkAge];
-        } else if (limbIndex == PLAYER_LIMB_R_SHOULDER) {
-            *dList = sFirstPersonRightShoulderDLs[(void)0, gSaveContext.save.linkAge];
-        } else if (limbIndex == PLAYER_LIMB_R_FOREARM) {
-            *dList = sFirstPersonForearmDLs[(void)0, gSaveContext.save.linkAge];
-        } else if (limbIndex == PLAYER_LIMB_R_HAND) {
-            *dList = Player_HoldsHookshot(this)
-                         ? gLinkAdultRightHandHoldingHookshotFarDL
-                         : sFirstPersonRightHandHoldingWeaponDLs[(void)0, gSaveContext.save.linkAge];
-        } else {
-            *dList = NULL;
-        }
+        *dList = (this->unk_6AD == 2) ? Player_FirstPersonAimLimb(this, limbIndex, NULL) : NULL;
     }
 
     return false;
