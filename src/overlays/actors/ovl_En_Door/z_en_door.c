@@ -244,9 +244,8 @@ void EnDoor_Idle(EnDoor* this, PlayState* play) {
             Actor_PlaySfx(&this->actor, NA_SE_EV_CHAIN_KEY_UNLOCK);
         }
     } else if (!Player_InCsMode(play)) {
-        if (fabsf(playerPosRelToDoor.y) < 20.0f && fabsf(playerPosRelToDoor.x) < 20.0f &&
-            fabsf(playerPosRelToDoor.z) <
-                Actor_HobReachableRange(&this->actor, play, 50.0f, fabsf(playerPosRelToDoor.z))) {
+        if (Actor_HobDoorInRange(&this->actor, play, playerPosRelToDoor.z, 22.0f,
+                                 fabsf(playerPosRelToDoor.y) < 20.0f && fabsf(playerPosRelToDoor.x) < 20.0f)) {
             s16 yawDiff = player->actor.shape.rot.y - this->actor.shape.rot.y;
 
             if (playerPosRelToDoor.z > 0.0f) {

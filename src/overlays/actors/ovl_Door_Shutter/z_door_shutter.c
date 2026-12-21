@@ -581,8 +581,7 @@ s32 DoorShutter_GetPlayerSide(DoorShutter* this, PlayState* play) {
             DoorShutter_GetPlayerDistance(play, this, (this->gfxType != DOORSHUTTER_GFX_JABU_JABU) ? 0.0f : 80.0f,
                                           gfxInfo->rangeSides, gfxInfo->rangeY);
 
-        if (fabsf(playerDistForwards) <
-            Actor_HobReachableRange(&this->dyna.actor, play, 50.0f, fabsf(playerDistForwards))) {
+        if (Actor_HobDoorInRange(&this->dyna.actor, play, playerDistForwards, 40.0f, playerDistForwards != MAXFLOAT)) {
             s16 yawDiff = player->actor.shape.rot.y - this->dyna.actor.shape.rot.y;
 
             // If the player is in front of the door (positive forwards distance)

@@ -8632,6 +8632,18 @@ static void Player_Action_HobLinkWarpArrive(Player* this, PlayState* play) {
     }
 }
 
+// Do this once, after the destination has established Link's facing.
+static void Player_HobSyncArrivalLook(Player* this) {
+    gHobFirstPersonYaw = this->actor.shape.rot.y;
+    gHobFirstPersonPitch = 0;
+    gHobGameplayLookOffsetYaw = gHobGameplayLookOffsetPitch = gHobGameplayLookOffsetRoll = 0;
+    gHobHeadLookTargetPitch = gHobHeadLookTargetYaw = 0;
+    gHobHeadLookPitch = gHobHeadLookYaw = 0;
+    sHobQuickTurnPending = false;
+    sHobQuickTurnTicks = 0;
+    Player_HobResetLook();
+}
+
 static void Player_HobLinkWarpSetCamera(PlayState* play, Player* this) {
     Camera* camera = Play_GetCamera(play, CAM_ID_MAIN);
     f32 distance = camera->dist;
@@ -8682,6 +8694,7 @@ static void Player_ExecuteHobLinkWarp(PlayState* play, Player* this, Vec3f warpP
     this->actor.prevPos = warpPos;
     this->actor.home.pos = warpPos;
     this->actor.world.rot.y = this->actor.shape.rot.y = this->yaw = respawn->yaw;
+    Player_HobSyncArrivalLook(this);
     this->fallStartHeight = warpPos.y;
     this->fallDistance = 0;
     for (i = 0; i < PLAYER_BODYPART_MAX; i++) {
@@ -11447,6 +11460,7 @@ void Player_Init(Actor* thisx, PlayState* play2) {
     }
 
     sStartModeFuncs[startMode](play, this);
+    Player_HobSyncArrivalLook(this);
 
     if (startMode != PLAYER_START_MODE_NOTHING) {
         if ((gSaveContext.gameMode == GAMEMODE_NORMAL) || (gSaveContext.gameMode == GAMEMODE_END_CREDITS)) {
@@ -13111,24 +13125,19 @@ static void Player_HobStepClimbLook(s32 yawStep, s32 pitchStep) {
     s32 yaw = gHobClimbLookYaw + yawStep;
     s32 pitch = gHobClimbVisiblePitch + pitchStep;
 
-    if (pitch > 0) {
-        // Project both axes onto the lower half-ellipse. At full side
-        // look a downward step must also pull yaw away from the pole.
-        f32 x = (f32)yaw / HOB_CLIMB_YAW_MAX;
-        f32 y = (f32)pitch / HOB_CLIMB_PITCH_FRONT;
-        f32 radiusSq = SQ(x) + SQ(y);
+    // Project the visible angle onto the upper or lower half of the same oval.
+    f32 x = (f32)yaw / HOB_CLIMB_YAW_MAX;
+    f32 y = (f32)pitch / ((pitch < 0) ? 0x3F00 : HOB_CLIMB_PITCH_FRONT);
+    f32 radiusSq = SQ(x) + SQ(y);
 
-        if (radiusSq > 1.0f) {
-            f32 scale = 1.0f / sqrtf(radiusSq);
+    if (radiusSq > 1.0f) {
+        f32 scale = 1.0f / sqrtf(radiusSq);
 
-            yaw = (s32)(yaw * scale);
-            pitch = (s32)(pitch * scale);
-        }
-        // Even a one-unit pitch step needs room despite float rounding.
+        yaw = (s32)(yaw * scale);
+        pitch = (s32)(pitch * scale);
+    }
+    if (pitch != 0) {
         yaw = CLAMP(yaw, 1 - HOB_CLIMB_YAW_MAX, HOB_CLIMB_YAW_MAX - 1);
-    } else {
-        yaw = CLAMP(yaw, -HOB_CLIMB_YAW_MAX, HOB_CLIMB_YAW_MAX);
-        pitch = CLAMP_MIN(pitch, -0x3F00);
     }
 
     gHobClimbLookYaw = yaw;

@@ -4546,12 +4546,11 @@ static s16 Camera_HobClimbLerp(s16 target, s16 cur, f32 scale) {
     return cur + step;
 }
 
-// Only the lower half of the view is elliptical. Guard against the
-// current frame's animated pitch crossing the edge after manual input.
-static s32 Camera_HobClimbDownLimit(s32 yaw) {
+// Bound the final animated view as well as manual input.
+static f32 Camera_HobClimbPitchScale(s32 yaw) {
     f32 x = (f32)yaw / HOB_CLIMB_YAW_MAX;
 
-    return (s32)(HOB_CLIMB_PITCH_FRONT * sqrtf(CLAMP_MIN(1.0f - SQ(x), 0.0f)) + 0.5f);
+    return sqrtf(CLAMP_MIN(1.0f - SQ(x), 0.0f));
 }
 
 static void Camera_HobUpdateClimbCenter(s16 animatedPitch) {
@@ -4672,7 +4671,8 @@ s32 Camera_Subj3(Camera* camera) {
             s16 bodyYaw = camera->player->actor.shape.rot.y;
             s16 animatedYaw = gHobFirstPersonYaw + gHobGameplayLookOffsetYaw;
             f32 weight = lookWeight * (gHobClimbHeadBob * 0.01f);
-            s32 minPitch = -0x3F00;
+            f32 pitchScale;
+            s32 minPitch;
 
             // Scale the complete skeletal rotation around a stable
             // body-relative, horizontal pose. The look input and automatic
@@ -4683,7 +4683,9 @@ s32 Camera_Subj3(Camera* camera) {
 
             Camera_HobUpdateClimbCenter(sp60.rot.x);
 
-            maxPitch = Camera_HobClimbDownLimit(gHobClimbLookYaw);
+            pitchScale = Camera_HobClimbPitchScale(gHobClimbLookYaw);
+            minPitch = -(s32)(0x3F00 * pitchScale + 0.5f);
+            maxPitch = (s32)(HOB_CLIMB_PITCH_FRONT * pitchScale + 0.5f);
             gHobClimbAnimatedPitch = sp60.rot.x;
             headBob *= gHobClimbHeadBob * 0.01f;
 
@@ -4735,11 +4737,6 @@ s32 Camera_Subj3(Camera* camera) {
     }
     // END NEW
 
-    // The second Subj3 pass runs after Player_Draw. Keep its result for the
-    // next draw unless this is a fresh transition.
-    if ((camera->camId == CAM_ID_MAIN) && RELOAD_PARAMS(camera)) {
-        gHobFirstPersonViewReady = false;
-    }
     if (camera->play->view.unk_124 == 0) {
         camera->play->view.unk_124 = camera->camId | 0x50;
         return true;
@@ -4792,10 +4789,10 @@ s32 Camera_Subj3(Camera* camera) {
     tGeo.r = rwData->r;
     tGeo.yaw = rwData->yaw;
     tGeo.pitch = rwData->pitch;
-    // Sample before decrement: the last transition frame still uses the interpolated eye.
-    if (camera->camId == CAM_ID_MAIN) {
-        gHobFirstPersonViewReady = gHobFirstPersonActive && (camera->mode == CAM_MODE_FIRST_PERSON) &&
-                                   (rwData->animTimer == 0);
+    // Latch readiness across parameter reloads. Camera exit and R3 clear it.
+    if ((camera->camId == CAM_ID_MAIN) && gHobFirstPersonActive &&
+        (camera->mode == CAM_MODE_FIRST_PERSON) && (rwData->animTimer == 0)) {
+        gHobFirstPersonViewReady = true;
     }
     if (rwData->animTimer != 0) {
         temp_f0_3 = (1.0f / rwData->animTimer);
