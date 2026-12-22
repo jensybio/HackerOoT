@@ -1,6 +1,35 @@
 {
     "configurations": [
         {
+            "name": "hackeroot-ntsc-1.0-us",
+            "includePath": [
+                "include",
+                "include/libc",
+                "src",
+                "build/ntsc-1.0",
+                ".",
+                "extracted/ntsc-1.0"
+            ],
+            "defines": [
+                "_LANGUAGE_C",
+                "COMPILER_GCC",
+                "NON_MATCHING",
+                "AVOID_UB",
+                "OOT_VERSION=NTSC_1_0",
+                "OOT_REVISION=0",
+                "OOT_REGION=REGION_US",
+                "PLATFORM_N64=1",
+                "PLATFORM_GC=0",
+                "PLATFORM_IQUE=0",
+                "LIBULTRA_VERSION=LIBULTRA_VERSION_I",
+                "LIBULTRA_PATCH=1",
+                "DEBUG_FEATURES=1",
+                "F3DEX_GBI_2",
+                "GBI_DEBUG"
+            ],
+            "cStandard": "gnu11"
+        },
+        {
             "name": "hackeroot-ntsc-1.2",
             "compilerArgs": [
                 "-m32"
