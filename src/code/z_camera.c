@@ -8675,7 +8675,18 @@ Vec3s Camera_Update(Camera* camera) {
         if ((camera->camId == CAM_ID_MAIN) && (sHobExitFrames > 0)) {
             Camera_HobUpdateThirdPerson(camera);
         }
+        if (gHobCameraDiag.enabled && (camera->play->activeCamId == camera->camId)) {
+            if (gHobCameraDiag.calls++ == 0) {
+                gHobCameraDiag.firstState = camera->animState;
+            }
+            gHobCameraDiag.function = sCameraSettings[camera->setting].cameraModes[camera->mode].funcIdx;
+        }
         sCameraFunctions[sCameraSettings[camera->setting].cameraModes[camera->mode].funcIdx](camera);
+        if (gHobCameraDiag.enabled && (camera->play->activeCamId == camera->camId) &&
+            (gHobCameraDiag.function == CAM_FUNC_SUBJ3) &&
+            (camera->paramData.subj3.rwData.animTimer > gHobCameraDiag.peakTimer)) {
+            gHobCameraDiag.peakTimer = camera->paramData.subj3.rwData.animTimer;
+        }
     } else if (camera->player != NULL) {
         eyeAtAngle = OLib_Vec3fDiffToVecGeo(&camera->at, &camera->eye);
         Camera_CalcAtDefault(camera, &eyeAtAngle, 0.0f, false);

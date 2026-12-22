@@ -1662,6 +1662,21 @@ void Camera_Finish(Camera* camera);
 s32 Camera_RequestMode(Camera* camera, s16 mode);
 s32 Camera_CheckValidMode(Camera* camera, s16 mode);
 // NEW
+// Observations for one rendered frame. Never used to drive the camera.
+typedef struct HobCameraDiagnostics {
+    s32 enabled;
+    s32 calls;
+    s32 firstState;
+    s32 function;
+    s32 peakTimer;
+    s32 parallel;
+    s32 hidden;
+    s32 aiming;
+    s32 climbing;
+} HobCameraDiagnostics;
+
+extern HobCameraDiagnostics gHobCameraDiag;
+
 s32 Camera_HobSupportsGameplayFirstPerson(Camera* camera);
 void Camera_HobBeginThirdPerson(Camera* camera);
 void Camera_HobUpdateAimPlacement(s16 mode);

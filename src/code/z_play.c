@@ -744,10 +744,11 @@ static const char* sHobControllerSchemeNames[] = {
     "Modern Controller experimental",
 };
 
-static s32 sHobGameplayFovX = 0;
-static s32 sHobGameplayFovY = 0;
-static s32 sHobAimingFovX = 100;
-static s32 sHobAimingFovY = 100;
+HobCameraDiagnostics gHobCameraDiag = { false, 0, -1, -1, -1, -1, -1, -1, -1 };
+static s32 sHobGameplayFovX = 50;
+static s32 sHobGameplayFovY = 50;
+static s32 sHobAimingFovX = 0;
+static s32 sHobAimingFovY = 0;
 
 static const struct {
     const char* label;
@@ -766,6 +767,7 @@ static const struct {
     { "Gameplay FOV Y", &sHobGameplayFovY, 21, false },
     { "Aiming FOV X", &sHobAimingFovX, 22, false },
     { "Aiming FOV Y", &sHobAimingFovY, 23, false },
+    { "Camera Diagnostics", &gHobCameraDiag.enabled, 24, true },
 };
 // END NEW
 
@@ -1163,6 +1165,86 @@ static void HobDebug_Update(PlayState* play) {
     input->cur.button &= ~consumedButtons;
 }
 
+// Raw binary angles preserve small residual rolls. -1 means no sample.
+static void HobDebug_DrawCamera(PlayState* play, GfxPrint* printer) {
+    Camera* cam = GET_ACTIVE_CAM(play);
+    Player* player = GET_PLAYER(play);
+    HobCameraDiagnostics* d = &gHobCameraDiag;
+    Vec3f* head;
+    Vec3f* eye = &play->view.eye;
+    s32 distance;
+    s32 i;
+    s32 values[20];
+    static const char* labels[] = {
+        "Cam", "Setting", "Mode", "Func", "BG cam", "Anim in", "Anim out", "Timer",
+        "Pitch", "Yaw", "Roll", "HeadRoll", "Offset", "Parallel", "Swim", "Climb",
+        "1P", "Ready", "Hidden", "Aiming"
+    };
+    static s32 previous[ARRAY_COUNT(labels)];
+    static s32 highlight[ARRAY_COUNT(labels)];
+    static PlayState* lastPlay;
+    static u32 lastFrame;
+
+    if ((cam == NULL) || (player == NULL)) {
+        return;
+    }
+    head = &player->bodyPartsPos[PLAYER_BODYPART_HEAD];
+    distance = (s32)(10.0f * sqrtf(SQ(eye->x - head->x) + SQ(eye->y - head->y) + SQ(eye->z - head->z)));
+    values[0] = play->activeCamId;
+    values[1] = cam->setting;
+    values[2] = cam->mode;
+    values[3] = d->function;
+    values[4] = cam->bgCamIndex;
+    values[5] = d->firstState;
+    values[6] = cam->animState;
+    values[7] = d->peakTimer;
+    values[8] = cam->camDir.x;
+    values[9] = cam->camDir.y;
+    values[10] = cam->roll;
+    values[11] = gHobGameplayHeadRoll;
+    values[12] = gHobGameplayLookOffsetRoll;
+    values[13] = d->parallel;
+    values[14] = !!(player->stateFlags1 & PLAYER_STATE1_27);
+    values[15] = d->climbing;
+    values[16] = gHobFirstPersonActive;
+    values[17] = gHobFirstPersonViewReady;
+    values[18] = d->hidden;
+    values[19] = d->aiming;
+
+    GfxPrint_SetColor(printer, 100, 220, 255, 255);
+    GfxPrint_SetPos(printer, 1, 5);
+    GfxPrint_Printf(printer, "F%d C%d", (s32)play->gameplayFrames, d->calls);
+    for (i = 0; i < ARRAY_COUNT(labels); i++) {
+        if ((lastPlay != play) || (lastFrame + 1 != play->gameplayFrames)) {
+            highlight[i] = 0;
+        } else if (values[i] != previous[i]) {
+            highlight[i] = 3;
+        }
+        previous[i] = values[i];
+        if (highlight[i] > 0) {
+            highlight[i]--;
+            GfxPrint_SetColor(printer, 255, 220, 80, 255);
+        } else if ((i >= 13) && (values[i] == 1)) {
+            GfxPrint_SetColor(printer, 100, 255, 120, 255);
+        } else {
+            GfxPrint_SetColor(printer, 255, 255, 255, 255);
+        }
+        GfxPrint_SetPos(printer, 1, 6 + i);
+        GfxPrint_Printf(printer, "%s %d", labels[i], values[i]);
+    }
+    lastPlay = play;
+    lastFrame = play->gameplayFrames;
+    GfxPrint_SetColor(printer, 100, 220, 255, 255);
+    GfxPrint_SetPos(printer, 1, 26);
+    GfxPrint_Printf(printer, "Act %08X", (u32)player->actionFunc);
+    // Heuristic only. Boomerang pullback can legitimately exceed 15 units.
+    if (gHobFirstPersonActive && gHobFirstPersonViewReady && (distance > 150)) {
+        GfxPrint_SetColor(printer, 255, 90, 90, 255);
+    }
+    GfxPrint_SetPos(printer, 1, 27);
+    GfxPrint_Printf(printer, "EyeHead %d.%d", distance / 10, distance % 10);
+}
+
 void HobDebug_Draw(GfxPrint* printer) {
     s32 i;
     SequencePlayer* bgmPlayer = &gAudioCtx.seqPlayers[SEQ_PLAYER_BGM_MAIN];
@@ -1235,7 +1317,7 @@ void HobDebug_Draw(GfxPrint* printer) {
             GfxPrint_SetPos(printer, 2, 19);
             GfxPrint_Printf(printer, "Field of View");
             GfxPrint_SetPos(printer, 2, 25);
-            GfxPrint_Printf(printer, "Gameplay v3.3.16");
+            GfxPrint_Printf(printer, "Gameplay v3.3.17");
 
             for (i = 0; i < HOB_LOCOMOTION_ROW_COUNT; i++) {
                 s32 value = *sHobLocomotionRows[i].value;
@@ -2525,6 +2607,27 @@ Play_Draw_skip:
 #if ENABLE_F3DEX3
     OcclusionPlane_Draw_PostCamUpdate(this);
 #endif
+
+    if (gHobCameraDiag.enabled) {
+        if (gHobDebugMode == HOB_DEBUG_NONE) {
+            GfxPrint printer;
+            Gfx* gfxRef = POLY_OPA_DISP;
+            Gfx* gfx = Gfx_Open(gfxRef);
+
+            gSPDisplayList(OVERLAY_DISP++, gfx);
+            GfxPrint_Init(&printer);
+            GfxPrint_Open(&printer, gfx);
+            HobDebug_DrawCamera(this, &printer);
+            gfx = GfxPrint_Close(&printer);
+            GfxPrint_Destroy(&printer);
+            gSPEndDisplayList(gfx++);
+            Gfx_Close(gfxRef, gfx);
+            POLY_OPA_DISP = gfx;
+        }
+        gHobCameraDiag.calls = 0;
+        gHobCameraDiag.firstState = gHobCameraDiag.function = gHobCameraDiag.peakTimer = -1;
+        gHobCameraDiag.parallel = gHobCameraDiag.hidden = gHobCameraDiag.aiming = gHobCameraDiag.climbing = -1;
+    }
 
     Camera_Finish(GET_ACTIVE_CAM(this));
 

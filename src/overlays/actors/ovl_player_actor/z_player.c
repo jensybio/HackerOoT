@@ -12883,6 +12883,9 @@ void Player_UpdateCommon(Player* this, PlayState* play, Input* input) {
             Player_HobBeginAutoParallel(play, this);
             Player_HobHandleAimInput(this, play, input);
             hobAutoParallelThisFrame = sHobAutoParallel;
+            if (gHobCameraDiag.enabled) {
+                gHobCameraDiag.parallel = !!(this->stateFlags1 & PLAYER_STATE1_PARALLEL);
+            }
         }
         // END NEW
         func_80847298(this);
@@ -13872,6 +13875,14 @@ void Player_Draw(Actor* thisx, PlayState* play2) {
                 // Player is behind the camera
                 overrideLimbDraw = Player_OverrideLimbDrawGameplayCrawling;
             }
+        }
+
+        if (gHobCameraDiag.enabled && (this == GET_PLAYER(play))) {
+            gHobCameraDiag.hidden = (overrideLimbDraw == Player_OverrideLimbDrawGameplayFirstPerson) ||
+                                    (overrideLimbDraw == Player_OverrideLimbDrawGameplayAim) ||
+                                    (overrideLimbDraw == Player_OverrideLimbDrawGameplayEmbodied);
+            gHobCameraDiag.aiming = !!Player_HobIsGameplayAiming(this, play);
+            gHobCameraDiag.climbing = !!Player_HobIsClimbing(this);
         }
 
         if (this->stateFlags2 & PLAYER_STATE2_26) {
