@@ -1232,6 +1232,14 @@ static void HobDebug_DrawCamera(PlayState* play, GfxPrint* printer) {
         GfxPrint_SetPos(printer, 1, 6 + i);
         GfxPrint_Printf(printer, "%s %d", labels[i], values[i]);
     }
+    // Place pose diagnostics alongside the roll readings, clear of the HUD.
+    GfxPrint_SetColor(printer, 100, 220, 255, 255);
+    GfxPrint_SetPos(printer, 25, 16);
+    GfxPrint_Printf(printer, "HeadMode %d", gHobGameplayHeadMode);
+    GfxPrint_SetPos(printer, 25, 17);
+    GfxPrint_Printf(printer, "SampleMode %d", gHobGameplayHeadSampleMode);
+    GfxPrint_SetPos(printer, 25, 18);
+    GfxPrint_Printf(printer, "Calibrated %d", gHobGameplayHeadCalibrated);
     lastPlay = play;
     lastFrame = play->gameplayFrames;
     GfxPrint_SetColor(printer, 100, 220, 255, 255);
@@ -1317,7 +1325,7 @@ void HobDebug_Draw(GfxPrint* printer) {
             GfxPrint_SetPos(printer, 2, 19);
             GfxPrint_Printf(printer, "Field of View");
             GfxPrint_SetPos(printer, 2, 25);
-            GfxPrint_Printf(printer, "Gameplay v3.3.17");
+            GfxPrint_Printf(printer, "Gameplay v3.3.18");
 
             for (i = 0; i < HOB_LOCOMOTION_ROW_COUNT; i++) {
                 s32 value = *sHobLocomotionRows[i].value;

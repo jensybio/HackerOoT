@@ -12109,21 +12109,29 @@ static s32 Player_HobCanUseGameplayPerspective(PlayState* play, Player* this) {
            (R_SCENE_CAM_TYPE != SCENE_CAM_TYPE_FIXED_TOGGLE_VIEWPOINT);
 }
 
-// Only surface swimming uses the ground-style facing lock. Dive, resurfacing,
-// knockback and ledge transitions have their own animation and yaw handling.
-static s32 Player_HobSwimLocomotion(Player* this) {
-    return (this->stateFlags1 & PLAYER_STATE1_27) && !(this->stateFlags1 & PLAYER_STATE1_10) &&
-           !(this->stateFlags2 & PLAYER_STATE2_10) && (this->currentBoots != PLAYER_BOOTS_IRON) &&
-           ((this->actionFunc == Player_Action_8084D610) || (this->actionFunc == Player_Action_8084D84C) ||
-            (this->actionFunc == Player_Action_8084DAB4));
-}
-
-// Check again after the action, which can start a dive or climb in this frame.
+// The water flag also covers walking on the bottom in Iron Boots.
+// Classify by movement action, including the steerable dive and ascent.
 static s32 Player_HobParallelLocomotion(Player* this) {
-    if (this->stateFlags1 & PLAYER_STATE1_27) {
-        return Player_HobSwimLocomotion(this);
+    if (this->stateFlags1 & PLAYER_STATE1_10) {
+        return false;
     }
-    return (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) && Player_HobGroundLocomotion(this);
+    if (this->stateFlags1 & PLAYER_STATE1_27) {
+        if ((this->actionFunc == Player_Action_8084D610) || (this->actionFunc == Player_Action_8084D84C) ||
+            (this->actionFunc == Player_Action_8084DAB4) || (this->actionFunc == Player_Action_8084DC48)) {
+            return true;
+        }
+    }
+
+    // Ordinary air steering, excluding scripted jumps and the landing frame.
+    if (this->actionFunc == Player_Action_8084411C) {
+        return !(this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) && !(this->stateFlags2 & PLAYER_STATE2_19);
+    }
+
+    // Shield and mobile spin-charge actions also read directional input.
+    // Keep this separate from the ground predicate used by aiming and warp.
+    return Player_HobGroundLocomotion(this) || (this->actionFunc == Player_Action_80840450) ||
+           (this->actionFunc == Player_Action_80844E68) || (this->actionFunc == Player_Action_80845000) ||
+           (this->actionFunc == Player_Action_80845308);
 }
 
 // NEW: borrow only the vanilla Parallel locomotion flag during the action
@@ -12176,6 +12184,39 @@ static s32 Player_HobCanOverrideCameraMode(s32 camMode) {
     }
 }
 // END NEW
+
+// Merge port 2 Z into the already drawn item's local input. Native item
+// handlers still own charge, projectile creation, ammo and release timing.
+static void Player_HobMergeFire(Player* this, PlayState* play, Input* input) {
+    Input* pad = &play->state.input[1];
+    s32 slot = this->heldItemButton;
+    u16 mask;
+    s32 wasDown;
+    s32 down;
+
+    if ((gHobControllerScheme != HOB_CONTROLLER_EXPERIMENTAL_B) || (gHobDebugMode != HOB_DEBUG_NONE) ||
+        (pad->cur.errno != 0) || (this->textboxBtnCooldownTimer != 0) ||
+        (input->press.button & (BTN_A | BTN_B)) || (slot <= 0) || ((u32)slot >= ARRAY_COUNT(sItemButtons)) ||
+        (this->upperActionFunc == Player_UpperAction_ChangeHeldItem) ||
+        (this->stateFlags1 & (PLAYER_STATE1_START_CHANGING_HELD_ITEM | PLAYER_STATE1_BOOMERANG_THROWN)) ||
+        !Player_HobIsGameplayAiming(this, play) ||
+        (Player_ItemToItemAction(Player_GetItemOnButton(play, slot)) != this->heldItemAction)) {
+        return;
+    }
+    mask = sItemButtons[slot];
+    if (!((pad->cur.button | pad->prev.button) & BTN_Z) ||
+        (input->press.button & (BTN_CLEFT | BTN_CDOWN | BTN_CRIGHT) & ~mask)) {
+        return;
+    }
+
+    // Changing hands while either button is held must not fire a second shot.
+    wasDown = (input->prev.button & mask) || (pad->prev.button & BTN_Z);
+    down = (input->cur.button & mask) || (pad->cur.button & BTN_Z);
+    input->prev.button = (input->prev.button & ~mask) | (wasDown ? mask : 0);
+    input->cur.button = (input->cur.button & ~mask) | (down ? mask : 0);
+    input->press.button = (input->press.button & ~mask) | (down && !wasDown ? mask : 0);
+    input->rel.button = (input->rel.button & ~mask) | (!down && wasDown ? mask : 0);
+}
 
 // Both the upper-body pose and boomerang launch read focus rotation.
 // Apply before the action and again after native movement updates the torso.
@@ -13557,6 +13598,7 @@ void Player_Update(Actor* thisx, PlayState* play) {
             }
             // END NEW
             HobInput_Remap(&input);
+            Player_HobMergeFire(this, play, &input);
 
             // NEW: reserve Z only for ordinary experimental first-person movement.
             // A held modifier must be released before it can become a targeting press.

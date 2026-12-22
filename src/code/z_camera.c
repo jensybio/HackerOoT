@@ -4714,6 +4714,7 @@ s32 Camera_Subj3(Camera* camera) {
     Vec3f* pad2;
     f32 playerHeight;
     f32 headBob = 100.0f;
+    s32 establishedView;
 
     sp60 = Actor_GetFocus(&camera->player->actor);
     playerHeight = Player_GetHeight(camera->player);
@@ -4842,9 +4843,10 @@ s32 Camera_Subj3(Camera* camera) {
     roData->atOffset.z = GET_NEXT_RO_DATA(values) * 0.1f;
     roData->fovTarget = GET_NEXT_RO_DATA(values);
     roData->interfaceField = GET_NEXT_RO_DATA(values);
-    if (gHobFirstPersonActive && gHobFirstPersonViewReady && (camera->camId == CAM_ID_MAIN) &&
-        (camera->mode == CAM_MODE_FIRST_PERSON) && (camera->player == GET_PLAYER(camera->play)) &&
-        (camera->player->unk_6AD == 0)) {
+    establishedView = gHobFirstPersonActive && gHobFirstPersonViewReady && (camera->camId == CAM_ID_MAIN) &&
+                      (camera->mode == CAM_MODE_FIRST_PERSON) && (camera->player == GET_PLAYER(camera->play)) &&
+                      (camera->player->unk_6AD == 0);
+    if (establishedView) {
         Camera_HobApplyAimPlacement(roData, playerHeight);
         // Subj3 slot 8 holds the interface flags. Follow the current aim
         // sample only; the engine animates the bars independently of the eye.
@@ -4874,7 +4876,9 @@ s32 Camera_Subj3(Camera* camera) {
         rwData->r = sp7C.r;
         rwData->yaw = sp7C.yaw;
         rwData->pitch = sp7C.pitch;
-        rwData->animTimer = CAM_DEFAULT_ANIM_TIME;
+        // A BG setting reload inside continuous gameplay 1P is not a new entry.
+        // R3 and camera ownership changes clear readiness before a real entry.
+        rwData->animTimer = establishedView ? 0 : CAM_DEFAULT_ANIM_TIME;
         camera->dist = roData->eyeNextDist;
         camera->animState++;
         camera->rUpdateRateInv = 1.0f;
