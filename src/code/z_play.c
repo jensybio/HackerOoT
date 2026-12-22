@@ -1325,7 +1325,7 @@ void HobDebug_Draw(GfxPrint* printer) {
             GfxPrint_SetPos(printer, 2, 19);
             GfxPrint_Printf(printer, "Field of View");
             GfxPrint_SetPos(printer, 2, 25);
-            GfxPrint_Printf(printer, "Gameplay v3.3.18");
+            GfxPrint_Printf(printer, "Gameplay v3.3.19");
 
             for (i = 0; i < HOB_LOCOMOTION_ROW_COUNT; i++) {
                 s32 value = *sHobLocomotionRows[i].value;

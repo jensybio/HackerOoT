@@ -3006,7 +3006,7 @@ static s32 Player_HobGroundLocomotion(Player* this);
 static s32 Player_HobCanUseGameplayPerspective(PlayState* play, Player* this);
 
 // Keep the temporary movement flag distinct from a real Z lock or parallel view.
-static s32 Player_HobIsGameplayAiming(Player* this, PlayState* play) {
+static s32 Player_HobHasRangedWeaponEquipped(Player* this, PlayState* play) {
     s32 item = this->heldItemAction;
 
     return (((item >= PLAYER_IA_BOW) && (item <= PLAYER_IA_BOW_LIGHT)) ||
@@ -3021,6 +3021,15 @@ static s32 Player_HobIsGameplayAiming(Player* this, PlayState* play) {
            (sHobAutoParallel || !(this->stateFlags1 & PLAYER_STATE1_PARALLEL)) && Player_HobGroundLocomotion(this);
 }
 
+// The native upper action distinguishes raised weapons from carried ones.
+// Keep the release pose through the boomerang's spawn frame.
+static s32 Player_HobIsGameplayAiming(Player* this, PlayState* play) {
+    return Player_HobHasRangedWeaponEquipped(this, play) &&
+           ((this->upperActionFunc == func_808351D4) || (this->upperActionFunc == func_808353D8) ||
+            (this->upperActionFunc == func_80835884) || (this->upperActionFunc == func_808358F0) ||
+            ((this->upperActionFunc == func_808359FC) && !(this->stateFlags1 & PLAYER_STATE1_BOOMERANG_THROWN)));
+}
+
 s32 Player_UpperAction_ChangeHeldItem(Player* this, PlayState* play) {
     if (LinkAnimation_Update(play, &this->upperSkelAnime) ||
         ((Player_ItemToItemAction(this->heldItemId) == this->heldItemAction) &&
@@ -3031,7 +3040,7 @@ s32 Player_UpperAction_ChangeHeldItem(Player* this, PlayState* play) {
         this->idleType = PLAYER_IDLE_DEFAULT;
         // Equipping the boomerang can synthesize a use even after a short tap.
         // Only begin its throw sequence if the assigned button is still down.
-        if ((this->heldItemAction == PLAYER_IA_BOOMERANG) && Player_HobIsGameplayAiming(this, play) &&
+        if ((this->heldItemAction == PLAYER_IA_BOOMERANG) && Player_HobHasRangedWeaponEquipped(this, play) &&
             ((u32)this->heldItemButton < ARRAY_COUNT(sItemButtons))) {
             sUseHeldItem = (sControlInput->cur.button & sItemButtons[this->heldItemButton]) != 0;
         }
@@ -3177,7 +3186,13 @@ s32 func_80834FBC(Player* this) {
 }
 
 s32 func_8083501C(Player* this, PlayState* play) {
-    if (this->unk_860 >= 0) {
+    // A real press from carry fires on release. The synthetic equip use
+    // remains negative so a short initial draw does not fire.
+    if (sUseHeldItem && Player_HobHasRangedWeaponEquipped(this, play) &&
+        ((u32)this->heldItemButton < ARRAY_COUNT(sItemButtons)) &&
+        (sControlInput->press.button & sItemButtons[this->heldItemButton])) {
+        this->unk_860 = ABS(this->unk_860);
+    } else if (this->unk_860 >= 0) {
         this->unk_860 = -this->unk_860;
     }
 
@@ -3299,7 +3314,7 @@ s32 func_808353D8(Player* this, PlayState* play) {
             this->unk_834--;
         }
 
-        if (Player_HobIsGameplayAiming(this, play) || Player_IsZTargeting(this) || (this->unk_6AD != 0) ||
+        if (Player_HobHasRangedWeaponEquipped(this, play) || Player_IsZTargeting(this) || (this->unk_6AD != 0) ||
             (this->stateFlags1 & PLAYER_STATE1_20)) {
             if (this->unk_834 == 0) {
                 this->unk_834++;
@@ -3322,6 +3337,11 @@ s32 func_808353D8(Player* this, PlayState* play) {
 }
 
 s32 func_80835588(Player* this, PlayState* play) {
+    // A second A may use the contextual action even during the lowering animation.
+    if ((sUseHeldItem || (sControlInput->press.button & BTN_A)) && Player_HobHasRangedWeaponEquipped(this, play)) {
+        Player_SetUpperActionFunc(this, func_8083501C);
+        return func_8083501C(this, play);
+    }
     if (!(this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) || LinkAnimation_Update(play, &this->upperSkelAnime)) {
         Player_SetUpperActionFunc(this, func_8083501C);
     }
@@ -3470,7 +3490,7 @@ s32 func_808359FC(Player* this, PlayState* play) {
             boomerang->returnTimer = 20;
             this->stateFlags1 |= PLAYER_STATE1_BOOMERANG_THROWN;
 
-            if (!Player_CheckHostileLockOn(this) && !Player_HobIsGameplayAiming(this, play)) {
+            if (!Player_CheckHostileLockOn(this) && !Player_HobHasRangedWeaponEquipped(this, play)) {
                 Player_SetParallel(this);
             }
 
@@ -11687,7 +11707,9 @@ void Player_UpdateInterface(PlayState* play, Player* this) {
         if (Player_HobIsGameplayAiming(this, play) && !(this->stateFlags1 & PLAYER_STATE1_BOOMERANG_THROWN) &&
             (this->upperActionFunc != Player_UpperAction_ChangeHeldItem) &&
             (!Player_HoldsHookshot(this) || (this->actor.child != NULL))) {
-            doAction = DO_ACTION_PUTAWAY;
+            doAction = DO_ACTION_RETURN;
+        } else if ((doAction == DO_ACTION_PUTAWAY) && Player_HobHasRangedWeaponEquipped(this, play)) {
+            // Do not hide the next contextual action for 20 frames after Return.
             this->putAwayCooldownTimer = 0;
         }
         if (doAction != DO_ACTION_PUTAWAY) {
@@ -12170,8 +12192,16 @@ static void Player_HobEndAutoParallel(Player* this) {
 }
 // END NEW
 
-static s32 Player_HobCanOverrideCameraMode(s32 camMode) {
+static s32 Player_HobIsKnockback(Player* this) {
+    return (this->actionFunc == Player_Action_8084377C) || (this->actionFunc == Player_Action_80843954) ||
+           (this->actionFunc == Player_Action_80843A38);
+}
+
+static s32 Player_HobCanOverrideCameraMode(Player* this, s32 camMode) {
     switch (camMode) {
+        case CAM_MODE_STILL:
+            // Ordinary melee swings also request STILL. Preserve their camera.
+            return this->actionFunc == Player_Action_8084377C;
         case CAM_MODE_NORMAL:
         case CAM_MODE_JUMP:
         case CAM_MODE_FREE_FALL:
@@ -12199,7 +12229,7 @@ static void Player_HobMergeFire(Player* this, PlayState* play, Input* input) {
         (input->press.button & (BTN_A | BTN_B)) || (slot <= 0) || ((u32)slot >= ARRAY_COUNT(sItemButtons)) ||
         (this->upperActionFunc == Player_UpperAction_ChangeHeldItem) ||
         (this->stateFlags1 & (PLAYER_STATE1_START_CHANGING_HELD_ITEM | PLAYER_STATE1_BOOMERANG_THROWN)) ||
-        !Player_HobIsGameplayAiming(this, play) ||
+        !Player_HobHasRangedWeaponEquipped(this, play) ||
         (Player_ItemToItemAction(Player_GetItemOnButton(play, slot)) != this->heldItemAction)) {
         return;
     }
@@ -12243,10 +12273,20 @@ static void Player_HobHandleAimInput(Player* this, PlayState* play, Input* input
             Actor_Kill(this->heldActor);
             this->actor.child = this->heldActor = NULL;
         }
+        // Return only lowers the weapon. Leave the slot, hook actor and
+        // gameplay camera intact. A subsequent A uses native contextual input.
+        input->press.button &= ~(BTN_CLEFT | BTN_CDOWN | BTN_CRIGHT);
         this->unk_834 = 0;
-        Player_PutAwayHeldItem(play, this);
-        if (this->stateFlags1 & PLAYER_STATE1_START_CHANGING_HELD_ITEM) {
-            Player_StartChangingHeldItem(this, play);
+        this->putAwayCooldownTimer = 0;
+        this->stateFlags1 &= ~PLAYER_STATE1_9;
+        func_8083B010(this);
+        if (this->heldItemAction == PLAYER_IA_BOOMERANG) {
+            Player_SetUpperActionFunc(this, func_80835800);
+        } else if (Player_HoldsHookshot(this)) {
+            Player_SetUpperActionFunc(this, func_8083501C);
+        } else {
+            Player_SetUpperActionFunc(this, func_80835588);
+            LinkAnimation_PlayOnce(play, &this->upperSkelAnime, &gPlayerAnim_link_bow_bow_shoot_end);
         }
         return;
     }
@@ -12257,7 +12297,7 @@ static void Player_HobHandleAimInput(Player* this, PlayState* play, Input* input
 
 void Player_UpdateCamAndSeqModes(PlayState* play, Player* this) {
     s32 hobBoomerangFlight = (this->stateFlags1 & PLAYER_STATE1_BOOMERANG_THROWN) &&
-                             Player_HobIsGameplayAiming(this, play);
+                             Player_HobHasRangedWeaponEquipped(this, play);
     u8 seqMode;
     s32 pad;
     Actor* focusActor;
@@ -12338,7 +12378,7 @@ void Player_UpdateCamAndSeqModes(PlayState* play, Player* this) {
             // NEW: substitute only a compatible mode; native special cameras
             // and item/aim states retain priority.
             if (gHobFirstPersonRequested && Player_HobCanUseGameplayPerspective(play, this) &&
-                Player_HobCanOverrideCameraMode(camMode) &&
+                Player_HobCanOverrideCameraMode(this, camMode) &&
                 Camera_HobSupportsGameplayFirstPerson(Play_GetCamera(play, CAM_ID_MAIN)) &&
                 !(Play_GetCamera(play, CAM_ID_MAIN)->stateFlags & CAM_STATE_LOCK_MODE)) {
                 Camera* camera = Play_GetCamera(play, CAM_ID_MAIN);
@@ -13452,6 +13492,7 @@ static void Player_HobUpdateGameplayHeadMode(PlayState* play, Player* this) {
         ((this->stateFlags1 & (PLAYER_STATE1_13 | PLAYER_STATE1_14 | PLAYER_STATE1_18 |
                               PLAYER_STATE1_19 | PLAYER_STATE1_21)) ||
         (this->stateFlags2 & PLAYER_STATE2_8) ||
+        Player_HobIsKnockback(this) ||
         (this->actionFunc == Player_Action_8084411C) ||
         (this->actionFunc == Player_Action_80845668) ||
         (this->actionFunc == Player_Action_8084B78C) ||

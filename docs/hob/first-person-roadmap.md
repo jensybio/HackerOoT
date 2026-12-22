@@ -1,8 +1,15 @@
 # Hero of Blocks – First-person gameplay
 
-## 3.3.18 playtest
+## 3.3.19 — pending Ares verification
 
-This is a test build. Keep the following cases open until verified in Ares.
+- Draw bow, slingshot, hookshot and longshot with a short D-pad tap. Expect Return, aiming FOV and letterbox. Cancel a held shot with A or B. Releasing afterwards should spend no ammunition and fire no projectile.
+- After Return, expect gameplay FOV, no aim bars and the item still in hand. Press ZR or the same D-pad button to aim and fire again. Test an immediate re-press during lowering. At rest away from interactions, A should put the weapon away. Test B and door prompts in the carried state.
+- Test boomerang cancellation before release, normal flight, catch and ZR rethrow. Check empty ammo, magic arrows, switching items and hookshot flight.
+- Repeat the two Moblin hits. Check camera mode 6, function 19, stable Ready and HeadMode 3 during launch, landing and recovery if calibrated. Inspect the handoff and any body clipping. Compare sword swings and ordinary third-person damage.
+
+## 3.3.18 — playtest passed
+
+Reported working in Ares. Keep these cases for regression testing.
 
 - **Camera reinitialization** — Walk both ways across dungeon setting boundaries 3 ↔ 62 and 62 ↔ 4. In established 1P, expect Timer 0, no sudden view of the body and no interruption of aim. Verify normal camera entry with R3, scene loads and cutscene exits. ViewReady still gates head hiding, weapon placement and FOV.
 - **ZR fire** — In Experimental B, draw with the assigned D-pad button, then use Z on controller 2. Test bow, slingshot, hookshot, longshot and boomerang. Check press, hold, release, swapping fingers while held, A/B cancel, empty ammo and changing items. ZR alone should never equip an item.
@@ -15,7 +22,7 @@ This is a test build. Keep the following cases open until verified in Ares.
 | --- | --- | --- |
 | Persistent Weird Angles | Intermittent in Sacred Forest Meadow and Forest Temple. Knockback, idle and prior cutscene are possible triggers. | Compare first visit with Sheik and revisit. Test Natural Head Roll 0 then 100, R3 and scene reload. |
 | Persistent Disabled HUD | Dim icons can remain usable. Water association unconfirmed. | Compare HUD alpha, item status and environment on exit from water. |
-| Headless Link | Knockback, underwater ascent and climbing can expose the body. | Retest ascent after parallel changes. Compare climbing at 0/0 and 50/50 FOV. |
+| Headless Link | Knockback and climbing can expose the body. Underwater parallel movement passed. | Retest knockback in 3.3.19. Compare climbing at 0/0 and 50/50 FOV. |
 
 ## Later work
 
