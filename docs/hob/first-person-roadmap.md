@@ -1,6 +1,15 @@
 # Hero of Blocks – First-person gameplay
 
-## 3.3.19 — pending Ares verification
+## 3.3.20 — ZR input parity, pending Ares verification
+
+- Experimental B with 1P selected. Z on controller 2 mirrors the assigned D-pad button for the ranged weapon in hand. Native item handling decides whether the input can be used.
+- Compare ZR and D-pad immediately after Return, during lowering and after a pause. Repeat standing, walking, strafing and changing direction. Test bow, slingshot, hookshot, longshot and boomerang.
+- Hold both triggers and release one at a time. Expect one shot on the last release. Cancel with A/B, release, then press again. Verify ZR never equips a weapon or overrides an explicit slot change.
+- If ZR still misses a press, capture the port 2 button events and the selected item slot alongside the player action. Full movement while aiming is a separate experiment.
+
+## 3.3.19 — playtest notes
+
+Return and ZR worked in first person. ZR intermittently failed to rearm from carry while moving or shortly after Return. Moblin knockback improved, including the head shake on recovery. Keep the following regression checks.
 
 - Draw bow, slingshot, hookshot and longshot with a short D-pad tap. Expect Return, aiming FOV and letterbox. Cancel a held shot with A or B. Releasing afterwards should spend no ammunition and fire no projectile.
 - After Return, expect gameplay FOV, no aim bars and the item still in hand. Press ZR or the same D-pad button to aim and fire again. Test an immediate re-press during lowering. At rest away from interactions, A should put the weapon away. Test B and door prompts in the carried state.
@@ -22,9 +31,18 @@ Reported working in Ares. Keep these cases for regression testing.
 | --- | --- | --- |
 | Persistent Weird Angles | Intermittent in Sacred Forest Meadow and Forest Temple. Knockback, idle and prior cutscene are possible triggers. | Compare first visit with Sheik and revisit. Test Natural Head Roll 0 then 100, R3 and scene reload. |
 | Persistent Disabled HUD | Dim icons can remain usable. Water association unconfirmed. | Compare HUD alpha, item status and environment on exit from water. |
-| Headless Link | Knockback and climbing can expose the body. Underwater parallel movement passed. | Retest knockback in 3.3.19. Compare climbing at 0/0 and 50/50 FOV. |
+| Headless Link | Climbing can expose the body. Moblin knockback improved in 3.3.19. | Compare climbing at 0/0 and 50/50 FOV. Keep ViewReady until a specific regression is reproduced. |
+
+## Forced perspectives — first-person coverage
+
+- Working in playtests — ordinary movement, swimming, Iron Boots, ranged aiming and knockback.
+- Recheck climbing with wider FOV. Compare sword attacks and Z-targeting with their existing cameras.
+- Preview door-opening animations and selected cutscenes from Link’s perspective. Check camera handoff, visibility and framing before enabling individual cases.
+- Explore horseback movement, death and revival later.
 
 ## Later work
+
+- Plan a standalone vanilla campaign branch with 1P changes only. Verify normal saves across builds and document controls and patch distribution.
 
 - Separate camera ownership, rendering and movement decisions after regression tests.
 - Prototype full movement while aiming independently of the ZR input change.

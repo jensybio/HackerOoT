@@ -3005,13 +3005,19 @@ s32 Player_UpperAction_Sword(Player* this, PlayState* play) {
 static s32 Player_HobGroundLocomotion(Player* this);
 static s32 Player_HobCanUseGameplayPerspective(PlayState* play, Player* this);
 
-// Keep the temporary movement flag distinct from a real Z lock or parallel view.
-static s32 Player_HobHasRangedWeaponEquipped(Player* this, PlayState* play) {
+// Input mapping needs only the held weapon. Camera and pose eligibility
+// are evaluated later, during the same item update as a physical D-pad press.
+static s32 Player_HobHasRangedWeaponEquipped(Player* this) {
     s32 item = this->heldItemAction;
 
-    return (((item >= PLAYER_IA_BOW) && (item <= PLAYER_IA_BOW_LIGHT)) ||
-            (item == PLAYER_IA_SLINGSHOT) || (item == PLAYER_IA_HOOKSHOT) ||
-            (item == PLAYER_IA_LONGSHOT) || (item == PLAYER_IA_BOOMERANG)) &&
+    return ((item >= PLAYER_IA_BOW) && (item <= PLAYER_IA_BOW_LIGHT)) ||
+           (item == PLAYER_IA_SLINGSHOT) || (item == PLAYER_IA_HOOKSHOT) ||
+           (item == PLAYER_IA_LONGSHOT) || (item == PLAYER_IA_BOOMERANG);
+}
+
+// Keep the temporary movement flag distinct from a real Z lock or parallel view.
+static s32 Player_HobCanUseGameplayAim(Player* this, PlayState* play) {
+    return Player_HobHasRangedWeaponEquipped(this) &&
            gHobFirstPersonRequested && gHobFirstPersonActive && Player_HobCanUseGameplayPerspective(play, this) &&
            (play->shootingGalleryStatus == 0) && (this->focusActor == NULL) && (this->autoLockOnActor == NULL) &&
            (this->actor.parent == NULL) && (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) &&
@@ -3024,7 +3030,7 @@ static s32 Player_HobHasRangedWeaponEquipped(Player* this, PlayState* play) {
 // The native upper action distinguishes raised weapons from carried ones.
 // Keep the release pose through the boomerang's spawn frame.
 static s32 Player_HobIsGameplayAiming(Player* this, PlayState* play) {
-    return Player_HobHasRangedWeaponEquipped(this, play) &&
+    return Player_HobCanUseGameplayAim(this, play) &&
            ((this->upperActionFunc == func_808351D4) || (this->upperActionFunc == func_808353D8) ||
             (this->upperActionFunc == func_80835884) || (this->upperActionFunc == func_808358F0) ||
             ((this->upperActionFunc == func_808359FC) && !(this->stateFlags1 & PLAYER_STATE1_BOOMERANG_THROWN)));
@@ -3040,7 +3046,7 @@ s32 Player_UpperAction_ChangeHeldItem(Player* this, PlayState* play) {
         this->idleType = PLAYER_IDLE_DEFAULT;
         // Equipping the boomerang can synthesize a use even after a short tap.
         // Only begin its throw sequence if the assigned button is still down.
-        if ((this->heldItemAction == PLAYER_IA_BOOMERANG) && Player_HobHasRangedWeaponEquipped(this, play) &&
+        if ((this->heldItemAction == PLAYER_IA_BOOMERANG) && Player_HobCanUseGameplayAim(this, play) &&
             ((u32)this->heldItemButton < ARRAY_COUNT(sItemButtons))) {
             sUseHeldItem = (sControlInput->cur.button & sItemButtons[this->heldItemButton]) != 0;
         }
@@ -3188,7 +3194,7 @@ s32 func_80834FBC(Player* this) {
 s32 func_8083501C(Player* this, PlayState* play) {
     // A real press from carry fires on release. The synthetic equip use
     // remains negative so a short initial draw does not fire.
-    if (sUseHeldItem && Player_HobHasRangedWeaponEquipped(this, play) &&
+    if (sUseHeldItem && Player_HobCanUseGameplayAim(this, play) &&
         ((u32)this->heldItemButton < ARRAY_COUNT(sItemButtons)) &&
         (sControlInput->press.button & sItemButtons[this->heldItemButton])) {
         this->unk_860 = ABS(this->unk_860);
@@ -3314,7 +3320,7 @@ s32 func_808353D8(Player* this, PlayState* play) {
             this->unk_834--;
         }
 
-        if (Player_HobHasRangedWeaponEquipped(this, play) || Player_IsZTargeting(this) || (this->unk_6AD != 0) ||
+        if (Player_HobCanUseGameplayAim(this, play) || Player_IsZTargeting(this) || (this->unk_6AD != 0) ||
             (this->stateFlags1 & PLAYER_STATE1_20)) {
             if (this->unk_834 == 0) {
                 this->unk_834++;
@@ -3338,7 +3344,7 @@ s32 func_808353D8(Player* this, PlayState* play) {
 
 s32 func_80835588(Player* this, PlayState* play) {
     // A second A may use the contextual action even during the lowering animation.
-    if ((sUseHeldItem || (sControlInput->press.button & BTN_A)) && Player_HobHasRangedWeaponEquipped(this, play)) {
+    if ((sUseHeldItem || (sControlInput->press.button & BTN_A)) && Player_HobCanUseGameplayAim(this, play)) {
         Player_SetUpperActionFunc(this, func_8083501C);
         return func_8083501C(this, play);
     }
@@ -3490,7 +3496,7 @@ s32 func_808359FC(Player* this, PlayState* play) {
             boomerang->returnTimer = 20;
             this->stateFlags1 |= PLAYER_STATE1_BOOMERANG_THROWN;
 
-            if (!Player_CheckHostileLockOn(this) && !Player_HobHasRangedWeaponEquipped(this, play)) {
+            if (!Player_CheckHostileLockOn(this) && !Player_HobCanUseGameplayAim(this, play)) {
                 Player_SetParallel(this);
             }
 
@@ -11708,7 +11714,7 @@ void Player_UpdateInterface(PlayState* play, Player* this) {
             (this->upperActionFunc != Player_UpperAction_ChangeHeldItem) &&
             (!Player_HoldsHookshot(this) || (this->actor.child != NULL))) {
             doAction = DO_ACTION_RETURN;
-        } else if ((doAction == DO_ACTION_PUTAWAY) && Player_HobHasRangedWeaponEquipped(this, play)) {
+        } else if ((doAction == DO_ACTION_PUTAWAY) && Player_HobCanUseGameplayAim(this, play)) {
             // Do not hide the next contextual action for 20 frames after Return.
             this->putAwayCooldownTimer = 0;
         }
@@ -12215,37 +12221,43 @@ static s32 Player_HobCanOverrideCameraMode(Player* this, s32 camMode) {
 }
 // END NEW
 
-// Merge port 2 Z into the already drawn item's local input. Native item
-// handlers still own charge, projectile creation, ammo and release timing.
+// In 1P, port 2 Z aliases the equipped D-pad slot in the local input only.
+// Keep native press/release events even for a tap between player updates.
 static void Player_HobMergeFire(Player* this, PlayState* play, Input* input) {
     Input* pad = &play->state.input[1];
     s32 slot = this->heldItemButton;
     u16 mask;
     s32 wasDown;
     s32 down;
+    s32 pressed;
+    s32 released;
 
-    if ((gHobControllerScheme != HOB_CONTROLLER_EXPERIMENTAL_B) || (gHobDebugMode != HOB_DEBUG_NONE) ||
-        (pad->cur.errno != 0) || (this->textboxBtnCooldownTimer != 0) ||
-        (input->press.button & (BTN_A | BTN_B)) || (slot <= 0) || ((u32)slot >= ARRAY_COUNT(sItemButtons)) ||
-        (this->upperActionFunc == Player_UpperAction_ChangeHeldItem) ||
-        (this->stateFlags1 & (PLAYER_STATE1_START_CHANGING_HELD_ITEM | PLAYER_STATE1_BOOMERANG_THROWN)) ||
-        !Player_HobHasRangedWeaponEquipped(this, play) ||
+    if ((gHobControllerScheme != HOB_CONTROLLER_EXPERIMENTAL_B) || !gHobFirstPersonRequested ||
+        (gHobDebugMode != HOB_DEBUG_NONE) || (pad->cur.errno != 0) ||
+        !((pad->cur.button | pad->press.button | pad->rel.button) & BTN_Z) ||
+        (input->press.button & (BTN_A | BTN_B)) || !Player_HobHasRangedWeaponEquipped(this) ||
+        (slot <= 0) || ((u32)slot >= ARRAY_COUNT(sItemButtons)) ||
         (Player_ItemToItemAction(Player_GetItemOnButton(play, slot)) != this->heldItemAction)) {
         return;
     }
+
     mask = sItemButtons[slot];
-    if (!((pad->cur.button | pad->prev.button) & BTN_Z) ||
-        (input->press.button & (BTN_CLEFT | BTN_CDOWN | BTN_CRIGHT) & ~mask)) {
-        return;
+    if (input->press.button & (BTN_CLEFT | BTN_CDOWN | BTN_CRIGHT) & ~mask) {
+        return; // Give an explicit item change priority.
     }
 
-    // Changing hands while either button is held must not fire a second shot.
+    // One logical trigger. Releasing one source while holding the other
+    // must not shoot. A fresh press on either source starts from rest.
     wasDown = (input->prev.button & mask) || (pad->prev.button & BTN_Z);
     down = (input->cur.button & mask) || (pad->cur.button & BTN_Z);
+    pressed = ((input->press.button & mask) && !(pad->prev.button & BTN_Z)) ||
+              ((pad->press.button & BTN_Z) && !(input->prev.button & mask));
+    released = ((input->rel.button & mask) && !(pad->cur.button & BTN_Z)) ||
+               ((pad->rel.button & BTN_Z) && !(input->cur.button & mask));
     input->prev.button = (input->prev.button & ~mask) | (wasDown ? mask : 0);
     input->cur.button = (input->cur.button & ~mask) | (down ? mask : 0);
-    input->press.button = (input->press.button & ~mask) | (down && !wasDown ? mask : 0);
-    input->rel.button = (input->rel.button & ~mask) | (!down && wasDown ? mask : 0);
+    input->press.button = (input->press.button & ~mask) | (pressed ? mask : 0);
+    input->rel.button = (input->rel.button & ~mask) | (released ? mask : 0);
 }
 
 // Both the upper-body pose and boomerang launch read focus rotation.
@@ -12297,7 +12309,7 @@ static void Player_HobHandleAimInput(Player* this, PlayState* play, Input* input
 
 void Player_UpdateCamAndSeqModes(PlayState* play, Player* this) {
     s32 hobBoomerangFlight = (this->stateFlags1 & PLAYER_STATE1_BOOMERANG_THROWN) &&
-                             Player_HobHasRangedWeaponEquipped(this, play);
+                             Player_HobCanUseGameplayAim(this, play);
     u8 seqMode;
     s32 pad;
     Actor* focusActor;
