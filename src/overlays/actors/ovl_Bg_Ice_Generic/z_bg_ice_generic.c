@@ -280,6 +280,29 @@ static void BgIceGeneric_StepHorizontal(BgIceGeneric* this, PlayState* play) {
     thisx->world.pos.z += dirZ * distance;
 }
 
+// A switch is a sensor. Read the tile underneath it so a switch on ice
+// doesn't brake a passing block. Ice blocks filling sockets stay slippery.
+static s32 BgIceGeneric_IsRough(PlayState* play, Vec3f* pos, CollisionPoly* poly, s32 bgId, f32 blockY) {
+    DynaPolyActor* floorActor;
+    f32 floorY;
+
+    if (bgId != BGCHECK_SCENE) {
+        floorActor = DynaPoly_GetActor(&play->colCtx, bgId);
+        if ((floorActor != NULL) && (floorActor->actor.id == ACTOR_OBJ_SWITCH)) {
+            floorY = BgCheck_EntityRaycastDown6(&play->colCtx, &poly, &bgId, &floorActor->actor, pos, 0.0f);
+            if ((floorY <= BGCHECK_Y_MIN) || (floorY < blockY - ICE_BLOCK_FALL_THRESHOLD)) {
+                return false;
+            }
+            floorActor = (bgId == BGCHECK_SCENE) ? NULL : DynaPoly_GetActor(&play->colCtx, bgId);
+        }
+        if ((floorActor != NULL) && (floorActor->actor.id == ACTOR_BG_ICE_GENERIC)) {
+            return false;
+        }
+    }
+
+    return (poly != NULL) && (SurfaceType_GetFloorType(&play->colCtx, poly, bgId) != FLOOR_TYPE_5);
+}
+
 void BgIceGeneric_SetNextTarget(BgIceGeneric* this, PlayState* play) {
     Actor* thisx = &this->dyna.actor;
     s32 bgId;
@@ -295,7 +318,7 @@ void BgIceGeneric_SetNextTarget(BgIceGeneric* this, PlayState* play) {
     this->targetPos.y = thisx->world.pos.y;
     this->targetPos.z = thisx->world.pos.z + (dirZ * stopDistance);
  
-    // Check for lower floors along the slide path.
+    // Sample destination centers only. A drop takes precedence over friction.
     {
         Vec3f floorCheckPos;
         CollisionPoly* floorPoly;
@@ -324,6 +347,14 @@ void BgIceGeneric_SetNextTarget(BgIceGeneric* this, PlayState* play) {
 
                 this->targetPos.x = floorCheckPos.x;
                 this->targetPos.y = floorY;
+                this->targetPos.z = floorCheckPos.z;
+                break;
+            }
+
+            if ((floorY > BGCHECK_Y_MIN) &&
+                BgIceGeneric_IsRough(play, &floorCheckPos, floorPoly, bgId, thisx->world.pos.y)) {
+                // Leave Y and follower momentum alone for normal stack separation.
+                this->targetPos.x = floorCheckPos.x;
                 this->targetPos.z = floorCheckPos.z;
                 break;
             }
