@@ -2358,6 +2358,15 @@ u32 BgCheck_GetBccFlags(s32 chkWall, s32 chkFloor, s32 chkCeil, s32 chkOneFace, 
     return result;
 }
 
+// The puzzle camera can look past moving blocks. Keep scene camera exclusions.
+s32 BgCheck_HobStaticCameraLine(CollisionContext* colCtx, Vec3f* from, Vec3f* to, Vec3f* hit) {
+    CollisionPoly* poly;
+    s32 bgId;
+
+    return BgCheck_CheckLineImpl(colCtx, COLPOLY_IGNORE_CAMERA, COLPOLY_IGNORE_NONE, from, to, hit, &poly,
+                                 &bgId, NULL, 1.0f, BgCheck_GetBccFlags(true, true, true, true, false));
+}
+
 /**
  * Public. Tests if a line from `posA` to `posB` intersects with a poly
  * returns true if it does, else false

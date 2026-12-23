@@ -668,7 +668,7 @@ s32 gHobFirstPersonViewReady = false;
 s16 gHobFirstPersonYaw;
 s16 gHobFirstPersonPitch;
 s32 gHobThirdPersonAutoCenter = false;
-HobToadCamera gHobToadCamera = { false, 0, 0x2000, 1200, 35, 100, 100, false };
+HobToadCamera gHobToadCamera = { false, 0, 0x2000, 600, 75, 100, 100, true, 0, false };
 
 typedef struct {
     const char* label;
@@ -685,6 +685,7 @@ static const HobToadRow sHobToadRows[] = {
     { "Horizontal sensitivity (%)", &gHobToadCamera.horizontal, 10, 10, 200 },
     { "Vertical sensitivity (%)", &gHobToadCamera.vertical, 10, 10, 200 },
     { "Camera collision", &gHobToadCamera.collision, 1, 0, 1 },
+    { "Fog reduction (%)", &gHobToadCamera.fogReduction, 10, 0, 100 },
 };
 
 static void HobToad_Adjust(u16 press) {
@@ -1376,9 +1377,9 @@ void HobDebug_Draw(GfxPrint* printer) {
                     GfxPrint_Printf(printer, "%d", *row->value);
                 }
             }
-            GfxPrint_SetPos(printer, 3, 21);
+            GfxPrint_SetPos(printer, 3, 22);
             GfxPrint_Printf(printer, "Modern R3: 3P / 1P / Toad");
-            GfxPrint_SetPos(printer, 3, 23);
+            GfxPrint_SetPos(printer, 3, 24);
             GfxPrint_Printf(printer, "D-Pad: adjust   A/B: back");
             break;
 
@@ -2747,7 +2748,17 @@ void Play_Main(GameState* thisx) {
 
     PLAY_LOG(4583);
 
-    Play_Draw(this);
+    if (gHobToadCamera.active && (this->activeCamId == CAM_ID_MAIN) && (gHobToadCamera.fogReduction > 0) &&
+        (this->lightCtx.fogNear < 1000)) {
+        // Use the same fog for the room and actor display-list restores.
+        s16 savedFogNear = this->lightCtx.fogNear;
+
+        this->lightCtx.fogNear += (1000 - savedFogNear) * gHobToadCamera.fogReduction / 100;
+        Play_Draw(this);
+        this->lightCtx.fogNear = savedFogNear;
+    } else {
+        Play_Draw(this);
+    }
 
     PLAY_LOG(4587);
 

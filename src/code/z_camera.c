@@ -8543,7 +8543,14 @@ static s32 Camera_HobToadAllowed(Camera* camera) {
             return false;
     }
 
+    // Native mode locks still govern gameplay. Keep rendering the stored
+    // orbit through targeting and both edges of a push/pull interaction.
     switch (camera->mode) {
+        case CAM_MODE_Z_PARALLEL:
+        case CAM_MODE_Z_TARGET_FRIENDLY:
+        case CAM_MODE_Z_TARGET_UNFRIENDLY:
+        case CAM_MODE_Z_WALL_CLIMB:
+        case CAM_MODE_Z_LEDGE_HANG:
         case CAM_MODE_NORMAL:
         case CAM_MODE_PUSH_PULL:
         case CAM_MODE_STILL:
@@ -8578,8 +8585,18 @@ static void Camera_HobToadView(Camera* camera, Vec3f* at, Vec3f* eye) {
     offset.yaw = orbit->yaw;
     *eye = Camera_AddVecGeoToVec3f(at, &offset);
     if (orbit->collision) {
-        Camera_BGCheck(camera, at, eye);
+        Vec3f hit;
+        Vec3f end;
+
+        // Leave a margin along the orbit ray without changing pitch or yaw.
+        offset.r += 8.0f;
+        end = Camera_AddVecGeoToVec3f(at, &offset);
+        if (BgCheck_HobStaticCameraLine(&camera->play->colCtx, at, &end, &hit)) {
+            offset.r = CLAMP(Math_Vec3f_DistXYZ(at, &hit) - 8.0f, 1.0f, orbit->distance);
+            *eye = Camera_AddVecGeoToVec3f(at, &offset);
+        }
     }
+    orbit->active = true;
 }
 
 Vec3s Camera_Update(Camera* camera) {
@@ -8607,6 +8624,10 @@ Vec3s Camera_Update(Camera* camera) {
         (camera->play->activeCamId != CAM_ID_MAIN) || (camera->player == NULL) ||
         (camera->play->csCtx.state != CS_STATE_IDLE))) {
         sHobExitFrames = 0;
+    }
+
+    if (camera->camId == camera->play->activeCamId) {
+        gHobToadCamera.active = false;
     }
 
     // Clear ownership even on Camera_Update's early-return paths.
@@ -8741,7 +8762,7 @@ Vec3s Camera_Update(Camera* camera) {
     // END NEW
     // Check the final setting/mode after any scene or background camera requests.
     hobToadView = (sOOBTimer < 200) && (sSceneInitLetterboxTimer == 0) &&
-                  hobOrbitUnlocked && Camera_HobToadAllowed(camera);
+                  Camera_HobToadAllowed(camera);
     sHobThirdPersonAllowed = !hobToadView && (sOOBTimer < 200) && (sSceneInitLetterboxTimer == 0) &&
                             hobOrbitUnlocked && Camera_HobCanOrbit(camera);
     if ((camera->camId == CAM_ID_MAIN) && !sHobThirdPersonAllowed) {
