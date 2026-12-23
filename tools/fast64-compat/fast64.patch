@@ -1,0 +1,234 @@
+diff --git a/fast64_internal/z64/exporter/decomp_edit/scene_table.py b/fast64_internal/z64/exporter/decomp_edit/scene_table.py
+# sha256 8fc2d5c9b93a8212f1386b28fd2c1a6606a3889f4310f374d399d9582a9f1c39 182fc0a7b987a5a1482a00360e4c5fbc5580ffd68430d350ba8e7ec504a3dde7
+--- a/fast64_internal/z64/exporter/decomp_edit/scene_table.py
++++ b/fast64_internal/z64/exporter/decomp_edit/scene_table.py
+@@ -5,5 +5,5 @@
+ from typing import Optional
+ from ....utility import PluginError, writeFile
+-from ...utility import is_oot_features
++from ...utility import uses_oot_scene_format
+ from ....game_data import game_data
+ from ...constants import ootEnumSceneID, ootSceneNameToID, mm_enum_scene_id, mm_scene_name_to_id
+@@ -71,5 +71,5 @@
+             parsed = get_parsed_line(original_line, macro_start)
+ 
+-            if is_oot_features():
++            if uses_oot_scene_format():
+                 params = parsed.split(", ")
+                 assert len(params) == 6
+@@ -88,5 +88,5 @@
+         # TODO: implement restrictions and persistent cycle flags
+ 
+-        title_card_none = "none" if is_oot_features() else "0"
++        title_card_none = "none" if uses_oot_scene_format() else "0"
+         return SceneTableEntry(
+             scene_name if scene_name.endswith("_scene") else f"{scene_name}_scene",
+@@ -94,6 +94,6 @@
+             get_scene_enum_from_name(scene_name),
+             draw_config,
+-            "0" if is_oot_features() else "RESTRICTIONS_NONE",
+-            "0" if is_oot_features() else "PERSISTENT_CYCLE_FLAGS_NONE",
++            "0" if uses_oot_scene_format() else "RESTRICTIONS_NONE",
++            "0" if uses_oot_scene_format() else "PERSISTENT_CYCLE_FLAGS_NONE",
+             False,
+         )
+@@ -105,5 +105,5 @@
+             return f"/* 0x{index:02X} */ DEFINE_SCENE_UNSET({self.enum_value})"
+ 
+-        if is_oot_features():
++        if uses_oot_scene_format():
+             return (
+                 f"/* 0x{index:02X} */ "
+diff --git a/fast64_internal/z64/exporter/decomp_edit/spec.py b/fast64_internal/z64/exporter/decomp_edit/spec.py
+# sha256 34f9105e9ae053b3aa0c3b70b151e783a2c19edb716638e765d7de5cc336fca4 02199e05ecf6a31d8fa3ea1675acd92077d15f8f5aee109b1263989fb41a2cee
+--- a/fast64_internal/z64/exporter/decomp_edit/spec.py
++++ b/fast64_internal/z64/exporter/decomp_edit/spec.py
+@@ -8,5 +8,5 @@
+ from ....game_data import game_data
+ from ....utility import PluginError, writeFile, indent
+-from ...utility import ExportInfo, getSceneDirFromLevelName, is_oot_features
++from ...utility import ExportInfo, getSceneDirFromLevelName, uses_oot_scene_format
+ from ..file import SceneFile
+ 
+@@ -233,5 +233,5 @@
+     def remove_segments_from_spec(spec_file: SpecFile, scene_name: str):
+         # get the scene and current segment name and remove the scene
+-        scene_segment_name = f"{scene_name}_scene" if is_oot_features() else scene_name
++        scene_segment_name = f"{scene_name}_scene" if uses_oot_scene_format() else scene_name
+         spec_file.remove(scene_segment_name)
+ 
+diff --git a/fast64_internal/z64/exporter/room/header.py b/fast64_internal/z64/exporter/room/header.py
+# sha256 7bfae8dd0234c85fd65a688b61f0d5a3b94d4e21ed6940e95524ae638b1b8523 328e5c30eb61ecac0cea369c0dafbf75115d1a7c21ee81cfbce6ac0cdcb636de
+--- a/fast64_internal/z64/exporter/room/header.py
++++ b/fast64_internal/z64/exporter/room/header.py
+@@ -8,5 +8,5 @@
+ from ....game_data import game_data
+ from ...constants import halfday_bits_all_dawns, halfday_bits_all_nights, enum_to_halfday_bits
+-from ...utility import getObjectList, is_oot_features, getEvalParams
++from ...utility import getObjectList, uses_oot_scene_format, getEvalParams
+ from ...room.properties import OOTRoomHeaderProperty
+ from ...actor.properties import OOTActorProperty
+@@ -61,5 +61,5 @@
+             disable_warp_songs = props.disableWarpSongs
+ 
+-        if not is_oot_features():
++        if not uses_oot_scene_format():
+             enable_pos_lights = props.enable_pos_lights
+             enable_storm = props.enable_storm
+@@ -92,5 +92,5 @@
+         disableSunMoon = "true" if self.disableSunMoon else "false"
+ 
+-        if is_oot_features():
++        if uses_oot_scene_format():
+             roomBehaviorArgs = f"{self.roomBehavior}, {self.playerIdleType}, {showInvisActors}, {disableWarpSongs}"
+         else:
+@@ -224,5 +224,5 @@
+                 rotation = RoomActors.get_rotation_values(actorProp, rot)
+ 
+-                if is_oot_features():
++                if uses_oot_scene_format():
+                     actor.rot = ", ".join(rotation)
+                 else:
+diff --git a/fast64_internal/z64/exporter/scene/__init__.py b/fast64_internal/z64/exporter/scene/__init__.py
+# sha256 67c08c072ad83e2c3d5a5a7b74f028096e7457ad79623979590f3499928600ad d6f90d566607c3d033d325f3251a205c63710d0bd5c97d31a45840d11b2acf16
+--- a/fast64_internal/z64/exporter/scene/__init__.py
++++ b/fast64_internal/z64/exporter/scene/__init__.py
+@@ -11,5 +11,5 @@
+ from ...scene.properties import OOTSceneHeaderProperty
+ from ...model_classes import OOTModel, OOTGfxFormatter
+-from ...utility import ExportInfo, is_hackeroot, is_oot_features
++from ...utility import ExportInfo, is_hackeroot, uses_oot_scene_format
+ from ..file import SceneFile
+ from ..utility import Utility, altHeaderList
+@@ -255,5 +255,5 @@
+         cmdListData.header = f"extern {listName}[]" + ";\n"
+ 
+-        actor_cs_cmd = indent + "SCENE_CMD_ACTOR_CUTSCENE_LIST(0, NULL),\n" if not is_oot_features() else ""
++        actor_cs_cmd = indent + "SCENE_CMD_ACTOR_CUTSCENE_LIST(0, NULL),\n" if not uses_oot_scene_format() else ""
+         if curHeader.actor_cs is not None and curHeader.actor_cs.is_used():
+             actor_cs_cmd = curHeader.actor_cs.get_cmds()
+@@ -309,5 +309,5 @@
+             )
+ 
+-        header_name = "Child Day (Default)" if is_oot_features() else "Default"
++        header_name = "Child Day (Default)" if uses_oot_scene_format() else "Default"
+         headers.insert(0, (self.mainHeader, header_name))
+         for i, (curHeader, headerDesc) in enumerate(headers):
+diff --git a/fast64_internal/z64/exporter/scene/actors.py b/fast64_internal/z64/exporter/scene/actors.py
+# sha256 971d2843f9548b9a9a6898f3d7fbb6971db35e7f96b8a14236aa5739b1720779 90aaf5f8440fe541d0212227c4f75f53d53c308d70258a54839d4e1ddb5039a7
+--- a/fast64_internal/z64/exporter/scene/actors.py
++++ b/fast64_internal/z64/exporter/scene/actors.py
+@@ -8,5 +8,5 @@
+ from ....utility import PluginError, CData, hexOrDecInt, indent
+ from ....game_data import game_data
+-from ...utility import getObjectList, getEvalParams, is_oot_features
++from ...utility import getObjectList, getEvalParams, uses_oot_scene_format
+ from ...actor.properties import OOTActorProperty
+ from ..utility import Utility
+@@ -114,5 +114,5 @@
+ 
+                 rot_deg = rot[1] * (180 / 0x8000)  # TODO: Correct axis?
+-                if is_oot_features():
++                if uses_oot_scene_format():
+                     transActor.rot = f"DEG_TO_BINANG({rot_deg:.3f})"
+                 else:
+@@ -236,5 +236,5 @@
+                 entranceActor.pos = pos
+ 
+-                if is_oot_features():
++                if uses_oot_scene_format():
+                     entranceActor.rot = ", ".join(f"DEG_TO_BINANG({(r * (180 / 0x8000)):.3f})" for r in rot)
+                 else:
+diff --git a/fast64_internal/z64/exporter/scene/general.py b/fast64_internal/z64/exporter/scene/general.py
+# sha256 a4f74bebf3565383b3b6ff9523099dfa89180837d566e64414df9e9e88142bf6 beb4063e1b93f860bc502dfb04d026cc5e1e428f41d388d16afc5024953912f2
+--- a/fast64_internal/z64/exporter/scene/general.py
++++ b/fast64_internal/z64/exporter/scene/general.py
+@@ -15,5 +15,5 @@
+     Z64_MapDataRoomProperty,
+ )
+-from ...utility import getEvalParams, getEvalParamsInt, is_oot_features, getObjectList
++from ...utility import getEvalParams, getEvalParamsInt, uses_oot_scene_format, getObjectList
+ from ..utility import Utility
+ from ....game_data import game_data
+@@ -267,5 +267,5 @@
+     @staticmethod
+     def new(props: OOTSceneHeaderProperty, sceneObj: Object):
+-        if is_oot_features():
++        if uses_oot_scene_format():
+             skybox_texture_id = ""
+         else:
+@@ -283,5 +283,5 @@
+             props.appendNullEntrance,
+             sceneObj.fast64.oot.scene.write_dummy_room_list,
+-            Utility.getPropValue(props, "title_card_name" if is_oot_features() else "title_card_id"),
++            Utility.getPropValue(props, "title_card_name" if uses_oot_scene_format() else "title_card_id"),
+             Utility.getPropValue(props, "skyboxID"),
+             Utility.getPropValue(props, "skyboxCloudiness"),
+@@ -290,7 +290,7 @@
+             Utility.getPropValue(props, "nightSeq"),
+             Utility.getPropValue(props, "audioSessionPreset"),
+-            Utility.getPropValue(props, "mapLocation") if is_oot_features() else "",
+-            Utility.getPropValue(props, "cameraMode") if is_oot_features() else "",
+-            props.set_region_visited if not is_oot_features() else False,
++            Utility.getPropValue(props, "mapLocation") if uses_oot_scene_format() else "",
++            Utility.getPropValue(props, "cameraMode") if uses_oot_scene_format() else "",
++            props.set_region_visited if not uses_oot_scene_format() else False,
+         )
+ 
+@@ -302,5 +302,5 @@
+         ]
+ 
+-        if is_oot_features():
++        if uses_oot_scene_format():
+             commands.extend(
+                 [
+@@ -418,5 +418,5 @@
+ 
+     def is_used(self):
+-        return not is_oot_features() and (len(self.room_list) > 0 or len(self.chest_list) > 0)
++        return not uses_oot_scene_format() and (len(self.room_list) > 0 or len(self.chest_list) > 0)
+ 
+     def get_cmds(self):
+diff --git a/fast64_internal/z64/exporter/scene/header.py b/fast64_internal/z64/exporter/scene/header.py
+# sha256 322ec89a12cb3e8701c55d625b280bd782404d15aa1676903b8e38405f88d215 f881a6bcbbebd2bb4275197876f45e97fbe7cc6fa397315e3c3f99cbee5a428f
+--- a/fast64_internal/z64/exporter/scene/header.py
++++ b/fast64_internal/z64/exporter/scene/header.py
+@@ -5,5 +5,5 @@
+ 
+ from ....utility import CData
+-from ...utility import is_oot_features
++from ...utility import is_oot_features, uses_oot_scene_format
+ from ...scene.properties import OOTSceneHeaderProperty
+ from ..cutscene import SceneCutscene
+@@ -66,8 +66,8 @@
+             SceneSpawns(f"{name}_entranceList", entranceActors.entries),
+             ScenePathways.new(f"{name}_pathway", sceneObj, transform, headerIndex),
+-            SceneMapData.new(f"{name}_mapData", props, sceneObj, transform) if not is_oot_features() else None,
++            SceneMapData.new(f"{name}_mapData", props, sceneObj, transform) if not uses_oot_scene_format() else None,
+             animated_materials,
+             SceneActorCutscene.new(f"{name}_ActorCutscene", sceneObj, transform, headerIndex)
+-            if not is_oot_features()
++            if not uses_oot_scene_format()
+             else None,
+         )
+@@ -79,5 +79,5 @@
+ 
+         # Write the cutscene script entry list, if used
+-        if not is_oot_features() and len(self.cutscene.entries) > 0:
++        if not uses_oot_scene_format() and len(self.cutscene.entries) > 0:
+             headerData.append(self.cutscene.to_c())
+ 
+diff --git a/fast64_internal/z64/utility.py b/fast64_internal/z64/utility.py
+# sha256 81bd235dda6cd2fa9a81fab7173d2bcac05f996b1e4e32f7bfc95e6402ceaf3f ef8467fd3cffb00429186d0f23fd93ecab74b4283e02ec1ee9c82303c6d47aa3
+--- a/fast64_internal/z64/utility.py
++++ b/fast64_internal/z64/utility.py
+@@ -1087,4 +1087,9 @@
+ 
+ 
++def uses_oot_scene_format():
++    # HackerOoT backports animated materials but keeps the OoT scene ABI.
++    return is_oot_features() or is_hackeroot()
++
++
+ def is_hackeroot():
+     return game_data.z64.is_oot() and bpy.context.scene.fast64.oot.feature_set == "hackeroot"
