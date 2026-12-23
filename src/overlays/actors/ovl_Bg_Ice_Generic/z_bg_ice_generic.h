@@ -6,6 +6,7 @@
 
 #define ICE_BLOCK_HALF_WIDTH 60.0f
 #define ICE_BLOCK_HEIGHT 60.0f
+#define ICE_BLOCK_PARAM_TALL 0x0001
 
 struct BgIceGeneric;
 
@@ -27,6 +28,7 @@ typedef struct BgIceGeneric {
     /* 0x0190 */ f32 resetOrbTravelRatio;
     /* 0x0194 */ BgIceGenericCanResetFunc canReset;
     /* 0x0198 */ BgIceGenericRequestResetFunc requestReset;
-} BgIceGeneric; // size = 0x019C
+    /* 0x019C */ f32 height;
+} BgIceGeneric; // size = 0x01A0
 
 #endif

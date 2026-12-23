@@ -36,8 +36,8 @@
 #define ICE_BLOCK_FALL_ACCELERATION 1.0f
 #define ICE_BLOCK_STACK_TOLERANCE 1.0f
 #define ICE_BLOCK_RESET_DEPTH HOB_RESET_SINK_DEPTH
-#define ICE_BLOCK_RESPAWN_SPEED HOB_RESET_RISE_SPEED
-#define ICE_BLOCK_RESPAWN_DEPTH (HOB_RESET_RISE_FRAMES * ICE_BLOCK_RESPAWN_SPEED)
+#define ICE_BLOCK_RESPAWN_SPEED(block) ((block)->height / HOB_RESET_RISE_FRAMES)
+#define ICE_BLOCK_ORB_OFFSET(block) (HOB_RESET_ORB_Y_OFFSET + ((block)->height - ICE_BLOCK_HEIGHT))
 #define ICE_BLOCK_ORB_TRAVEL_SPEED 20.0f
 #define ICE_BLOCK_ORB_TRAVEL_MIN_STEP 0.05f
 #define ICE_BLOCK_ORB_ARC_FACTOR 0.2f
@@ -83,6 +83,12 @@ void BgIceGeneric_Init(Actor* thisx, PlayState* play) {
     CollisionHeader* colHeader = NULL;
 
     Actor_ProcessInitChain(&this->dyna.actor, sInitChain);
+    // Capture the spawn flag before params becomes the runtime movement flag.
+    this->height = ICE_BLOCK_HEIGHT;
+    if (thisx->params & ICE_BLOCK_PARAM_TALL) {
+        this->height *= 2.0f;
+        thisx->scale.y *= 2.0f;
+    }
     DynaPolyActor_Init(&this->dyna, 0);
     CollisionHeader_GetVirtual(&object_ice_objects_Col_0003F0, &colHeader);
     Math_Vec3f_Copy(&this->targetPos, &this->dyna.actor.home.pos);
@@ -190,8 +196,12 @@ static f32 BgIceGeneric_GetHorizontalStopDistanceLimited(BgIceGeneric* this, Pla
         ICE_BLOCK_LOW_RAY_HEIGHT,
         ICE_BLOCK_HIGH_RAY_HEIGHT,
         ICE_BLOCK_HEIGHT - ICE_BLOCK_LOW_RAY_HEIGHT,
+        // Check the upper half even during target planning, before a slide starts.
+        ICE_BLOCK_HEIGHT + ICE_BLOCK_LOW_RAY_HEIGHT,
+        ICE_BLOCK_HEIGHT + ICE_BLOCK_HIGH_RAY_HEIGHT,
+        2.0f * ICE_BLOCK_HEIGHT - ICE_BLOCK_LOW_RAY_HEIGHT,
     };
-    s32 rayHeightCount = checkFullHeight ? 3 : 2;
+    s32 rayHeightCount = (this->height > ICE_BLOCK_HEIGHT) ? 6 : (checkFullHeight ? 3 : 2);
     s32 i;
     s32 j;
     sideX = dirZ;
@@ -377,11 +387,11 @@ static void BgIceGeneric_ResetRelocate(BgIceGeneric* this) {
     if (this->resetOrbActive) {
         // Capture the orb's departure position before relocating the block.
         this->resetOrbStart.x = thisx->world.pos.x;
-        this->resetOrbStart.y = this->targetPos.y + HOB_RESET_ORB_Y_OFFSET;
+        this->resetOrbStart.y = this->targetPos.y + ICE_BLOCK_ORB_OFFSET(this);
         this->resetOrbStart.z = thisx->world.pos.z;
 
         orbDestination = thisx->home.pos;
-        orbDestination.y += HOB_RESET_ORB_Y_OFFSET;
+        orbDestination.y += ICE_BLOCK_ORB_OFFSET(this);
 
         this->resetOrbTravelDistance = Math_Vec3f_DistXYZ(&this->resetOrbStart, &orbDestination);
         this->resetOrbTravelRatio = 1.0f;
@@ -393,7 +403,7 @@ static void BgIceGeneric_ResetRelocate(BgIceGeneric* this) {
     this->blockBelow = NULL;
 
     Math_Vec3f_Copy(&thisx->world.pos, &thisx->home.pos);
-    thisx->world.pos.y -= ICE_BLOCK_RESPAWN_DEPTH;
+    thisx->world.pos.y -= this->height;
     this->actionFunc = BgIceGeneric_ResetRise;
 }
 
@@ -534,6 +544,7 @@ static BgIceGeneric* BgIceGeneric_FindBlockBelow(BgIceGeneric* this, PlayState* 
     s32 bgId = BGCHECK_SCENE;
     f32 floorY;
     f32 heightDifference;
+    f32 supportHeight;
 
     rayPos = thisx->world.pos;
     rayPos.y += 20.0f;
@@ -567,12 +578,13 @@ static BgIceGeneric* BgIceGeneric_FindBlockBelow(BgIceGeneric* this, PlayState* 
         return NULL;
     }
 
-    // Verify stack alignment.
+    // Verify stack alignment against the top of the supporting block.
+    supportHeight = ((BgIceGeneric*)floorActor)->height;
     heightDifference =
         thisx->world.pos.y - floorActor->actor.world.pos.y;
 
-    if ((heightDifference < ICE_BLOCK_HEIGHT - ICE_BLOCK_STACK_TOLERANCE) ||
-        (heightDifference > ICE_BLOCK_HEIGHT + ICE_BLOCK_STACK_TOLERANCE) ||
+    if ((heightDifference < supportHeight - ICE_BLOCK_STACK_TOLERANCE) ||
+        (heightDifference > supportHeight + ICE_BLOCK_STACK_TOLERANCE) ||
         (Actor_WorldDistXZToPoint(
             thisx, &floorActor->actor.world.pos
         ) > ICE_BLOCK_STACK_TOLERANCE)) {
@@ -699,7 +711,7 @@ void BgIceGeneric_Follow(BgIceGeneric* this, PlayState* play) {
     // The support continues sliding.
     if (supportHorizontal) {
         thisx->world.pos.y =
-            actor->world.pos.y + ICE_BLOCK_HEIGHT;
+            actor->world.pos.y + blockBelow->height;
 
         thisx->speed = actor->speed;
 
@@ -730,7 +742,7 @@ void BgIceGeneric_Follow(BgIceGeneric* this, PlayState* play) {
     thisx->speed = 0.0f;
 
     thisx->world.pos.y =
-        actor->world.pos.y + ICE_BLOCK_HEIGHT;
+        actor->world.pos.y + blockBelow->height;
 
     if (supportMoving) {
         return;
@@ -984,7 +996,7 @@ static void BgIceGeneric_GetResetOrbTravelPos(BgIceGeneric* this, Vec3f* pos) {
     f32 ratio = this->resetOrbTravelRatio;
     f32 arc;
 
-    destination.y += HOB_RESET_ORB_Y_OFFSET;
+    destination.y += ICE_BLOCK_ORB_OFFSET(this);
 
     pos->x = destination.x + (this->resetOrbStart.x - destination.x) * ratio;
     pos->y = destination.y + (this->resetOrbStart.y - destination.y) * ratio;
@@ -1040,7 +1052,7 @@ void BgIceGeneric_ResetRise(BgIceGeneric* this, PlayState* play) {
     }
     BgIceGeneric_UpdateResetOrbTransfer(this, play);
 
-    if (Math_StepToF(&thisx->world.pos.y, thisx->home.pos.y, ICE_BLOCK_RESPAWN_SPEED)) {
+    if (Math_StepToF(&thisx->world.pos.y, thisx->home.pos.y, ICE_BLOCK_RESPAWN_SPEED(this))) {
         Math_Vec3f_Copy(&this->targetPos, &thisx->home.pos);
         this->actionFunc = BgIceGeneric_Idle;
         thisx->speed = 0.0f;
@@ -1177,7 +1189,7 @@ static void BgIceGeneric_DrawResetOrb(BgIceGeneric* this, PlayState* play) {
 
     if (this->actionFunc == BgIceGeneric_ResetSink) {
         orbPos.x = thisx->world.pos.x;
-        orbPos.y = this->targetPos.y + HOB_RESET_ORB_Y_OFFSET;
+        orbPos.y = this->targetPos.y + ICE_BLOCK_ORB_OFFSET(this);
         orbPos.z = thisx->world.pos.z;
 
         progress = (this->targetPos.y - thisx->world.pos.y) / ICE_BLOCK_RESET_DEPTH;
@@ -1197,8 +1209,8 @@ static void BgIceGeneric_DrawResetOrb(BgIceGeneric* this, PlayState* play) {
         remaining = thisx->home.pos.y - thisx->world.pos.y;
 
         // Vanilla Warp Flash, without movement toward the camera.
-        if (remaining < HOB_RESET_ORB_FLASH_FRAMES * ICE_BLOCK_RESPAWN_SPEED) {
-            flash = HOB_RESET_ORB_FLASH_FRAMES - (remaining / ICE_BLOCK_RESPAWN_SPEED);
+        if (remaining < HOB_RESET_ORB_FLASH_FRAMES * ICE_BLOCK_RESPAWN_SPEED(this)) {
+            flash = HOB_RESET_ORB_FLASH_FRAMES - (remaining / ICE_BLOCK_RESPAWN_SPEED(this));
             ratio = 1.0f + flash * 0.2f;
             alpha = 255 - (s32)(flash * 30.0f);
         }

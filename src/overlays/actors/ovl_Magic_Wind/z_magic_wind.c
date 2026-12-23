@@ -439,6 +439,13 @@ static void MagicWind_DrawCoating(MagicWind* this, PlayState* play) {
     // Read the parent's final position for this frame, including relocation.
     Matrix_Push();
     Matrix_Translate(parent->world.pos.x, parent->world.pos.y, parent->world.pos.z, MTXMODE_NEW);
+    if (parent->id == ACTOR_BG_ICE_GENERIC) {
+        // Scale around y = -2 so both faces keep two units of clearance.
+        f32 shellScale = (((BgIceGeneric*)parent)->height + 4.0f) / (ICE_BLOCK_HEIGHT + 4.0f);
+
+        Matrix_Translate(0.0f, 2.0f * (shellScale - 1.0f), 0.0f, MTXMODE_APPLY);
+        Matrix_Scale(1.0f, shellScale, 1.0f, MTXMODE_APPLY);
+    }
     MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, __FILE__, __LINE__);
 
     gDPPipeSync(POLY_XLU_DISP++);

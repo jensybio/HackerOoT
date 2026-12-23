@@ -293,6 +293,7 @@ static f32 EnArrow_GustDistanceSq(Vec3f* impact, Actor* actor) {
     f32 dy;
     f32 dz;
     f32 horizontalDistSq;
+    f32 topY = actor->world.pos.y + ((BgIceGeneric*)actor)->height;
 
     dx = EnArrow_DistanceToInterval(impact->x, actor->world.pos.x - ICE_BLOCK_HALF_WIDTH,
                                     actor->world.pos.x + ICE_BLOCK_HALF_WIDTH);
@@ -305,12 +306,12 @@ static f32 EnArrow_GustDistanceSq(Vec3f* impact, Actor* actor) {
         return -1.0f;
     }
 
-    if ((actor->world.pos.y + ICE_BLOCK_HEIGHT < impact->y) ||
+    if ((topY < impact->y) ||
         (actor->world.pos.y > impact->y + GUST_IMPACT_HEIGHT)) {
         return -1.0f;
     }
 
-    dy = EnArrow_DistanceToInterval(impact->y, actor->world.pos.y, actor->world.pos.y + ICE_BLOCK_HEIGHT);
+    dy = EnArrow_DistanceToInterval(impact->y, actor->world.pos.y, topY);
     return horizontalDistSq + dy * dy;
 }
 
