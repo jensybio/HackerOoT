@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4 — 2026-12-23
+
+- Add side-by-side editing, local backgrounds and letterbox presets.
+- Edit textbox type and position, and search the local sound tables.
+- Insert button symbols and accents with optional automatic button colours.
+- Derive colour examples and button preferences from local English text.
+
 ## 0.3 — 2026-12-23
 
 - Render English black and blue boxes on a 320 × 240 canvas with local I4 textures.

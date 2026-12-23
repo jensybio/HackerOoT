@@ -2,6 +2,9 @@
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import webbrowser
+import json
+import re
+from collections import Counter, defaultdict
 
 HERE = Path(__file__).resolve().parent
 HEADER = HERE.parent.parent / "assets/text/message_data.h"
@@ -15,10 +18,45 @@ FILES = {
 }
 
 
+def catalog():
+    """Summarize local English vanilla text without shipping the script."""
+    root = HERE.parent.parent
+    sounds = set()
+    for path in (root / "include/tables/sfx").glob("*bank_table.h"):
+        table = re.sub(r"/\*.*?\*/|//[^\n]*", "", path.read_text(), flags=re.S)
+        sounds.update(re.findall(r"DEFINE_SFX\s*\([^,]+,\s*(NA_SE_\w+)", table))
+    vanilla = SEGMENTS.parent / "text/message_data.h"
+    counts = defaultdict(Counter)
+    examples = defaultdict(Counter)
+    if vanilla.is_file():
+        for definition in re.split(r"(?m)^DEFINE_MESSAGE\w*\(", vanilla.read_text())[1:]:
+            slots = re.split(r"(?m)^\s*MSG\(", definition)
+            if len(slots) < 3:
+                continue
+            color = "DEFAULT"
+            for name, reset, literal in re.findall(
+                    r'COLOR\((\w+)\)|(BOX_BREAK)|"((?:[^"\\]|\\.)*)"', slots[2]):
+                if name or reset:
+                    color = name or "DEFAULT"
+                    continue
+                for symbol in re.findall(r"\[[A-Za-z-]+\]|▼", literal):
+                    counts[symbol][color] += 1
+                phrase = literal.replace("\\n", " ").strip()
+                if 1 <= len(phrase) <= 32:
+                    examples[color][phrase] += 1
+    return json.dumps({
+        "sounds": sorted(sounds),
+        "colors": {key: c.most_common(1)[0][0] for key, c in counts.items()},
+        "examples": {key: [t for t, _ in c.most_common(5)] for key, c in examples.items()}
+    }).encode()
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}":
             return self.send_error(403)
+        if self.path == "/catalog.json":
+            return self.respond(catalog(), "application/json")
         if self.path not in FILES:
             return self.send_error(404)
         path, mime = FILES[self.path]
@@ -26,6 +64,9 @@ class Handler(BaseHTTPRequestHandler):
             body = path.read_bytes()
         except OSError:
             return self.send_error(404)
+        self.respond(body, mime)
+
+    def respond(self, body, mime):
         self.send_response(200)
         self.send_header("Content-Type", mime + ("; charset=utf-8" if mime.startswith("text") else ""))
         self.send_header("Cache-Control", "no-store")

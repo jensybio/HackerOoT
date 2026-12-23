@@ -1,4 +1,4 @@
-# Dialogue Editor 0.3
+# Dialogue Editor 0.4
 
 Run from the root of your Hero of Blocks checkout with Python 3.
 
@@ -6,9 +6,31 @@ Run from the root of your Hero of Blocks checkout with Python 3.
 python3 tools/dialogue-editor/start.py
 ```
 
-The launcher opens the browser and prints a local URL. Only the editor, the message header and two
-local texture segments are served, on loopback. Keep the terminal open
+The launcher opens the browser and prints a local URL. The loopback server
+serves the editor, message header, two texture segments and a local catalogue
+of sound IDs and colour examples. Keep the terminal open
 and press Ctrl+C when finished. Opening the HTML directly will not load data.
+
+## Authoring controls
+
+- **Boks** and **Posisjon i kode** edit the message header across every page.
+  Placement simulation, 0/26/27/32 px letterbox bars, zoom, side-by-side
+  layout and background images affect the preview only. Images stay in the
+  browser and are centre-cropped to 4:3. Narrow screens stack the panels.
+- Click a symbol to insert its source spelling, such as `[C-Right]`.
+  Keep the brackets intact when editing. The counter, colour selection and
+  renderer treat the whole sequence as one character. Accents use the NTSC
+  charmap. With automatic colour enabled the palette applies the most common
+  local English colour per button, falling back to A blue, B adjustable,
+  C yellow and others default. You can override it with a colour button.
+- Hover over colours for hints and frequent short text samples. The server
+  estimates usage from the English MSG slots of
+  `extracted/ntsc-1.0/text/message_data.h` when available. These are examples,
+  not rules. Without the extracted header only general hints are available.
+- Search the SFX tables by one or more fragments, e.g. `VO ZORABAN`.
+  Select a result to set the cue, or **Ingen lyd** to remove it. New cues
+  precede the first English literal. Existing cues retain their position.
+  One SFX per message is supported. There is no audio playback.
 
 ## NTSC 1.0 preview
 
@@ -20,7 +42,8 @@ font or a solid background with the same layout coordinates.
 Use 1×–4× for integer scaling or fit to the panel. Variable positions default
 to the lower box. Choosing another position only changes the preview.
 
-The renderer targets English printable ASCII in black and blue boxes at 4:3.
+The renderer targets NTSC English. Wooden and ocarina shading is approximate.
+The ocarina preview omits the clef and notes.
 Widths, RGB values, 75% scale, 12 px line spacing and box coordinates follow
 `src/code/z_message.c` and `src/code/z_construct.c`. Test with 0x7505, box 3.
 With the bottom placement, the text starts at y=158. Remove the trailing
@@ -37,8 +60,7 @@ also warns about the 200-byte decoded buffer including controls and the
   title-card examples 0x8000/0x9000 and reserved 0xFFFC/0xFFFD.
 - Use the numbered tabs for BOX_BREAK pages. TEXTID links within the same
   hexadecimal block of 16 IDs get message tabs in source order.
-- Select text and click a colour. Enter adds a line break. Existing sound cues
-  can be exchanged or removed. Preview metrics are approximate. No audio plays.
+- Select text and click a colour. Enter adds a line break. Sound cues can be added, changed or removed. Preview metrics are approximate. No audio plays.
 - A dot marks changes. Undo and reset apply to the selected message across
   all pages. All changes remain in memory until reload or close.
 - **Kopier kode** copies the entire selected definition. **Vis kjeden** lets
@@ -49,7 +71,7 @@ also warns about the 200-byte decoded buffer including controls and the
 ## Scope
 
 The parser targets the second MSG slot in the project's four-slot definitions.
-It retains the original source and patches individual string literals or a
+It retains the original source and patches selected header fields, string literals and the
 sound cue. Unknown message controls make a definition read-only. This is a
 source editor, not a C preprocessor. Check the preview against the game.
 No files are written. Reload to read external updates after copying your edits.
@@ -58,5 +80,5 @@ No files are written. Reload to read external updates after copying your edits.
 
 Add blank messages, show occupied and available IDs, and support moving,
 renaming and renumbering IDs with reference checks. Keep optional metadata in
-C comments. Explore colour convention hints on hover, custom colours with
+C comments. Explore sound preview, item icons, custom symbols and colours with
 engine support, timing and reviewed file saving.
