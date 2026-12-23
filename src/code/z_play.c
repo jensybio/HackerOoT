@@ -668,6 +668,45 @@ s32 gHobFirstPersonViewReady = false;
 s16 gHobFirstPersonYaw;
 s16 gHobFirstPersonPitch;
 s32 gHobThirdPersonAutoCenter = false;
+HobToadCamera gHobToadCamera = { false, 0, 0x2000, 1200, 35, 100, 100, false };
+
+typedef struct {
+    const char* label;
+    s32* value;
+    s32 step;
+    s32 minimum;
+    s32 maximum;
+} HobToadRow;
+
+static s32 sHobToadRow;
+static const HobToadRow sHobToadRows[] = {
+    { "Distance", &gHobToadCamera.distance, 100, 200, 4000 },
+    { "FOV (degrees)", &gHobToadCamera.fov, 5, 10, 90 },
+    { "Horizontal sensitivity (%)", &gHobToadCamera.horizontal, 10, 10, 200 },
+    { "Vertical sensitivity (%)", &gHobToadCamera.vertical, 10, 10, 200 },
+    { "Camera collision", &gHobToadCamera.collision, 1, 0, 1 },
+};
+
+static void HobToad_Adjust(u16 press) {
+    const HobToadRow* row;
+    s32 count = ARRAY_COUNT(sHobToadRows);
+
+    if (press & BTN_DUP) {
+        sHobToadRow = (sHobToadRow + count - 1) % count;
+    } else if (press & BTN_DDOWN) {
+        sHobToadRow = (sHobToadRow + 1) % count;
+    }
+    row = &sHobToadRows[sHobToadRow];
+    if (press & (BTN_DLEFT | BTN_DRIGHT)) {
+        s32 delta = (press & BTN_DLEFT) ? -row->step : row->step;
+
+        if (row->value == &gHobToadCamera.collision) {
+            *row->value = !*row->value;
+        } else {
+            *row->value = CLAMP(*row->value + delta, row->minimum, row->maximum);
+        }
+    }
+}
 s32 gHobInteractionRangeBonus = 60;
 // NEW: separate skeletal sample and camera-only blended offsets.
 s32 gHobGameplayHeadMode;
@@ -734,6 +773,7 @@ static const char* sHobDebugNames[] = {
     // NEW
     "Controller Scheme",
     "First Person Mode Settings",
+    "Captain Toad Camera",
     // END NEW
 };
 
@@ -1031,6 +1071,14 @@ static void HobDebug_Update(PlayState* play) {
                               BTN_DLEFT | BTN_DRIGHT |
                               BTN_A | BTN_B;
             break;
+        case HOB_DEBUG_TOAD_CAMERA:
+            HobToad_Adjust(input->press.button);
+            if (input->press.button & (BTN_A | BTN_B)) {
+                gHobDebugMode = HOB_DEBUG_MENU;
+            }
+            consumedButtons = BTN_DUP | BTN_DDOWN | BTN_DLEFT | BTN_DRIGHT | BTN_A | BTN_B;
+            break;
+
         case HOB_DEBUG_LOCOMOTION_LAB:
             if (input->press.button & BTN_DUP) {
                 sHobLocomotionRow = (sHobLocomotionRow + HOB_LOCOMOTION_ROW_COUNT - 1) % HOB_LOCOMOTION_ROW_COUNT;
@@ -1312,6 +1360,28 @@ void HobDebug_Draw(GfxPrint* printer) {
                 sHobControllerSchemeNames[gHobControllerScheme]
             );
             break;
+        case HOB_DEBUG_TOAD_CAMERA:
+            GfxPrint_SetPos(printer, 3, 8);
+            GfxPrint_Printf(printer, "Captain Toad Camera");
+            for (i = 0; i < (s32)ARRAY_COUNT(sHobToadRows); i++) {
+                const HobToadRow* row = &sHobToadRows[i];
+
+                GfxPrint_SetColor(printer, 255, i == sHobToadRow ? 220 : 255, i == sHobToadRow ? 80 : 255, 255);
+                GfxPrint_SetPos(printer, 2, 10 + i * 2);
+                GfxPrint_Printf(printer, "%s %s", i == sHobToadRow ? ">" : " ", row->label);
+                GfxPrint_SetPos(printer, 33, 10 + i * 2);
+                if (row->value == &gHobToadCamera.collision) {
+                    GfxPrint_Printf(printer, "%s", *row->value ? "ON" : "OFF");
+                } else {
+                    GfxPrint_Printf(printer, "%d", *row->value);
+                }
+            }
+            GfxPrint_SetPos(printer, 3, 21);
+            GfxPrint_Printf(printer, "Modern R3: 3P / 1P / Toad");
+            GfxPrint_SetPos(printer, 3, 23);
+            GfxPrint_Printf(printer, "D-Pad: adjust   A/B: back");
+            break;
+
         case HOB_DEBUG_LOCOMOTION_LAB:
             GfxPrint_SetColor(printer, 100, 220, 255, 255);
             GfxPrint_SetPos(printer, 2, 4);

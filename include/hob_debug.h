@@ -13,7 +13,8 @@ typedef enum {
 
     // NEW
     HOB_DEBUG_CONTROLLER_SCHEME,
-    HOB_DEBUG_LOCOMOTION_LAB
+    HOB_DEBUG_LOCOMOTION_LAB,
+    HOB_DEBUG_TOAD_CAMERA
     // END NEW
 } HobDebugMode;
 
@@ -74,6 +75,20 @@ extern s32 gHobInteractionRangeBonus;
 extern s16 gHobFirstPersonYaw;
 extern s16 gHobFirstPersonPitch;
 extern s32 gHobThirdPersonAutoCenter;
+
+// Independent of the native camera's distance, pitch and mode timers.
+typedef struct {
+    s32 requested;
+    s16 yaw;
+    s16 pitch;
+    s32 distance;
+    s32 fov;
+    s32 horizontal;
+    s32 vertical;
+    s32 collision;
+} HobToadCamera;
+
+extern HobToadCamera gHobToadCamera;
 
 // NEW: gameplay head sampling is independent of inspection calibration.
 // Mode: 0 player look, 1 neutral calibration, 2 fidget, 3 action look,

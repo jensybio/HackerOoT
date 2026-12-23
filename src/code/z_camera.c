@@ -8513,6 +8513,75 @@ void Camera_UpdateDistortion(Camera* camera) {
 #define ENABLE_DEBUG_CAM_UPDATE false
 #endif
 
+// Puzzle orbit only replaces the rendered view. Keep the native camera's
+// eye, collision state and timers intact for doors, aiming and R3 exit.
+static s32 Camera_HobToadAllowed(Camera* camera) {
+    PlayState* play = camera->play;
+    Player* player = camera->player;
+
+    if (!gHobToadCamera.requested || !gHobGameplayPerspective ||
+        (gHobControllerScheme != HOB_CONTROLLER_EXPERIMENTAL_B) ||
+        gHobFirstPersonRequested || gHobFirstPersonActive ||
+        (camera->camId != CAM_ID_MAIN) || (play->activeCamId != CAM_ID_MAIN) ||
+        (camera->status != CAM_STAT_ACTIVE) || (player == NULL) || (player != GET_PLAYER(play)) ||
+        (play->csCtx.state != CS_STATE_IDLE) || (play->transitionMode != TRANS_MODE_OFF) ||
+        (player->csAction != PLAYER_CSACTION_NONE) || (player->unk_6AD != 0) ||
+        (player->stateFlags1 & (PLAYER_STATE1_DEAD | PLAYER_STATE1_20)) ||
+        Player_InCsMode(play) || ((gHobDebugMode != HOB_DEBUG_NONE) &&
+                                 (gHobDebugMode != HOB_DEBUG_MENU) &&
+                                 (gHobDebugMode != HOB_DEBUG_TOAD_CAMERA))) {
+        return false;
+    }
+
+    switch (camera->setting) {
+        case CAM_SET_NORMAL0:
+        case CAM_SET_NORMAL1:
+        case CAM_SET_DUNGEON0:
+        case CAM_SET_DUNGEON1:
+            break;
+        default:
+            return false;
+    }
+
+    switch (camera->mode) {
+        case CAM_MODE_NORMAL:
+        case CAM_MODE_PUSH_PULL:
+        case CAM_MODE_STILL:
+        case CAM_MODE_JUMP:
+        case CAM_MODE_FREE_FALL:
+        case CAM_MODE_WALL_CLIMB:
+        case CAM_MODE_LEDGE_HANG:
+            return true;
+        default:
+            return false;
+    }
+}
+
+static void Camera_HobToadView(Camera* camera, Vec3f* at, Vec3f* eye) {
+    HobToadCamera* orbit = &gHobToadCamera;
+    Input* stick = &camera->play->state.input[1];
+    VecGeo offset;
+
+    if ((gHobDebugMode == HOB_DEBUG_NONE) && (stick->cur.errno == 0)) {
+        s32 dx = stick->rel.stick_x * 16 * orbit->horizontal / 100;
+        s32 dy = stick->rel.stick_y * 16 * orbit->vertical / 100;
+
+        orbit->yaw = (s16)(orbit->yaw - dx);
+        // Keep a horizontal component even at the top of the dome.
+        orbit->pitch = CLAMP(orbit->pitch - dy, 0, 0x3F4A);
+    }
+
+    *at = camera->player->actor.world.pos;
+    at->y += Player_GetHeight(camera->player) * 0.5f;
+    offset.r = orbit->distance;
+    offset.pitch = orbit->pitch;
+    offset.yaw = orbit->yaw;
+    *eye = Camera_AddVecGeoToVec3f(at, &offset);
+    if (orbit->collision) {
+        Camera_BGCheck(camera, at, eye);
+    }
+}
+
 Vec3s Camera_Update(Camera* camera) {
     static s32 sOOBTimer = 0;
     Vec3f viewAt;
@@ -8530,6 +8599,7 @@ Vec3s Camera_Update(Camera* camera) {
     ShakeInfo camShake;
     Player* player;
     s32 hobOrbitUnlocked = !(camera->stateFlags & CAM_STATE_LOCK_MODE);
+    s32 hobToadView;
 
     player = camera->play->cameraPtrs[CAM_ID_MAIN]->player;
 
@@ -8670,7 +8740,9 @@ Vec3s Camera_Update(Camera* camera) {
     }
     // END NEW
     // Check the final setting/mode after any scene or background camera requests.
-    sHobThirdPersonAllowed = (sOOBTimer < 200) && (sSceneInitLetterboxTimer == 0) &&
+    hobToadView = (sOOBTimer < 200) && (sSceneInitLetterboxTimer == 0) &&
+                  hobOrbitUnlocked && Camera_HobToadAllowed(camera);
+    sHobThirdPersonAllowed = !hobToadView && (sOOBTimer < 200) && (sSceneInitLetterboxTimer == 0) &&
                             hobOrbitUnlocked && Camera_HobCanOrbit(camera);
     if ((camera->camId == CAM_ID_MAIN) && !sHobThirdPersonAllowed) {
         sHobThirdPersonOrbitActive = false;
@@ -8801,13 +8873,19 @@ Vec3s Camera_Update(Camera* camera) {
     } else {
         View_SetScale(&camera->play->view, 1.0f);
     }
+    if (hobToadView) {
+        Camera_HobToadView(camera, &viewAt, &viewEye);
+        eyeAtAngle = OLib_Vec3fDiffToVecGeo(&viewEye, &viewAt);
+        viewUp = Camera_CalcUpFromPitchYawRoll(eyeAtAngle.pitch, eyeAtAngle.yaw, 0);
+        viewFov = gHobToadCamera.fov;
+    }
     camera->play->view.fovy = viewFov;
     View_LookAt(&camera->play->view, &viewEye, &viewAt, &viewUp);
     camera->camDir.x = eyeAtAngle.pitch;
     camera->camDir.y = eyeAtAngle.yaw;
     camera->camDir.z = 0;
 
-    if (sUpdateCameraDirection == 0) {
+    if (hobToadView || (sUpdateCameraDirection == 0)) {
         camera->inputDir.x = eyeAtAngle.pitch;
         camera->inputDir.y = eyeAtAngle.yaw;
         camera->inputDir.z = 0;

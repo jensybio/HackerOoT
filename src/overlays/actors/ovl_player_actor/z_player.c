@@ -13352,6 +13352,9 @@ static void Player_HobGameplayPerspectiveInput(PlayState* play, Player* this, In
     s32 yawStep;
     s32 climbing;
 
+    if (!gHobGameplayPerspective || (gHobControllerScheme != HOB_CONTROLLER_EXPERIMENTAL_B)) {
+        gHobToadCamera.requested = false;
+    }
     if (!gHobGameplayPerspective || !HobInput_UsesDpadItems()) {
         gHobFirstPersonRequested = false;
         gHobFirstPersonActive = false;
@@ -13368,7 +13371,19 @@ static void Player_HobGameplayPerspectiveInput(PlayState* play, Player* this, In
                     (sHobCameraPress & (gHobFirstPersonRequested ? BTN_CDOWN : BTN_CUP)));
     if (toggle) {
         gHobFirstPersonViewReady = false;
-        gHobFirstPersonRequested = !gHobFirstPersonRequested;
+        // Modern R3: third person -> first person -> puzzle orbit -> third person.
+        // Classic L+C retains the original two-way toggle.
+        if (gHobToadCamera.requested) {
+            gHobToadCamera.requested = false;
+            gHobFirstPersonRequested = false;
+        } else if (gHobFirstPersonRequested && (gHobControllerScheme == HOB_CONTROLLER_EXPERIMENTAL_B)) {
+            gHobFirstPersonRequested = false;
+            gHobToadCamera.requested = true;
+            gHobToadCamera.yaw = (s16)(gHobFirstPersonYaw + 0x8000);
+            gHobToadCamera.pitch = 0x2000;
+        } else {
+            gHobFirstPersonRequested = !gHobFirstPersonRequested;
+        }
         Sfx_PlaySfxCentered(NA_SE_SY_CAMERA_ZOOM_UP);
         if (gHobFirstPersonRequested) {
             gHobFirstPersonYaw = this->actor.shape.rot.y;
