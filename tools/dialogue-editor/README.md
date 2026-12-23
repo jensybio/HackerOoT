@@ -1,28 +1,41 @@
-# Dialogue Editor 0.1
+# Dialogue Editor 0.2
 
-Open `index.html` directly in a browser. The editor runs offline and can be copied
-out of this repository as a single file.
+Run from the root of your Hero of Blocks checkout with Python 3.
 
-The first experiment was to try different emphases in a line of dialogue without
-writing C macros or rebuilding the ROM. The four built-in examples are a snapshot
-of Zoraban Girl's reception dialogue (0x7600–0x7603) from Hero of Blocks,
-`assets/text/message_data.h` at `a08dda7c0`.
+```sh
+python3 tools/dialogue-editor/start.py
+```
 
-## Try it
+The launcher opens the browser and prints a local URL. Only the editor and
+`assets/text/message_data.h` are served, on loopback. Keep the terminal open
+and press Ctrl+C when finished. Opening the HTML directly will not load data.
 
-1. Select “Zoraban” in 0x7601 and click **Rød**. Watch the preview and the
-   generated `COLOR(RED)` and `COLOR(DEFAULT)` controls change together.
-2. Use Enter for line breaks. Choose a voice cue, or select **Ingen lyd**.
-   **Angre** undoes the last edit in the current message.
-3. Use **Kopier kode** for one definition, or **Vis alle fire** before copying
-   the whole chain. Replace only the matching definitions in your local file.
-4. Review with `git --no-pager diff -- assets/text/message_data.h` and check
-   the result in game. The sample sound IDs require the corresponding assets.
+## Edit a message
 
-Edits live in the tab until reload. The editor does not read or write project
-files or play audio. Font metrics, colours and width warnings are approximate.
+- Choose an ID. The dropdown lists custom definitions in file order. It skips
+  title-card examples 0x8000/0x9000 and reserved 0xFFFC/0xFFFD.
+- Use the numbered tabs for BOX_BREAK pages. TEXTID links within the same
+  hexadecimal block of 16 IDs get message tabs in source order.
+- Select text and click a colour. Enter adds a line break. Existing sound cues
+  can be exchanged or removed. Preview metrics are approximate. No audio plays.
+- A dot marks changes. Undo and reset apply to the selected message across
+  all pages. All changes remain in memory until reload or close.
+- **Kopier kode** copies the entire selected definition. **Vis kjeden** lets
+  you copy a linked group if only whitespace separates its definitions.
+  Replace just the matching source in your local header. Check
+  `git --no-pager diff -- assets/text/message_data.h` before building.
+
+## Scope
+
+The parser targets the second MSG slot in the project's four-slot definitions.
+It retains the original source and patches individual string literals or a
+sound cue. Unknown message controls make a definition read-only. This is a
+source editor, not a C preprocessor. Check the preview against the game.
+No files are written. Reload to read external updates after copying your edits.
 
 ## Ideas
 
-Import existing definitions, load and save a local header with a reviewed diff,
-measure lines with the game's glyph widths, and preview timed text and box breaks.
+Add blank messages, show occupied and available IDs, and support moving,
+renaming and renumbering IDs with reference checks. Keep optional metadata in
+C comments. Explore colour convention hints on hover, custom colours with
+engine support, accurate glyph widths, timing and reviewed file saving.
