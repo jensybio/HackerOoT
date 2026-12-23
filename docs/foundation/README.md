@@ -21,6 +21,7 @@ original gameplay experience.
 ### Development environment
 
 - [macOS setup](setup/macos.md)
+- [Git worktrees](git/worktrees.md)
 
 ## Projects
 
