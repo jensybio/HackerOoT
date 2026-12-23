@@ -1,6 +1,14 @@
 # Hero of Blocks – First-person gameplay
 
-## 3.3.20 — ZR input parity, pending Ares verification
+## First Person Prototype 1.0 — complete
+
+The [prototype tag](https://github.com/jensybio/HackerOoT/tree/hob-ifp-prototype-1.0) preserves Gameplay 3.3.20 at `8a450c506`. On 22 December 2026 the developer built the new Hero of Blocks worktree, started in the Zoraban reception in ares and confirmed that ZR matched the assigned D-pad input when rearming a carried weapon. This closes the intermittent rearm report from 3.3.19. The detailed cases below remain a regression checklist.
+
+HoB retains R3 perspective switching. The prototype combines right-stick look, parallel movement on land and underwater, animation-driven camera motion, climbing free look and ranged aiming. The tested FOV settings are 50/50 for gameplay and 0/0 aim modifiers for vanilla aiming. Keep the extra 60 units of interaction reach where applicable.
+
+Foundation now supplies [shared setup and worktree documentation](../foundation/README.md) and the NTSC 1.0 US editor configuration. The [In First Person project](https://github.com/jensybio/HackerOoT/tree/in-first-person/docs/ifp) will isolate the reusable changes for the original campaign. Keep Zoraban and custom item integration here.
+
+## 3.3.20 — ZR parity verified in ares
 
 - Experimental B with 1P selected. Z on controller 2 mirrors the assigned D-pad button for the ranged weapon in hand. Native item handling decides whether the input can be used.
 - Compare ZR and D-pad immediately after Return, during lowering and after a pause. Repeat standing, walking, strafing and changing direction. Test bow, slingshot, hookshot, longshot and boomerang.
@@ -42,7 +50,7 @@ Reported working in Ares. Keep these cases for regression testing.
 
 ## Later work
 
-- Plan a standalone vanilla campaign branch with 1P changes only. Verify normal saves across builds and document controls and patch distribution.
+- Track standalone campaign development on `in-first-person`. Verify normal saves across builds and document controls and patch distribution.
 
 - Separate camera ownership, rendering and movement decisions after regression tests.
 - Prototype full movement while aiming independently of the ZR input change.
