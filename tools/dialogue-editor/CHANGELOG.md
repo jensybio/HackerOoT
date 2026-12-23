@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1 — 2026-12-23
+
+- Accept the 139-glyph NTSC font and fall back per missing glyph.
+- Report resource sizes, read failures and missing D-pad artwork.
+- Default to vertical editing and 4:3 stretch, with cover and contain options.
+
 ## 0.4 — 2026-12-23
 
 - Add side-by-side editing, local backgrounds and letterbox presets.

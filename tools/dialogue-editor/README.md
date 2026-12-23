@@ -1,4 +1,4 @@
-# Dialogue Editor 0.4
+# Dialogue Editor 0.4.1
 
 Run from the root of your Hero of Blocks checkout with Python 3.
 
@@ -16,7 +16,9 @@ and press Ctrl+C when finished. Opening the HTML directly will not load data.
 - **Boks** and **Posisjon i kode** edit the message header across every page.
   Placement simulation, 0/26/27/32 px letterbox bars, zoom, side-by-side
   layout and background images affect the preview only. Images stay in the
-  browser and are centre-cropped to 4:3. Narrow screens stack the panels.
+  browser. The default **Stretch to 4:3** restores stretched screenshots.
+  **Cover** centre-crops and **Contain** adds black margins. The default
+  layout is vertical. Side-by-side is optional on wide screens.
 - Click a symbol to insert its source spelling, such as `[C-Right]`.
   Keep the brackets intact when editing. The counter, colour selection and
   renderer treat the whole sequence as one character. Accents use the NTSC
@@ -38,6 +40,12 @@ The 320 × 240 canvas reads `nes_font_static` and `message_static` from
 `extracted/ntsc-1.0/baserom/` after local asset extraction. No ROM data is
 bundled. Check the status under the preview. Missing resources use a browser
 font or a solid background with the same layout coordinates.
+
+The status shows byte counts or read errors. Each complete 128-byte glyph
+can render independently. The NTSC 1.0 texture XML defines 139 glyphs through
+0xAA. The charmap also assigns 0xAB to `[D-Pad]`. Without its texture the
+preview uses ◇ and warns. The C spelling is preserved. The editor does not
+add support for this symbol to the game.
 
 Use 1×–4× for integer scaling or fit to the panel. Variable positions default
 to the lower box. Choosing another position only changes the preview.
