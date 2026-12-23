@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3 — 2026-12-23
+
+- Render English black and blue boxes on a 320 × 240 canvas with local I4 textures.
+- Apply game advances, colours, shadows, placement and line offsets.
+- Add zoom, a fallback status, a 200-character cap and buffer warnings.
+
 ## 0.2 — 2026-12-23
 
 - Load custom messages from the checkout using a local Python launcher.

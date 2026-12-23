@@ -2,7 +2,7 @@
 <html lang="no">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dialogue Editor 0.2</title>
+<title>Dialogue Editor 0.3</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#111719;color:#e5ebe8;font:14px system-ui,sans-serif}
@@ -23,11 +23,9 @@ button.active{background:#314b43;border-color:#78af98;color:#c6f4df}
 nav{margin-top:18px}
 nav button{flex:1;font:13px monospace}
 nav span{display:block;font:11px system-ui;margin-top:3px;opacity:.8}
-.stage{position:relative;min-height:196px;display:grid;place-items:center;overflow:hidden;padding:32px 12px;background:linear-gradient(120deg,transparent 15%,#a7eeff0b 15% 23%,transparent 23% 68%,#a7eeff0a 68% 80%,transparent 80%),radial-gradient(ellipse at 50% 95%,#547d92,#274657 50%,#162b36)}
-.stageLabel{position:absolute;top:10px;left:14px;font-size:10px;letter-spacing:2px;color:#b1ccda}
-.box{width:min(100%,520px);min-width:0;min-height:128px;border-radius:12px;background:#05090dd4;position:relative;display:flex;align-items:center;padding:19px min(6vw,42px) 25px;box-shadow:0 2px 6px #0004}
-#preview{white-space:pre;font:600 clamp(15px,3.8vw,22px)/1.28 Arial,sans-serif;letter-spacing:-.45px;text-shadow:2px 2px #000;overflow-x:auto;width:100%}
-#arrow{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);color:#65aaff;font-size:18px}
+.stage{position:relative;min-height:196px;overflow:auto;max-height:70vh;background:linear-gradient(120deg,transparent 15%,#a7eeff0b 15% 23%,transparent 23% 68%,#a7eeff0a 68% 80%,transparent 80%),radial-gradient(ellipse at 50% 95%,#547d92,#274657 50%,#162b36)}
+#preview{display:block;image-rendering:pixelated;margin:auto}
+#resources{display:block;padding:8px 16px;background:#101719}
 label,strong{font-weight:600;font-size:13px}
 textarea{width:100%;margin:12px 0 7px;resize:vertical;min-height:88px;border-radius:7px;border:1px solid #46565a;background:#101719;color:#f1f3eb;padding:13px;font:16px/1.5 system-ui;caret-color:#a6e2c6}
 .toolbar{gap:6px}
@@ -48,17 +46,21 @@ footer{padding:14px 2px;line-height:1.6}
 <div><div class="brand">HERO OF BLOCKS</div>
 <h1>Dialogue Editor</h1>
 <small>Custom messages</small></div>
-<span class="badge">Prototype 0.2</span>
+<span class="badge">Prototype 0.3</span>
 </header>
 <p id="status">Laster meldinger …</p><div id="app" hidden><label for="picker">Message ID </label><select id="picker"></select><nav id="nav"></nav><nav id="pages"></nav>
 <section>
-<div class="stage">
-<div class="stageLabel">FORHÅNDSVISNING</div>
-<div class="box"><div id="preview"></div><div id="arrow"></div></div>
+<div class="row pad">
+<label for="placement">Plassering</label>
+<select id="placement"><option value="38">Øverst</option><option value="90">Midten</option><option value="142" selected>Nederst</option></select>
+<label for="zoom">320 × 240</label>
+<select id="zoom"><option value="fit">Tilpass</option><option value="1">1×</option><option value="2" selected>2×</option><option value="3">3×</option><option value="4">4×</option></select>
 </div>
+<div class="stage"><canvas id="preview" width="320" height="240" role="img"></canvas></div>
+<small id="resources"></small>
 <div class="pad">
 <div class="row"><label for="editor">Replikk</label><small id="count"></small></div>
-<textarea id="editor" spellcheck="false" rows="3"></textarea>
+<textarea id="editor" maxlength="200" spellcheck="false" rows="3"></textarea>
 <small>Marker et ord og velg en farge. Enter gir nytt linjeskift i spillet.</small>
 <div class="toolbar" id="colors"></div>
 <div class="row"><button id="undo">↶ Angre</button><button id="reset">Gjenopprett original</button></div>
@@ -76,20 +78,19 @@ footer{padding:14px 2px;line-height:1.6}
 <pre id="code" tabindex="0"></pre>
 </section>
 <div id="feedback" aria-live="polite"></div>
-<footer>Forhåndsvisningen bruker tilnærmet skrifttype, farger og linjebredde.
-Endringene lever bare i denne fanen. Kopier koden før du laster siden på nytt eller lukker editoren.</footer>
+<footer>NTSC 1.0 · 4:3 · Filtrering og gjennomsiktighet er tilnærmet. Endringene lever bare i denne fanen. Kopier koden før du laster siden på nytt eller lukker editoren.</footer>
 </div></main>
 <script>
 const $ = id => document.getElementById(id);
 const palette = {
     DEFAULT: ["Hvit", "#ffffff"],
-    RED: ["Rød", "#ff625d"],
-    BLUE: ["Blå", "#648cff"],
-    LIGHTBLUE: ["Lyseblå", "#76e5ff"],
-    YELLOW: ["Gul", "#ffe36c"],
-    PURPLE: ["Lilla", "#e596ff"],
-    ADJUSTABLE: ["Justerbar", "#7ee47a"],
-    BLACK: ["Svart", "#141414"]
+    RED: ["Rød", "#ff3c3c"],
+    BLUE: ["Blå", "#505aff"],
+    LIGHTBLUE: ["Lyseblå", "#64b4ff"],
+    YELLOW: ["Gul", "#e1ff32"],
+    PURPLE: ["Lilla", "#ff96b4"],
+    ADJUSTABLE: ["Justerbar", "#46ff50"],
+    BLACK: ["Svart", "#000000"]
 };
 // Token offsets refer to the unmodified source, including comments and whitespace.
 function parse(source) {
@@ -117,7 +118,7 @@ function parse(source) {
         const pages = [];
         let locked = false, next = "", sound = null, color = "DEFAULT";
         function addPage() {
-            pages.push({text:"", colors:[], owners:[], literals:[]});
+            pages.push({text:"", colors:[], owners:[], literals:[], overhead:1});
         }
         addPage();
         if (word(msg) !== "MSG" || word(msg+1) !== "(") locked = true;
@@ -143,6 +144,7 @@ function parse(source) {
             } else if (["COLOR","TEXTID","SFX"].includes(t) &&
                        word(j+1) === "(" && word(j+3) === ")") {
                 const arg = word(j+2);
+                p.overhead += t === "SFX" ? 3 : 2;
                 if (t === "COLOR" && Object.hasOwn(palette,arg)) color = arg;
                 else if (t === "TEXTID") next = arg;
                 else if (t === "SFX" && !sound) {
@@ -150,7 +152,8 @@ function parse(source) {
                              argStart:tokens[j+2].index-start, argEnd:end(j+2)-start, arg};
                 } else locked = true;
                 j += 3;
-            } else if (!["QUICKTEXT_ENABLE","QUICKTEXT_DISABLE"].includes(t)) locked = true;
+            } else if (["QUICKTEXT_ENABLE","QUICKTEXT_DISABLE"].includes(t)) p.overhead++;
+            else locked = true;
         }
         locked ||= pages.some(p => !p.literals.length);
         const original = {pages, cue:sound?.arg || ""};
@@ -315,33 +318,141 @@ ed.onkeydown = e => {
     }
 };
 
-function render() {
-    const d = current.state.pages[page], p = $("preview");
-    p.replaceChildren();
-    for (let i = 0; i < d.text.length;) {
-        const color = d.colors[i];
-        let j = i + 1;
-        while (j < d.text.length && d.colors[j] === color) j++;
-        const span = document.createElement("span");
-        span.style.color = palette[color][1];
-        span.textContent = d.text.slice(i, j);
-        p.append(span);
-        i = j;
+// NTSC English, 4:3. ASCII subset of z_message.c sFontWidths, starting at space.
+const widths = [8,8,6,9,9,14,12,3,7,7,7,9,4,6,4,9,10,5,9,9,10,9,9,9,9,9,6,6,9,11,9,11,13,12,9,11,11,8,8,12,10,4,8,10,8,13,11,13,9,13,10,10,9,10,11,15,11,10,10,7,10,7,10,9,5,8,9,8,9,9,6,9,8,4,6,8,4,12,9,9,9,9,7,8,7,8,9,12,8,9,8,7,5,7,10];
+let font, boxes;
+const cache = new Map();
+
+async function segment(url, minimum) {
+    try {
+        const response = await fetch(url, {cache:"no-store"});
+        if (response.ok) {
+            const bytes = new Uint8Array(await response.arrayBuffer());
+            if (bytes.length >= minimum) return bytes;
+        }
+    } catch { /* The editor also works without an extracted ROM. */ }
+    return null;
+}
+
+function intensity(bytes, base, n) {
+    const byte = bytes[base + (n >> 1)];
+    return (n & 1 ? byte & 15 : byte >> 4) * 17;
+}
+
+// Approximate RDP three-point filtering on the 16x16 I4 glyph.
+function glyphAlpha(bytes, base, x, y) {
+    const u = x * 1365 / 1024, v = y * 1365 / 1024;
+    const i = Math.floor(u), j = Math.floor(v);
+    const a = u-i, b = v-j;
+    const at = (dx,dy) => intensity(bytes,base,(j+dy)*16+i+dx);
+    return a+b <= 1
+        ? at(0,0)*(1-a-b) + at(1,0)*a + at(0,1)*b
+        : at(1,1)*(a+b-1) + at(1,0)*(1-b) + at(0,1)*(1-a);
+}
+
+function tile(key,w,h,color,alpha) {
+    if (cache.has(key)) return cache.get(key);
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    const pixels = ctx.createImageData(w,h);
+    const rgb = parseInt(color.slice(1),16);
+    for (let y=0; y<h; y++) for (let x=0; x<w; x++) {
+        const k = 4*(y*w+x);
+        pixels.data[k] = rgb >> 16;
+        pixels.data[k+1] = (rgb >> 8) & 255;
+        pixels.data[k+2] = rgb & 255;
+        pixels.data[k+3] = alpha(x,y);
     }
+    ctx.putImageData(pixels,0,0);
+    cache.set(key,canvas);
+    return canvas;
+}
+
+function layout(text, top) {
+    const breaks = text.split("\n").length-1;
+    let x = 65, y = top + ([26,20,16][breaks] ?? 8);
+    const glyphs = [];
+    for (let i=0; i<text.length; i++) {
+        if (text[i] === "\n") { x=65; y+=12; continue; }
+        if (text[i] === " ") { x+=6; continue; }
+        const index = /[!-~]/.test(text[i]) ? text.charCodeAt(i)-32 : 31;
+        glyphs.push({x,y,index,i});
+        x += Math.trunc(widths[index]*0.75);
+    }
+    return glyphs;
+}
+
+function drawPreview(d,last) {
+    const canvas = $("preview"), ctx = canvas.getContext("2d");
+    const blue = current.type === "TEXTBOX_TYPE_BLUE";
+    const top = {TEXTBOX_POS_TOP:38, TEXTBOX_POS_MIDDLE:90,
+                 TEXTBOX_POS_BOTTOM:142}[current.position] || Number($("placement").value);
+    $("placement").disabled = current.position !== "TEXTBOX_POS_VARIABLE";
+    const zoom = $("zoom").value;
+    canvas.style.width = zoom === "fit" ? "100%" : (320*Number(zoom))+"px";
+    ctx.clearRect(0,0,320,240);
+    const tint = blue ? "#000a32" : "#000000";
+    if (boxes) {
+        const base = blue ? 3*4096 : 0;
+        ctx.drawImage(tile(tint,256,64,tint,(x,y) =>
+            intensity(boxes,base,y*128+Math.min(x,255-x))*170/255),34,top);
+    } else {
+        ctx.fillStyle = tint+"aa";
+        ctx.fillRect(34,top,256,64);
+    }
+    const glyphs = layout(d.text,top);
+    ctx.font = "bold 10px sans-serif";
+    for (const {x,y,index,i} of glyphs) {
+        const color = palette[d.colors[i]][1];
+        for (const shift of [1,0]) {
+            const ink = shift ? "#000000" : color;
+            if (font) {
+                const sprite = tile(index+ink,12,12,ink,(u,v)=>glyphAlpha(font,index*128,u,v));
+                ctx.drawImage(sprite,x+shift,y+shift);
+            } else {
+                ctx.fillStyle = ink;
+                ctx.fillText(d.text[i],x+shift,y+10+shift);
+            }
+        }
+    }
+    const icon = last ? 1 : 0;
+    if (boxes && boxes.length >= 0x4100) {
+        ctx.drawImage(tile("icon"+icon,12,12,"#508cff",
+            (u,v)=>glyphAlpha(boxes,0x4000+icon*128,u,v)),158,top+59);
+    } else {
+        ctx.fillStyle = "#508cff";
+        ctx.fillText(last ? "◆" : "▼",158,top+67);
+    }
+    canvas.setAttribute("aria-label",d.text);
+    return glyphs;
+}
+
+$("placement").onchange = $("zoom").onchange = render;
+
+function render() {
+    const d = current.state.pages[page];
     const last = page === current.state.pages.length-1 && !current.next;
-    $("arrow").textContent = last ? "◆" : "▼";
+    const glyphs = drawPreview(d,last);
     $("next").textContent = current.next ? "TEXTID → " + current.next : current.id;
     $("type").textContent = current.type.replace("TEXTBOX_TYPE_", "") + " · " +
         current.position.replace("TEXTBOX_POS_", "");
-    p.parentElement.style.backgroundColor = current.type === "TEXTBOX_TYPE_BLUE" ? "#102c62e6" : "";
     const lines = d.text.split("\n");
-    $("count").textContent = lines.length + " / 4 linjer · " + d.text.length + " tegn";
+    $("count").textContent = lines.length + " / 4 linjer · " + d.text.length + " / 200 tegn";
     const warnings = [];
     if (!d.text.trim()) warnings.push("Replikken er tom.");
     if (lines.length > 4) warnings.push("Mer enn fire linjer. Del opp replikken før du bygger.");
-    if (p.scrollWidth > p.clientWidth + 1) warnings.push("En linje er for bred. Prøv et linjeskift.");
+    if (glyphs.some(g => g.x+12 > 290)) warnings.push("Teksten kan gå utenfor boksen.");
+    if (glyphs.length > 120) warnings.push("Mer enn 120 tegnbilder. Fontbufferen kan bli full.");
+    if (d.text.endsWith("\n")) warnings.push("Tom sluttlinje påvirker plasseringen.");
+    if (!current.locked) {
+        const encoded = parse(makeCode(current))[0].state.pages[page];
+        const bytes = encoded.overhead + d.text.length;
+        if (bytes > 200) warnings.push(bytes + " / 200 byte med kontrollkoder. Forkort teksten.");
+    }
     if (/[^ -~\n]/.test(d.text)) warnings.push("Sjekk spesialtegn mot tegnsettet i NTSC-versjonen.");
-    if (d.colors.includes("ADJUSTABLE")) warnings.push("Justerbar farge vises her som grønn.");
+
     if (current.locked) warnings.push("Ukjent format. Skrivebeskyttet med ufullstendig forhåndsvisning.");
     $("warning").textContent = warnings.join(" ");
     const gaps = group.slice(1).map((m,i) =>
@@ -381,6 +492,11 @@ async function init() {
         const response = await fetch("../../assets/text/message_data.h", {cache:"no-store"});
         if (!response.ok) throw Error("Fant ikke assets/text/message_data.h");
         source = await response.text();
+        [font,boxes] = await Promise.all([segment("/font.i4",95*128),segment("/boxes.i4",16384)]);
+        $("resources").textContent = font && boxes
+            ? "Lokale spillressurser · nes_font_static + message_static"
+            : "Reservevisning · Mangler " + [!font && "nes_font_static", !boxes && "message_static"]
+                .filter(Boolean).join(" og ") + " i extracted/ntsc-1.0/baserom/";
         messages = parse(source);
         if (!messages.length) throw Error("Ingen egendefinerte meldinger funnet.");
         for (const m of messages) $("picker").add(new Option(m.id, m.id));

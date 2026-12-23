@@ -6,7 +6,10 @@ import webbrowser
 HERE = Path(__file__).resolve().parent
 HEADER = HERE.parent.parent / "assets/text/message_data.h"
 INDEX = "/tools/dialogue-editor/index.html"
+SEGMENTS = HERE.parent.parent / "extracted/ntsc-1.0/baserom"
 FILES = {
+    "/font.i4": (SEGMENTS / "nes_font_static", "application/octet-stream"),
+    "/boxes.i4": (SEGMENTS / "message_static", "application/octet-stream"),
     INDEX: (HERE / "index.html", "text/html"),
     "/assets/text/message_data.h": (HEADER, "text/plain"),
 }
@@ -24,7 +27,7 @@ class Handler(BaseHTTPRequestHandler):
         except OSError:
             return self.send_error(404)
         self.send_response(200)
-        self.send_header("Content-Type", mime + "; charset=utf-8")
+        self.send_header("Content-Type", mime + ("; charset=utf-8" if mime.startswith("text") else ""))
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
