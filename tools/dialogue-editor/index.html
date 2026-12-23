@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="no">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dialogue Editor 0.1</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#111719;color:#e5ebe8;font:14px system-ui,sans-serif}
+main{max-width:900px;margin:auto;padding:20px}
+header,.row,.toolbar,nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,.row{justify-content:space-between}
+h1{font-size:23px;margin:5px 0;font-weight:600;letter-spacing:-.7px}
+small,footer{color:#a6b6b4;font-size:12px}
+.brand{font-size:10px;letter-spacing:2.5px;color:#c5b88a;font-weight:700}
+.badge{padding:5px 10px;background:#233b35;color:#9be0bd;border:1px solid #365449;border-radius:20px;font-size:11px}
+section{margin-top:16px;border:1px solid #334044;background:#192124;border-radius:12px;overflow:hidden}
+.pad{padding:16px}
+button,select{font:inherit;background:#253034;color:#dce7e4;border:1px solid #3a484b;border-radius:6px;padding:8px 12px;cursor:pointer}
+button:hover,select:hover{background:#344448}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid #8ccfbd}
+button.active{background:#314b43;border-color:#78af98;color:#c6f4df}
+nav{margin-top:18px}
+nav button{flex:1;font:13px monospace}
+nav span{display:block;font:11px system-ui;margin-top:3px;opacity:.8}
+.stage{position:relative;min-height:196px;display:grid;place-items:center;overflow:hidden;padding:32px 12px;background:linear-gradient(120deg,transparent 15%,#a7eeff0b 15% 23%,transparent 23% 68%,#a7eeff0a 68% 80%,transparent 80%),radial-gradient(ellipse at 50% 95%,#547d92,#274657 50%,#162b36)}
+.stageLabel{position:absolute;top:10px;left:14px;font-size:10px;letter-spacing:2px;color:#b1ccda}
+.box{width:min(100%,520px);min-width:0;min-height:128px;border-radius:12px;background:#05090dd4;position:relative;display:flex;align-items:center;padding:19px min(6vw,42px) 25px;box-shadow:0 2px 6px #0004}
+#preview{white-space:pre;font:600 clamp(15px,3.8vw,22px)/1.28 Arial,sans-serif;letter-spacing:-.45px;text-shadow:2px 2px #000;overflow-x:auto;width:100%}
+#arrow{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);color:#65aaff;font-size:18px}
+label,strong{font-weight:600;font-size:13px}
+textarea{width:100%;margin:12px 0 7px;resize:vertical;min-height:88px;border-radius:7px;border:1px solid #46565a;background:#101719;color:#f1f3eb;padding:13px;font:16px/1.5 system-ui;caret-color:#a6e2c6}
+.toolbar{gap:6px}
+#colors{margin:12px 0}
+#colors button{display:flex;align-items:center;gap:6px;padding:7px 9px;font-size:12px}
+i{width:12px;height:12px;border-radius:50%;box-shadow:0 0 0 1px #ffffff40}
+hr{border:0;border-top:1px solid #334044;margin:14px 0}
+select{max-width:100%;font-size:13px}
+#copy{background:#b4d9c6;color:#12291f;font-weight:600}
+pre{margin:0;padding:16px;background:#0d1416;color:#c0e0ce;font:12.5px/1.6 ui-monospace,monospace;overflow:auto}
+#warning{color:#f6c98a;font-size:12px}
+#feedback{color:#a7dbbf;font-size:12px;margin-top:9px}
+footer{padding:14px 2px;line-height:1.6}
+@media(max-width:480px){main{padding:11px}.pad{padding:12px}nav button{padding:8px 4px}.stage{min-height:174px}nav{gap:5px}}
+</style>
+<main>
+<header>
+<div><div class="brand">HERO OF BLOCKS</div>
+<h1>Dialogue Editor</h1>
+<small>Resepsjonen / Zoraban Girl</small></div>
+<span class="badge">Prototype 0.1</span>
+</header>
+<nav id="nav"></nav>
+<section>
+<div class="stage">
+<div class="stageLabel">FORHÅNDSVISNING</div>
+<div class="box"><div id="preview"></div><div id="arrow"></div></div>
+</div>
+<div class="pad">
+<div class="row"><label for="editor">Replikk</label><small id="count"></small></div>
+<textarea id="editor" spellcheck="false" rows="3"></textarea>
+<small>Marker et ord og velg en farge. Enter gir nytt linjeskift i spillet.</small>
+<div class="toolbar" id="colors"></div>
+<div class="row"><button id="undo">↶ Angre</button><button id="reset">Gjenopprett original</button></div>
+<div id="warning"></div>
+<hr>
+<div class="row"><label for="sound">Reaksjonslyd</label><select id="sound"></select></div>
+<div class="row" style="margin-top:12px"><small>Svart tekstboks · Variabel posisjon</small><small id="next"></small></div>
+</div>
+</section>
+<section>
+<div class="row pad">
+<div><strong>C-kode <span style="color:#8bd5ac">●</span></strong><br><small>assets/text/message_data.h</small></div>
+<div class="toolbar"><button id="all">Vis alle fire</button><button id="copy">Kopier kode</button></div>
+</div>
+<pre id="code" tabindex="0"></pre>
+</section>
+<div id="feedback" aria-live="polite"></div>
+<footer>Forhåndsvisningen bruker tilnærmet skrifttype, farger og linjebredde.
+Endringene lever bare i denne fanen. Kopier koden før du laster siden på nytt eller lukker editoren.</footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const originals = [
+    ["Well, hello there, handsome!", "GREETING", "Hilsen"],
+    ["Are you here to play Zoraban?\nHow wonderful!", "EXCITED", "Begeistret"],
+    ["Oh, but please don't break\nanything. I'm tired of cleaning.", "ANNOYED", "Irritert"],
+    ["Unless you're planning to\nhelp me clean up, of course.", "GIGGLE", "Fnising"]
+];
+const palette = {
+    DEFAULT: ["Hvit", "#ffffff"],
+    RED: ["Rød", "#ff625d"],
+    BLUE: ["Blå", "#648cff"],
+    LIGHTBLUE: ["Lyseblå", "#76e5ff"],
+    YELLOW: ["Gul", "#ffe36c"],
+    PURPLE: ["Lilla", "#e596ff"],
+    ADJUSTABLE: ["Justerbar", "#7ee47a"],
+    BLACK: ["Svart", "#141414"]
+};
+function fresh(i) {
+    const [text, sound] = originals[i];
+    return {text, sound, colors: Array(text.length).fill("DEFAULT")};
+}
+const data = originals.map((_, i) => fresh(i));
+const historyById = originals.map(() => []);
+const ed = $("editor");
+const id = i => "0x760" + i;
+let current = 1, showAll = false, before = null;
+
+function save() {
+    const history = historyById[current];
+    history.push(structuredClone(data[current]));
+    if (history.length > 150) history.shift();
+}
+
+function load(i) {
+    current = i;
+    before = null;
+    ed.value = data[i].text;
+    $("sound").value = data[i].sound;
+    render();
+}
+
+originals.forEach(([, sound, label], i) => {
+    const button = document.createElement("button");
+    button.innerHTML = id(i) + "<span>" + label + "</span>";
+    button.onclick = () => load(i);
+    $("nav").append(button);
+    $("sound").add(new Option(label + " · " + sound, sound));
+});
+$("sound").add(new Option("Ingen lyd", ""));
+
+for (const [key, [name, color]] of Object.entries(palette)) {
+    const button = document.createElement("button");
+    button.title = "COLOR(" + key + ")";
+    button.innerHTML = '<i style="background:' + color + '"></i>' + name;
+    button.onmousedown = e => e.preventDefault();
+    button.onclick = () => {
+        const a = ed.selectionStart, z = ed.selectionEnd;
+        if (a === z) {
+            $("feedback").textContent = "Marker teksten du vil fargelegge først.";
+            ed.focus();
+            return;
+        }
+        save();
+        data[current].colors.fill(key, a, z);
+        ed.focus();
+        ed.setSelectionRange(a, z);
+        render();
+    };
+    $("colors").append(button);
+}
+
+// Keep colour offsets in UTF-16 units, matching textarea selections.
+ed.onbeforeinput = () => { before = [ed.selectionStart, ed.selectionEnd]; };
+ed.oninput = () => {
+    const d = data[current], old = d.text, t = ed.value;
+    const selection = before;
+    before = null;
+    if (old === t) return;
+    save();
+    let a = 0, suffix = 0;
+    if (selection && t.startsWith(old.slice(0, selection[0])) &&
+        t.endsWith(old.slice(selection[1])) &&
+        t.length >= selection[0] + old.length - selection[1]) {
+        a = selection[0];
+        suffix = old.length - selection[1];
+    } else {
+        const n = Math.min(old.length, t.length);
+        while (a < n && old[a] === t[a]) a++;
+        while (suffix < n - a && old.at(-1 - suffix) === t.at(-1 - suffix)) suffix++;
+    }
+    const end = old.length - suffix;
+    const color = end > a ? d.colors[a] :
+        (old[a - 1] === "\n" ? "DEFAULT" : d.colors[a - 1]);
+    d.colors = d.colors.slice(0, a).concat(
+        Array(t.length - a - suffix).fill(color || "DEFAULT"), d.colors.slice(end));
+    d.text = t;
+    render();
+};
+$("sound").onchange = () => {
+    save();
+    data[current].sound = $("sound").value;
+    render();
+};
+$("reset").onclick = () => {
+    save();
+    data[current] = fresh(current);
+    load(current);
+};
+$("undo").onclick = () => {
+    if (historyById[current].length) {
+        data[current] = historyById[current].pop();
+        load(current);
+    }
+};
+ed.onkeydown = e => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !e.shiftKey) {
+        e.preventDefault();
+        $("undo").click();
+    }
+};
+
+function makeCode(d, i) {
+    const out = [];
+    let active = "DEFAULT", run = "";
+    function flush() {
+        if (run) out.push("    " + JSON.stringify(run));
+        run = "";
+    }
+    if (d.sound) out.push("    SFX(NA_SE_VO_ZORABAN_GIRL_" + d.sound + ")");
+    for (let j = 0; j < d.text.length; j++) {
+        const ch = d.text[j], color = d.colors[j];
+        if (ch !== "\n" && color !== active) {
+            flush();
+            out.push("    COLOR(" + color + ")");
+            active = color;
+        }
+        run += ch;
+        if (ch === "\n") flush();
+    }
+    flush();
+    if (!d.text) out.push('    ""');
+    if (active !== "DEFAULT") out.push("    COLOR(DEFAULT)");
+    if (i < data.length - 1) out.push("", "    TEXTID(" + id(i + 1) + ")");
+    return [
+        "DEFINE_MESSAGE(" + id(i) + ", TEXTBOX_TYPE_BLACK, TEXTBOX_POS_VARIABLE,",
+        "MSG(/* MISSING */)", ",", "MSG(", ...out, ")", ",",
+        "MSG(/* MISSING */)", ",", "MSG(/* MISSING */)", ")"
+    ].join("\n");
+}
+
+function render() {
+    const d = data[current], p = $("preview");
+    p.replaceChildren();
+    for (let i = 0; i < d.text.length;) {
+        const color = d.colors[i];
+        let j = i + 1;
+        while (j < d.text.length && d.colors[j] === color) j++;
+        const span = document.createElement("span");
+        span.style.color = palette[color][1];
+        span.textContent = d.text.slice(i, j);
+        p.append(span);
+        i = j;
+    }
+    const last = current === data.length - 1;
+    $("arrow").textContent = last ? "◆" : "▼";
+    $("next").textContent = last ? "Avslutter dialogen" : "Neste → " + id(current + 1);
+    const lines = d.text.split("\n");
+    $("count").textContent = lines.length + " / 4 linjer · " + d.text.length + " tegn";
+    const warnings = [];
+    if (!d.text.trim()) warnings.push("Replikken er tom.");
+    if (lines.length > 4) warnings.push("Mer enn fire linjer. Del opp replikken før du bygger.");
+    if (p.scrollWidth > p.clientWidth + 1) warnings.push("En linje er for bred. Prøv et linjeskift.");
+    if (/[^\x20-\x7e\n]/.test(d.text)) warnings.push("Sjekk spesialtegn mot tegnsettet i NTSC-versjonen.");
+    if (d.colors.includes("ADJUSTABLE")) warnings.push("Justerbar farge vises her som grønn.");
+    $("warning").textContent = warnings.join(" ");
+    $("code").textContent = showAll ? data.map(makeCode).join("\n\n") : makeCode(d, current);
+    $("all").textContent = showAll ? "Vis valgt replikk" : "Vis alle fire";
+    $("undo").disabled = !historyById[current].length;
+    Array.from($("nav").children).forEach((button, i) => {
+        button.classList.toggle("active", i === current);
+        const changed = JSON.stringify(data[i]) !== JSON.stringify(fresh(i));
+        button.firstChild.nodeValue = id(i) + (changed ? " •" : "");
+    });
+    $("feedback").textContent = "";
+}
+$("all").onclick = () => { showAll = !showAll; render(); };
+$("copy").onclick = async () => {
+    let ok = false;
+    try {
+        await navigator.clipboard.writeText($("code").textContent);
+        ok = true;
+    } catch {
+        const range = document.createRange(), selection = window.getSelection();
+        range.selectNodeContents($("code"));
+        selection.removeAllRanges();
+        selection.addRange(range);
+        try { ok = document.execCommand("copy"); } catch {}
+    }
+    $("feedback").textContent = ok
+        ? (showAll ? "Alle fire replikkene er kopiert." : id(current) + " er kopiert.")
+        : "Koden er markert. Bruk ⌘C eller Ctrl+C.";
+};
+window.addEventListener("resize", render);
+load(1);
+</script>
+</html>
