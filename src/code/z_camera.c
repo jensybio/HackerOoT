@@ -8564,6 +8564,74 @@ static s32 Camera_HobToadAllowed(Camera* camera) {
     }
 }
 
+static Vec3f sHobPan;
+static s32 sHobReturnFrames;
+static s32 sHobBlendFrames;
+
+// Pan in the camera's horizontal basis even when looking straight down.
+static void Camera_HobPan(Camera* camera, Vec3f* at) {
+    HobToadCamera* orbit = &gHobToadCamera;
+    Input* pad = &camera->play->state.input[0];
+    Vec3f focus = *at;
+    Vec3f hit;
+    Vec3f zero = { 0.0f, 0.0f, 0.0f };
+
+    if (orbit->panning && (gHobDebugMode == HOB_DEBUG_NONE)) {
+        f32 scale = orbit->distance * 0.0005f;
+        f32 x = pad->rel.stick_x * scale;
+        f32 z = -pad->rel.stick_y * scale;
+        f32 sinYaw = Math_SinS(orbit->yaw);
+        f32 cosYaw = Math_CosS(orbit->yaw);
+        s32 zoom = !!(pad->cur.button & BTN_B) - !!(pad->cur.button & BTN_A);
+
+        sHobPan.x += x * cosYaw + z * sinYaw;
+        sHobPan.z += z * cosYaw - x * sinYaw;
+        sHobReturnFrames = CLAMP_MIN(CAM_DEFAULT_ANIM_TIME * 2, 1);
+        // Debug distances above the normal zoom range can still zoom in.
+        if (zoom < 0) {
+            orbit->distance = CLAMP_MIN(orbit->distance - 20, 200);
+        } else if ((zoom > 0) && (orbit->distance < 1500)) {
+            orbit->distance = CLAMP(orbit->distance + 20, 200, 1500);
+        }
+    } else if (sHobReturnFrames > 0) {
+        f32 step = 1.0f / sHobReturnFrames;
+
+        Camera_LERPCeilVec3f(&zero, &sHobPan, step, step, 0.01f);
+        sHobReturnFrames--;
+    }
+
+    focus.x += sHobPan.x;
+    focus.z += sHobPan.z;
+    if (orbit->collision && ((sHobPan.x != 0.0f) || (sHobPan.z != 0.0f)) &&
+        BgCheck_HobStaticCameraLine(&camera->play->colCtx, at, &focus, &hit)) {
+        f32 dist = Math_Vec3f_DistXYZ(at, &hit);
+        f32 scale = (dist > 8.0f) ? (dist - 8.0f) / dist : 0.0f;
+
+        sHobPan.x = (hit.x - at->x) * scale;
+        sHobPan.z = (hit.z - at->z) * scale;
+    }
+    at->x += sHobPan.x;
+    at->z += sHobPan.z;
+}
+
+static void Camera_HobPlaceEye(Camera* camera, Vec3f* at, Vec3f* eye, VecGeo offset) {
+    *eye = Camera_AddVecGeoToVec3f(at, &offset);
+    if (gHobToadCamera.collision) {
+        Vec3f hit;
+        Vec3f end;
+
+        // Leave a margin along the orbit ray without changing pitch or yaw.
+        f32 distance = offset.r;
+
+        offset.r += 8.0f;
+        end = Camera_AddVecGeoToVec3f(at, &offset);
+        if (BgCheck_HobStaticCameraLine(&camera->play->colCtx, at, &end, &hit)) {
+            offset.r = CLAMP(Math_Vec3f_DistXYZ(at, &hit) - 8.0f, 1.0f, distance);
+            *eye = Camera_AddVecGeoToVec3f(at, &offset);
+        }
+    }
+}
+
 static void Camera_HobToadView(Camera* camera, Vec3f* at, Vec3f* eye) {
     HobToadCamera* orbit = &gHobToadCamera;
     Input* stick = &camera->play->state.input[1];
@@ -8580,23 +8648,56 @@ static void Camera_HobToadView(Camera* camera, Vec3f* at, Vec3f* eye) {
 
     *at = camera->player->actor.world.pos;
     at->y += Player_GetHeight(camera->player) * 0.5f;
+    Camera_HobPan(camera, at);
     offset.r = orbit->distance;
     offset.pitch = orbit->pitch;
     offset.yaw = orbit->yaw;
-    *eye = Camera_AddVecGeoToVec3f(at, &offset);
-    if (orbit->collision) {
-        Vec3f hit;
-        Vec3f end;
-
-        // Leave a margin along the orbit ray without changing pitch or yaw.
-        offset.r += 8.0f;
-        end = Camera_AddVecGeoToVec3f(at, &offset);
-        if (BgCheck_HobStaticCameraLine(&camera->play->colCtx, at, &end, &hit)) {
-            offset.r = CLAMP(Math_Vec3f_DistXYZ(at, &hit) - 8.0f, 1.0f, orbit->distance);
-            *eye = Camera_AddVecGeoToVec3f(at, &offset);
-        }
-    }
+    Camera_HobPlaceEye(camera, at, eye, offset);
     orbit->active = true;
+}
+
+// Blend rendered views only. Native camera targets continue updating underneath.
+static s32 Camera_HobBlend(Camera* camera, s32 toad, Vec3f* at, Vec3f* eye, f32* fov) {
+    View* view = &camera->play->view;
+    VecGeo target;
+    VecGeo offset;
+    Vec3f focus;
+    f32 step;
+
+    if (camera->camId != CAM_ID_MAIN) {
+        return false;
+    }
+    if (!toad) {
+        sHobPan.x = sHobPan.z = 0.0f;
+        sHobReturnFrames = 0;
+    }
+    if (gHobToadCamera.beginBlend) {
+        sHobBlendFrames = CLAMP_MIN(CAM_DEFAULT_ANIM_TIME * 2, 1);
+        gHobToadCamera.beginBlend = false;
+    }
+    if (sHobBlendFrames == 0) {
+        return false;
+    }
+    if (!toad && (gHobToadCamera.requested || !Camera_HobCanOrbit(camera))) {
+        sHobBlendFrames = 0;
+        return false;
+    }
+
+    step = 1.0f / sHobBlendFrames;
+    if (--sHobBlendFrames == 0) {
+        return false;
+    }
+    focus = view->at;
+    offset = OLib_Vec3fDiffToVecGeo(&focus, &view->eye);
+    target = OLib_Vec3fDiffToVecGeo(at, eye);
+    Camera_LERPCeilVec3f(at, &focus, step, step, 0.01f);
+    offset.pitch = Camera_LERPCeilS(target.pitch, offset.pitch, step, 2);
+    offset.yaw = Camera_LERPCeilS(target.yaw, offset.yaw, step, 2);
+    offset.r = Camera_LERPCeilF(target.r, offset.r, step, 0.01f);
+    *at = focus;
+    Camera_HobPlaceEye(camera, at, eye, offset);
+    *fov = Camera_LERPCeilF(*fov, view->fovy, step, 0.01f);
+    return true;
 }
 
 Vec3s Camera_Update(Camera* camera) {
@@ -8896,9 +8997,12 @@ Vec3s Camera_Update(Camera* camera) {
     }
     if (hobToadView) {
         Camera_HobToadView(camera, &viewAt, &viewEye);
+        viewFov = gHobToadCamera.fov;
+    }
+    if (Camera_HobBlend(camera, hobToadView, &viewAt, &viewEye, &viewFov) || hobToadView) {
+        hobToadView = true;
         eyeAtAngle = OLib_Vec3fDiffToVecGeo(&viewEye, &viewAt);
         viewUp = Camera_CalcUpFromPitchYawRoll(eyeAtAngle.pitch, eyeAtAngle.yaw, 0);
-        viewFov = gHobToadCamera.fov;
     }
     camera->play->view.fovy = viewFov;
     View_LookAt(&camera->play->view, &viewEye, &viewAt, &viewUp);

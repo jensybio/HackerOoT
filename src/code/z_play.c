@@ -668,7 +668,7 @@ s32 gHobFirstPersonViewReady = false;
 s16 gHobFirstPersonYaw;
 s16 gHobFirstPersonPitch;
 s32 gHobThirdPersonAutoCenter = false;
-HobToadCamera gHobToadCamera = { false, 0, 0x2000, 600, 75, 100, 100, true, 0, false };
+HobToadCamera gHobToadCamera = { false, 0, 0x2000, 600, 75, 100, 100, true, 50, false, false, false };
 
 typedef struct {
     const char* label;
@@ -1545,6 +1545,7 @@ void Play_Update(PlayState* this) {
     // NEW: capture reservations before debug consumes the physical input.
     HobInput_UpdateDebugReservations(&input[0]);
     // END NEW
+    gHobToadCamera.panning = false;
     HobDebug_Update(this);
 
 #if DEBUG_FEATURES

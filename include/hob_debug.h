@@ -88,6 +88,8 @@ typedef struct {
     s32 collision;
     s32 fogReduction;
     s32 active;
+    s32 panning;
+    s32 beginBlend;
 } HobToadCamera;
 
 extern HobToadCamera gHobToadCamera;

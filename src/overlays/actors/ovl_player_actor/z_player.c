@@ -13373,6 +13373,8 @@ static void Player_HobGameplayPerspectiveInput(PlayState* play, Player* this, In
         gHobFirstPersonViewReady = false;
         // Modern R3: third person -> first person -> puzzle orbit -> third person.
         // Classic L+C retains the original two-way toggle.
+        gHobToadCamera.beginBlend = gHobToadCamera.active ||
+                                    (gHobFirstPersonActive && (gHobControllerScheme == HOB_CONTROLLER_EXPERIMENTAL_B));
         if (gHobToadCamera.requested) {
             gHobToadCamera.requested = false;
             gHobFirstPersonRequested = false;
@@ -13547,6 +13549,29 @@ static void Player_HobUpdateGameplayHeadMode(PlayState* play, Player* this) {
 }
 // END NEW
 
+// Reserve the local gameplay copy only. Camera reads the original pad.
+static void Player_HobToadInput(PlayState* play, Input* input) {
+    static u16 reserved;
+    u16 held = input->cur.button;
+
+    if (gHobToadCamera.requested && gHobToadCamera.active && (held & BTN_L) &&
+        (gHobDebugMode == HOB_DEBUG_NONE) && (play->activeCamId == CAM_ID_MAIN) &&
+        !Player_InCsMode(play) && (input->cur.errno == 0)) {
+        gHobToadCamera.panning = true;
+        reserved |= held & (BTN_A | BTN_B);
+        input->cur.stick_x = input->cur.stick_y = 0;
+        input->rel.stick_x = input->rel.stick_y = 0;
+        input->press.stick_x = input->press.stick_y = 0;
+        input->prev.stick_x = input->prev.stick_y = 0;
+    }
+    // A zoom button can outlive L. Consume it through its release.
+    input->cur.button &= ~reserved;
+    input->press.button &= ~reserved;
+    input->prev.button &= ~reserved;
+    input->rel.button &= ~reserved;
+    reserved &= held;
+}
+
 void Player_Update(Actor* thisx, PlayState* play) {
     Player* this = (Player*)thisx;
     s32 dogParams;
@@ -13655,6 +13680,7 @@ void Player_Update(Actor* thisx, PlayState* play) {
                 sHobCameraPress = HobInput_GetCameraButtons(input.press.button);
             }
             // NEW: gameplay perspective reads raw input before item remapping.
+            Player_HobToadInput(play, &input);
             Player_HobGameplayPerspectiveInput(play, this, &input);
             // END NEW
             // NEW: only an actual release of an active first-person strafe
