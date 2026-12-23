@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5 — 2026-12-23
+
+- Preview one local WAV for the selected SFX when a mapping is available.
+- Stop playback on cue changes and discard stale audio requests.
+
 ## 0.4.1 — 2026-12-23
 
 - Accept the 139-glyph NTSC font and fall back per missing glyph.

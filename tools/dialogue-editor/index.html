@@ -2,7 +2,7 @@
 <html lang="no">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dialogue Editor 0.4.1</title>
+<title>Dialogue Editor 0.5</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#111719;color:#e5ebe8;font:14px system-ui,sans-serif}
@@ -42,7 +42,10 @@ footer{padding:14px 2px;line-height:1.6}
 @media(max-width:480px){main{padding:11px}.pad{padding:12px}nav button{padding:8px 4px}.stage{min-height:174px}nav{gap:5px}}
 
 input:not([type=checkbox]){background:#101719;color:#e5ebe8;padding:8px;border:1px solid #46565a;border-radius:6px;max-width:100%}
-#search,#sound{width:100%;margin-top:7px}
+#search{width:100%;margin-top:7px}
+#sound{min-width:0;flex:1}
+#play{white-space:nowrap;color:#a7dbbf}
+#playStatus{display:block;margin-top:5px}
 details{margin:10px 0}
 summary{cursor:pointer;color:#b4d9c6}
 #symbols,#accents{margin:8px 0}
@@ -63,7 +66,7 @@ summary{cursor:pointer;color:#b4d9c6}
 <div><div class="brand">HERO OF BLOCKS</div>
 <h1>Dialogue Editor</h1>
 <small>Custom messages</small></div>
-<span class="badge">Prototype 0.4.1</span>
+<span class="badge">Prototype 0.5</span>
 </header>
 <p id="status">Laster meldinger …</p><div id="app" hidden><label for="picker">Message ID </label><select id="picker"></select><nav id="nav"></nav><nav id="pages"></nav>
 <p><label><input id="split" type="checkbox"> Side om side på brede skjermer</label></p>
@@ -99,7 +102,12 @@ summary{cursor:pointer;color:#b4d9c6}
 <div class="row"><button id="undo">↶ Angre</button><button id="reset">Gjenopprett original</button></div>
 <div id="warning"></div>
 <hr>
-<div class="row"><label for="sound">Lyd per melding</label><input type="search" id="search" placeholder="Søk etter lyd-ID …" aria-label="Søk etter lyd"><select id="sound"></select></div>
+<div class="row"><label for="sound">Lyd per melding</label><input type="search" id="search" placeholder="Søk etter lyd-ID …" aria-label="Søk etter lyd"></div>
+<div class="toolbar" style="margin-top:8px">
+<select id="sound"></select>
+<button id="play" type="button" disabled>▶ Spill av</button>
+</div>
+<small id="playStatus" role="status"></small>
 <div class="row" style="margin-top:12px"><small id="type"></small><small id="next"></small></div>
 </div>
 </section>
@@ -382,6 +390,61 @@ function buildPalette() {
         $(symbols.includes(symbol)?"symbols":"accents").append(button);
     }
 }
+// One raw sample at a time. Discard late responses after a selection change.
+let audioContext, playing, request, previewCue;
+function stopPreview() {
+    request?.abort();
+    request = null;
+    if (playing) {
+        playing.onended = null;
+        playing.stop();
+        playing.disconnect();
+        playing = null;
+    }
+}
+function syncPreview() {
+    const cue = current.state.cue;
+    if (cue !== previewCue) {
+        stopPreview();
+        previewCue = cue;
+        $("playStatus").textContent = "";
+    }
+    const available = !!cue && catalog.previews?.includes(cue);
+    $("play").disabled = !available;
+    $("play").title = available ? "Spill av rå lydprøve" : "Ingen lokal lydprøve";
+    if (cue && !available) $("playStatus").textContent = "Ingen lokal lydprøve for denne ID-en.";
+}
+$("play").onclick = async () => {
+    if ($("play").disabled) return;
+    stopPreview();
+    const ticket = request = new AbortController();
+    const status = $("playStatus");
+    status.textContent = "Laster …";
+    try {
+        audioContext ??= new AudioContext();
+        await audioContext.resume();
+        const response = await fetch("/preview/" + encodeURIComponent(previewCue), {signal:ticket.signal});
+        if (!response.ok) throw Error("WAV");
+        const buffer = await audioContext.decodeAudioData(await response.arrayBuffer());
+        if (request !== ticket) return;
+        const source = audioContext.createBufferSource();
+        source.buffer = buffer;
+        source.connect(audioContext.destination);
+        source.onended = () => {
+            source.disconnect();
+            if (source === playing) {
+                playing = null;
+                status.textContent = "";
+            }
+        };
+        playing = source;
+        source.start();
+        status.textContent = "Spiller lydprøve …";
+    } catch {
+        if (request === ticket) status.textContent = "Kunne ikke spille av lydprøven.";
+    }
+};
+
 function filterSounds() {
     const cue=current.state.cue;
     const search=$("search").value.trim().toUpperCase().split(/\s+/);
@@ -662,6 +725,7 @@ function drawPreview(d,last) {
 $("placement").onchange = $("zoom").onchange = render;
 
 function render() {
+    syncPreview();
     const d = current.state.pages[page];
     const last = page === current.state.pages.length-1 && !current.next;
     const glyphs = drawPreview(d,last);

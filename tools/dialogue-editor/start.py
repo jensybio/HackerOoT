@@ -1,6 +1,7 @@
 """Serve only the editor and its message header on loopback."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from sfx_preview import preview_files
 import webbrowser
 import json
 import re
@@ -18,7 +19,7 @@ FILES = {
 }
 
 
-def catalog():
+def catalog(previews):
     """Summarize local English vanilla text without shipping the script."""
     root = HERE.parent.parent
     sounds = set()
@@ -46,6 +47,7 @@ def catalog():
                     examples[color][phrase] += 1
     return json.dumps({
         "sounds": sorted(sounds),
+        "previews": sorted(previews),
         "colors": {key: c.most_common(1)[0][0] for key, c in counts.items()},
         "examples": {key: [t for t, _ in c.most_common(5)] for key, c in examples.items()}
     }).encode()
@@ -56,7 +58,16 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}":
             return self.send_error(403)
         if self.path == "/catalog.json":
-            return self.respond(catalog(), "application/json")
+            return self.respond(catalog(self.server.previews), "application/json")
+        if self.path.startswith("/preview/"):
+            path = self.server.previews.get(self.path[len("/preview/"):])
+            if not path:
+                return self.send_error(404)
+            try:
+                wav = path.read_bytes()
+            except OSError:
+                return self.send_error(404)
+            return self.respond(wav, "audio/wav")
         if self.path not in FILES:
             return self.send_error(404)
         path, mime = FILES[self.path]
@@ -79,6 +90,12 @@ if __name__ == "__main__":
     if not HEADER.is_file():
         raise SystemExit(f"Missing message file: {HEADER}")
     with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        try:
+            server.previews = preview_files(HERE.parent.parent)
+        except (OSError, ValueError) as error:
+            print(f"Preview unavailable: {error}")
+            server.previews = {}
+        print(f"{len(server.previews)} local SFX previews")
         url = f"http://127.0.0.1:{server.server_port}{INDEX}"
         print(f"{url}\nCtrl+C to stop.", flush=True)
         webbrowser.open(url)
