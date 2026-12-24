@@ -30,6 +30,7 @@ typedef struct BgIceGeneric {
     /* 0x0194 */ BgIceGenericCanResetFunc canReset;
     /* 0x0198 */ BgIceGenericRequestResetFunc requestReset;
     /* 0x019C */ f32 height;
-} BgIceGeneric; // size = 0x01A0
+    /* 0x01A0 */ f32 slideOrigin; // Signed coordinate along the push axis
+} BgIceGeneric; // size = 0x01A4
 
 #endif

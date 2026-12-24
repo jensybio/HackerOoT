@@ -46,7 +46,8 @@ typedef enum BgIceGenericStopReason {
     ICE_BLOCK_STOP_NONE,
     ICE_BLOCK_STOP_COLLISION,
     ICE_BLOCK_STOP_ROUGH,
-    ICE_BLOCK_STOP_DROP
+    ICE_BLOCK_STOP_DROP,
+    ICE_BLOCK_STOP_BLOCKED_DROP
 } BgIceGenericStopReason;
 
 typedef struct BgIceGenericSupport {
@@ -100,6 +101,7 @@ void BgIceGeneric_Init(Actor* thisx, PlayState* play) {
     Actor_ProcessInitChain(&this->dyna.actor, sInitChain);
     // Capture the spawn flag before params becomes the runtime movement flag.
     this->stopReason = ICE_BLOCK_STOP_NONE;
+    this->slideOrigin = 0.0f;
     this->height = ICE_BLOCK_HEIGHT;
     if (thisx->params & ICE_BLOCK_PARAM_TALL) {
         this->height *= 2.0f;
@@ -371,7 +373,35 @@ static s32 BgIceGeneric_HasCornerSupport(BgIceGeneric* this, PlayState* play, Ve
     return false;
 }
 
-void BgIceGeneric_SetNextTarget(BgIceGeneric* this, PlayState* play) {
+// Keep the phase of the original push even after an off-center landing.
+static f32 BgIceGeneric_AxisPosition(Vec3f* pos, f32 dirX, f32 dirZ) {
+    return pos->x * dirX + pos->z * dirZ;
+}
+
+// A floor flush with the bottom is invisible to the normal wall rays.
+// Probe just past the leading edge before taking the first airborne step.
+static s32 BgIceGeneric_HasSocketRim(BgIceGeneric* this, PlayState* play) {
+    BgIceGenericSupport support;
+    Vec3f pos = this->dyna.actor.world.pos;
+    f32 dirX;
+    f32 dirZ;
+    s32 i;
+
+    BgIceGeneric_GetSlideDirection(this, &dirX, &dirZ);
+    for (i = -1; i <= 1; i++) {
+        pos.x = this->dyna.actor.world.pos.x + dirX * (ICE_BLOCK_HALF_WIDTH + 2.0f) +
+                dirZ * i * ICE_BLOCK_RAY_OFFSET;
+        pos.z = this->dyna.actor.world.pos.z + dirZ * (ICE_BLOCK_HALF_WIDTH + 2.0f) -
+                dirX * i * ICE_BLOCK_RAY_OFFSET;
+        BgIceGeneric_QuerySupport(this, play, &pos, &support);
+        if (support.grounded) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void BgIceGeneric_PlanSlide(BgIceGeneric* this, PlayState* play, s32 landing, s32 brake) {
     Actor* thisx = &this->dyna.actor;
     BgIceGenericSupport support;
     Vec3f pos;
@@ -388,11 +418,24 @@ void BgIceGeneric_SetNextTarget(BgIceGeneric* this, PlayState* play) {
     this->targetPos.y = thisx->world.pos.y;
     this->targetPos.z = thisx->world.pos.z + (dirZ * stopDistance);
 
-    for (distance = ICE_BLOCK_GRID_SIZE; distance <= stopDistance + 1.0f; distance += ICE_BLOCK_GRID_SIZE) {
+    distance = this->slideOrigin - BgIceGeneric_AxisPosition(&thisx->world.pos, dirX, dirZ);
+    while (distance < -0.01f) {
+        distance += ICE_BLOCK_GRID_SIZE;
+    }
+    if (distance <= 0.01f) {
+        if (landing && brake && (!hitObstacle || (stopDistance > 0.01f))) {
+            this->targetPos = thisx->world.pos;
+            this->stopReason = ICE_BLOCK_STOP_ROUGH;
+            return;
+        }
+        distance = ICE_BLOCK_GRID_SIZE;
+    }
+
+    for (; distance <= stopDistance + 0.01f; distance += ICE_BLOCK_GRID_SIZE) {
         pos.x = thisx->world.pos.x + dirX * distance;
         pos.y = thisx->world.pos.y;
         pos.z = thisx->world.pos.z + dirZ * distance;
-        if (hitObstacle && (distance >= stopDistance - 1.0f)) {
+        if (hitObstacle && (distance >= stopDistance - 0.01f)) {
             pos = this->targetPos;
         }
 
@@ -404,22 +447,32 @@ void BgIceGeneric_SetNextTarget(BgIceGeneric* this, PlayState* play) {
             }
             // Fall rechecks the floor and handles a missing floor via reset.
             this->targetPos = pos;
-            this->stopReason = ICE_BLOCK_STOP_DROP;
+            this->stopReason = (hitObstacle && (distance >= stopDistance - 0.01f)) ?
+                                   ICE_BLOCK_STOP_BLOCKED_DROP : ICE_BLOCK_STOP_DROP;
             break;
         }
 
         // Preserve the exact wall position and impact sound on a rough final tile.
-        if (hitObstacle && (distance >= stopDistance - 1.0f)) {
+        if (hitObstacle && (distance >= stopDistance - 0.01f)) {
             break;
         }
         pos.y += 20.0f;
-        if (BgIceGeneric_IsRough(play, &pos, support.poly, support.bgId, thisx->world.pos.y)) {
+        if (brake || BgIceGeneric_IsRough(play, &pos, support.poly, support.bgId, thisx->world.pos.y)) {
             this->targetPos.x = pos.x;
             this->targetPos.z = pos.z;
             this->stopReason = ICE_BLOCK_STOP_ROUGH;
             break;
         }
     }
+}
+
+void BgIceGeneric_SetNextTarget(BgIceGeneric* this, PlayState* play) {
+    f32 dirX;
+    f32 dirZ;
+
+    BgIceGeneric_GetSlideDirection(this, &dirX, &dirZ);
+    this->slideOrigin = BgIceGeneric_AxisPosition(&this->dyna.actor.world.pos, dirX, dirZ);
+    BgIceGeneric_PlanSlide(this, play, false, false);
 }
 
 // Shared downward acceleration. Callers choose the stopping height.
@@ -714,6 +767,7 @@ void BgIceGeneric_Follow(BgIceGeneric* this, PlayState* play) {
 
     supportHorizontal =
         (blockBelow->actionFunc == BgIceGeneric_Slide) ||
+        ((blockBelow->actionFunc == BgIceGeneric_Fall) && (actor->speed > 0.0f)) ||
         ((blockBelow->actionFunc == BgIceGeneric_Follow) &&
          (actor->speed > 0.0f));
 
@@ -906,6 +960,29 @@ void BgIceGeneric_Idle(BgIceGeneric* this, PlayState* play) {
     
 }
 
+static void BgIceGeneric_Land(BgIceGeneric* this, PlayState* play, BgIceGenericSupport* support) {
+    Actor* thisx = &this->dyna.actor;
+    Vec3f probe = thisx->world.pos;
+    s32 rough;
+
+    Actor_PlaySfx(thisx, NA_SE_EV_BLOCK_BOUND);
+    if (thisx->speed > 0.0f) {
+        probe.y += 20.0f;
+        rough = BgIceGeneric_IsRough(play, &probe, support->poly, support->bgId, thisx->world.pos.y);
+        BgIceGeneric_PlanSlide(this, play, true, rough);
+        if (Actor_WorldDistXZToPoint(thisx, &this->targetPos) > 0.01f) {
+            this->actionFunc = BgIceGeneric_Slide;
+            return;
+        }
+    }
+
+    thisx->speed = 0.0f;
+    thisx->params = 0;
+    this->stopReason = ICE_BLOCK_STOP_NONE;
+    this->targetPos = thisx->world.pos;
+    this->actionFunc = BgIceGeneric_Idle;
+}
+
 void BgIceGeneric_Fall(BgIceGeneric* this, PlayState* play) {
     Actor* thisx = &this->dyna.actor;
 
@@ -920,6 +997,13 @@ void BgIceGeneric_Fall(BgIceGeneric* this, PlayState* play) {
     f32 dx;
     f32 dz;
 
+    // Advance XZ once at takeoff speed, including the frame that lands.
+    if (thisx->speed > 0.0f) {
+        BgIceGeneric_StepHorizontal(this, play);
+        if (thisx->speed == 0.0f) {
+            Actor_PlaySfx(thisx, NA_SE_EV_BLOCK_BOUND);
+        }
+    }
     BgIceGeneric_QuerySupport(this, play, &thisx->world.pos, &support);
     floorY = support.floorY;
     bgId = support.bgId;
@@ -977,13 +1061,7 @@ void BgIceGeneric_Fall(BgIceGeneric* this, PlayState* play) {
             return;
         }
 
-        thisx->speed = 0.0f;
-        thisx->params = 0;
-
-        this->stopReason = ICE_BLOCK_STOP_NONE;
-        Actor_PlaySfx(thisx, NA_SE_EV_BLOCK_BOUND);
-
-        this->actionFunc = BgIceGeneric_Idle;
+        BgIceGeneric_Land(this, play, &support);
     }
 }
 
@@ -998,15 +1076,20 @@ void BgIceGeneric_Slide(BgIceGeneric* this, PlayState* play) {
     atTarget = Math_StepToF(&thisx->world.pos.x, this->targetPos.x, thisx->speed);
     atTarget &= Math_StepToF(&thisx->world.pos.z, this->targetPos.z, thisx->speed);
     if (atTarget) {
-        thisx->speed = 0.0f;
-
-        if (this->stopReason == ICE_BLOCK_STOP_DROP) {
-
+        if ((this->stopReason == ICE_BLOCK_STOP_DROP) || (this->stopReason == ICE_BLOCK_STOP_BLOCKED_DROP)) {
+            // Frame zero ends at the edge. Gravity starts on the next update.
+            if (this->stopReason == ICE_BLOCK_STOP_BLOCKED_DROP) {
+                thisx->speed = 0.0f;
+                Actor_PlaySfx(thisx, NA_SE_EV_BLOCK_BOUND);
+            } else if (BgIceGeneric_HasSocketRim(this, play)) {
+                thisx->speed = 0.0f;
+            }
             thisx->velocity.y = 0.0f;
             this->actionFunc = BgIceGeneric_Fall;
             return;
         }
 
+        thisx->speed = 0.0f;
         this->targetPos.x = thisx->world.pos.x;
         this->targetPos.z = thisx->world.pos.z;
         thisx->params = 0;
