@@ -789,6 +789,7 @@ static void BgIceGeneric_StartResetSink(BgIceGeneric* this) {
         BgIceGeneric_ClearRewind();
     }
     this->stopReason = ICE_BLOCK_STOP_NONE;
+    this->blockBelow = NULL;
     // Keep horizontal momentum and any existing downward velocity.
     this->targetPos.y = thisx->world.pos.y;
     if (this->actionFunc != BgIceGeneric_Fall) {
@@ -1136,7 +1137,19 @@ void BgIceGeneric_Follow(BgIceGeneric* this, PlayState* play) {
         return;
     }
 
-    // LOWER COLLISION OR SUPPORT FALLING:
+    // A socket stops only the carrier's XZ. Start both falls on frame zero.
+    // Keep blockBelow for update ordering, not for horizontal movement.
+    if ((blockBelow->actionFunc == BgIceGeneric_Fall) && (thisx->speed > 0.0f) &&
+        (remainingDistance - requestedDistance > 0.01f)) {
+        this->slideOrigin = BgIceGeneric_AxisPosition(&thisx->world.pos, dirX, dirZ);
+        this->targetPos = thisx->world.pos;
+        thisx->velocity.y = actor->velocity.y;
+        thisx->params = 1;
+        this->actionFunc = BgIceGeneric_Fall;
+        return;
+    }
+
+    // LOWER COLLISION ON SOLID GROUND:
     // Continue independently if we still have momentum
     // and horizontal space available.
     if ((thisx->speed > 0.0f) &&
@@ -1239,7 +1252,11 @@ static void BgIceGeneric_SyncFollowers(
 
             follower = (BgIceGeneric*)actor;
 
-            if ((follower->actionFunc == BgIceGeneric_WaitForSupportLoss) &&
+            if ((follower->actionFunc == BgIceGeneric_Fall) && (follower->blockBelow == this)) {
+                follower->lastMotionFrame = play->gameplayFrames;
+                BgIceGeneric_Fall(follower, play);
+                BgIceGeneric_SyncFollowers(follower, play, actor->speed);
+            } else if ((follower->actionFunc == BgIceGeneric_WaitForSupportLoss) &&
                 (follower->blockBelow == this)) {
                 follower->lastMotionFrame = play->gameplayFrames;
                 BgIceGeneric_WaitForSupportLoss(follower, play);
@@ -1318,7 +1335,8 @@ static s32 BgIceGeneric_FindLanding(BgIceGeneric* this, PlayState* play, BgIceGe
                 floorActor = DynaPoly_GetActor(&play->colCtx, sample.bgId);
                 if ((floorActor != NULL) && (floorActor->actor.id == ACTOR_BG_ICE_GENERIC)) {
                     lower = (BgIceGeneric*)floorActor;
-                    if ((lower->actionFunc == BgIceGeneric_ResetSink) || !BgIceGeneric_Overlaps(this, lower) ||
+                    if ((lower == this->blockBelow) || (lower->actionFunc == BgIceGeneric_ResetSink) ||
+                        !BgIceGeneric_Overlaps(this, lower) ||
                         ((lower->actionFunc == BgIceGeneric_Fall) &&
                          (floorActor->actor.velocity.y >= this->dyna.actor.velocity.y))) {
                         obscured = true;
@@ -1327,6 +1345,25 @@ static s32 BgIceGeneric_FindLanding(BgIceGeneric* this, PlayState* play, BgIceGe
                 }
             }
             *best = sample;
+        }
+    }
+    // DynaPoly can still report the carrier's previous height on the landing
+    // frame. Its live top becomes a floor only once it has actually stopped.
+    lower = this->blockBelow;
+    if (lower != NULL) {
+        f32 top = lower->dyna.actor.world.pos.y + lower->height;
+
+        if (!BgIceGeneric_Overlaps(this, lower) || (lower->actionFunc != BgIceGeneric_Fall)) {
+            if ((lower->actionFunc == BgIceGeneric_Idle) && BgIceGeneric_Overlaps(this, lower) &&
+                (top <= pos.y + 0.01f) && (top > best->floorY)) {
+                best->hasFloor = true;
+                best->floorY = top;
+                best->bgId = lower->dyna.bgId;
+                best->poly = NULL;
+            }
+            this->blockBelow = NULL;
+        } else {
+            obscured = true;
         }
     }
     return obscured;
@@ -1418,6 +1455,7 @@ void BgIceGeneric_Fall(BgIceGeneric* this, PlayState* play) {
             return;
         }
 
+        this->blockBelow = NULL;
         this->targetPos.y = floorY;
         BgIceGeneric_Land(this, play, &support);
     }
@@ -1619,6 +1657,16 @@ void BgIceGeneric_Update(Actor* thisx, PlayState* play) {
     }
 
     if (this->lastMotionFrame != play->gameplayFrames) {
+
+        if ((previousAction == BgIceGeneric_Fall) && (this->blockBelow != NULL)) {
+            // The carrier calls us after its own step, regardless of actor order.
+            Actor* carrier = BgIceGeneric_GetSupportActor(this, play);
+
+            if ((carrier != NULL) && (this->blockBelow->actionFunc == BgIceGeneric_Fall)) {
+                return;
+            }
+            this->blockBelow = NULL;
+        }
 
         if ((previousAction == BgIceGeneric_Follow) || (previousAction == BgIceGeneric_WaitForSupportLoss)) {
 
