@@ -284,6 +284,40 @@ static f32 BgIceGeneric_GetHorizontalStopDistance(BgIceGeneric* this, PlayState*
                                                         ICE_BLOCK_MAX_SLIDE_DISTANCE, false, hitObstacle);
 }
 
+// Sweep the leading bottom edge along the actual frame displacement. A ray
+// through the top corner counts as a wall. Extend the endpoint slightly:
+// CollisionPoly_LineVsPoly rejects a segment ending exactly on the plane.
+static f32 BgIceGeneric_SweepEdge(BgIceGeneric* this, PlayState* play, f32 dirX, f32 dirZ, f32 distance) {
+    Actor* actor = &this->dyna.actor;
+    Vec3f start;
+    Vec3f end;
+    Vec3f hit;
+    CollisionPoly* poly;
+    s32 bgId;
+    s32 i;
+    f32 travel = distance + 0.05f;
+    f32 drop = (actor->velocity.y + ICE_BLOCK_FALL_ACCELERATION) * travel / actor->speed;
+    f32 along;
+
+    for (i = -2; i <= 2; i++) {
+        start.x = actor->world.pos.x + dirX * ICE_BLOCK_HALF_WIDTH + dirZ * i * 29.5f;
+        start.z = actor->world.pos.z + dirZ * ICE_BLOCK_HALF_WIDTH - dirX * i * 29.5f;
+        start.y = actor->world.pos.y - 0.01f;
+        end.x = start.x + dirX * travel;
+        end.z = start.z + dirZ * travel;
+        end.y = start.y - drop;
+        if (BgCheck_EntityLineTest3(&play->colCtx, &start, &end, &hit, &poly, true, false, false,
+                                    true, &bgId, actor, 0.0f)) {
+            along = (hit.x - start.x) * dirX + (hit.z - start.z) * dirZ;
+            if ((along >= 0.0f) && (along <= distance + 0.001f)) {
+                distance = along;
+                actor->speed = 0.0f;
+            }
+        }
+    }
+    return distance;
+}
+
 // Move at the current speed without accelerating or changing vertical velocity.
 static void BgIceGeneric_StepHorizontal(BgIceGeneric* this, PlayState* play) {
     Actor* thisx = &this->dyna.actor;
@@ -307,6 +341,9 @@ static void BgIceGeneric_StepHorizontal(BgIceGeneric* this, PlayState* play) {
     stopDistance = BgIceGeneric_GetHorizontalStopDistanceLimited(
         this, play, dirX, dirZ, distance + ICE_BLOCK_HALF_WIDTH + 1.0f, true, NULL);
 
+    if (this->actionFunc == BgIceGeneric_Fall) {
+        distance = BgIceGeneric_SweepEdge(this, play, dirX, dirZ, distance);
+    }
     if (stopDistance <= distance) {
         distance = stopDistance;
         thisx->speed = 0.0f;
@@ -401,6 +438,38 @@ static s32 BgIceGeneric_HasSocketRim(BgIceGeneric* this, PlayState* play) {
     return false;
 }
 
+// A landing can put us on a terrace offset from the original push grid.
+// Cast back from the unsupported trailing edge to the last supported sample.
+// The closest outward wall is the last strip of support to disappear.
+static f32 BgIceGeneric_RefineDrop(BgIceGeneric* this, PlayState* play, Vec3f* pos, f32 dirX, f32 dirZ,
+                                   f32 span) {
+    Vec3f start;
+    Vec3f end;
+    Vec3f hit;
+    CollisionPoly* poly;
+    s32 bgId;
+    s32 i;
+    f32 back;
+    f32 nearest = span;
+
+    for (i = -1; i <= 1; i++) {
+        start.x = pos->x - dirX * ICE_BLOCK_HALF_WIDTH + dirZ * i * 59.0f;
+        start.z = pos->z - dirZ * ICE_BLOCK_HALF_WIDTH - dirX * i * 59.0f;
+        start.y = pos->y - 0.1f;
+        end.x = start.x - dirX * span;
+        end.z = start.z - dirZ * span;
+        end.y = start.y;
+        if (BgCheck_EntityLineTest3(&play->colCtx, &start, &end, &hit, &poly, true, false, false,
+                                    true, &bgId, &this->dyna.actor, 0.0f)) {
+            back = (start.x - hit.x) * dirX + (start.z - hit.z) * dirZ;
+            if ((back >= 0.0f) && (back < nearest)) {
+                nearest = back;
+            }
+        }
+    }
+    return (nearest < span) ? nearest : 0.0f;
+}
+
 static void BgIceGeneric_PlanSlide(BgIceGeneric* this, PlayState* play, s32 landing, s32 brake) {
     Actor* thisx = &this->dyna.actor;
     BgIceGenericSupport support;
@@ -443,7 +512,20 @@ static void BgIceGeneric_PlanSlide(BgIceGeneric* this, PlayState* play, s32 land
         // Raised switches still need the friction check on the tile below.
         if (!support.grounded && (!support.hasFloor || (support.floorY < pos.y))) {
             if (BgIceGeneric_HasCornerSupport(this, play, &pos)) {
+                if (brake && (!hitObstacle || (distance < stopDistance - 0.01f))) {
+                    this->targetPos = pos;
+                    this->stopReason = ICE_BLOCK_STOP_ROUGH;
+                    break;
+                }
                 continue;
+            }
+            if (landing) {
+                f32 span = (distance < ICE_BLOCK_GRID_SIZE) ? distance : ICE_BLOCK_GRID_SIZE;
+                f32 back = BgIceGeneric_RefineDrop(this, play, &pos, dirX, dirZ, span);
+
+                pos.x -= dirX * back;
+                pos.z -= dirZ * back;
+                distance -= back;
             }
             // Fall rechecks the floor and handles a missing floor via reset.
             this->targetPos = pos;
@@ -960,6 +1042,34 @@ void BgIceGeneric_Idle(BgIceGeneric* this, PlayState* play) {
     
 }
 
+// Sample the center first (material priority on ties), then the perimeter.
+// A wall hit already clipped XZ, so a flush rim must stay outside the probes.
+static void BgIceGeneric_FindLanding(BgIceGeneric* this, PlayState* play, BgIceGenericSupport* best) {
+    static s8 offsets[][2] = {
+        { 0, 0 }, { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 1 },
+        { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 },
+    };
+    Vec3f pos = this->dyna.actor.world.pos;
+    Vec3f probe;
+    BgIceGenericSupport sample;
+    f32 inset = ICE_BLOCK_HALF_WIDTH - 0.1f;
+    s32 i;
+
+    best->hasFloor = false;
+    best->floorY = BGCHECK_Y_MIN;
+    best->bgId = BGCHECK_SCENE;
+    best->poly = NULL;
+    for (i = 0; i < (s32)(sizeof(offsets) / sizeof(offsets[0])); i++) {
+        probe = pos;
+        probe.x += offsets[i][0] * inset;
+        probe.z += offsets[i][1] * inset;
+        BgIceGeneric_QuerySupport(this, play, &probe, &sample);
+        if (sample.hasFloor && (sample.floorY <= pos.y + 0.01f) && (sample.floorY > best->floorY)) {
+            *best = sample;
+        }
+    }
+}
+
 static void BgIceGeneric_Land(BgIceGeneric* this, PlayState* play, BgIceGenericSupport* support) {
     Actor* thisx = &this->dyna.actor;
     Vec3f probe = thisx->world.pos;
@@ -1004,12 +1114,13 @@ void BgIceGeneric_Fall(BgIceGeneric* this, PlayState* play) {
             Actor_PlaySfx(thisx, NA_SE_EV_BLOCK_BOUND);
         }
     }
-    BgIceGeneric_QuerySupport(this, play, &thisx->world.pos, &support);
+    BgIceGeneric_FindLanding(this, play, &support);
     floorY = support.floorY;
     bgId = support.bgId;
 
-    // Emergency recovery if there is no valid floor.
-    if (!support.hasFloor) {
+    // Keep flying across open gaps. targetPos.y holds takeoff height.
+    if (!support.hasFloor && ((thisx->speed == 0.0f) ||
+                              (thisx->world.pos.y <= this->targetPos.y - ICE_BLOCK_RESET_DEPTH))) {
         Math_Vec3f_Copy(&this->targetPos, &thisx->world.pos);
         thisx->speed = 0.0f;
         thisx->velocity.y = 0.0f;
@@ -1030,12 +1141,10 @@ void BgIceGeneric_Fall(BgIceGeneric* this, PlayState* play) {
             dx = thisx->world.pos.x - floorActor->actor.world.pos.x;
             dz = thisx->world.pos.z - floorActor->actor.world.pos.z;
 
-            // Dynamic collision geometry may be one update behind.
-            if ((dx > ICE_BLOCK_HALF_WIDTH) ||
-                (dx < -ICE_BLOCK_HALF_WIDTH) ||
-                (dz > ICE_BLOCK_HALF_WIDTH) ||
-                (dz < -ICE_BLOCK_HALF_WIDTH)) {
-
+            // The center may still be outside a supporting block.
+            if ((dx >= ICE_BLOCK_GRID_SIZE) || (dx <= -ICE_BLOCK_GRID_SIZE) ||
+                (dz >= ICE_BLOCK_GRID_SIZE) || (dz <= -ICE_BLOCK_GRID_SIZE)) {
+                BgIceGeneric_StepDown(this, BGCHECK_Y_MIN);
                 return;
             }
 
@@ -1045,14 +1154,11 @@ void BgIceGeneric_Fall(BgIceGeneric* this, PlayState* play) {
         }
     }
 
-    this->targetPos.y = floorY;
-
-    // Never move upwards during Fall.
-    if (this->targetPos.y > thisx->world.pos.y) {
-        this->targetPos.y = thisx->world.pos.y;
+    if (floorY > thisx->world.pos.y) {
+        floorY = thisx->world.pos.y;
     }
 
-    if (BgIceGeneric_StepDown(this, this->targetPos.y)) {
+    if (BgIceGeneric_StepDown(this, floorY)) {
 
         thisx->velocity.y = 0.0f;
 
@@ -1061,6 +1167,7 @@ void BgIceGeneric_Fall(BgIceGeneric* this, PlayState* play) {
             return;
         }
 
+        this->targetPos.y = floorY;
         BgIceGeneric_Land(this, play, &support);
     }
 }
