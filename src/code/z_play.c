@@ -645,6 +645,9 @@ if ((gEntranceTable[gSaveContext.save.entranceIndex].sceneId == SCENE_ZORAS_DOMA
 }
 
 HobDebugMode gHobDebugMode = HOB_DEBUG_NONE;
+f32 gHobBlockAcceleration = 0.5f;
+static s32 sHobBlockAccelIndex = 0;
+static const char* sHobBlockAccelNames[] = { "Normal", "1/2", "1/4", "1/8", "1/16" };
 HobResetAesthetics gHobResetAesthetics = HOB_RESET_ORB_COATING;
 
 // NEW
@@ -775,6 +778,7 @@ static const char* sHobDebugNames[] = {
     "Controller Scheme",
     "First Person Mode Settings",
     "Captain Toad Camera",
+    "Block Physics",
     // END NEW
 };
 
@@ -1072,6 +1076,20 @@ static void HobDebug_Update(PlayState* play) {
                               BTN_DLEFT | BTN_DRIGHT |
                               BTN_A | BTN_B;
             break;
+        case HOB_DEBUG_BLOCK_PHYSICS:
+            if (input->press.button & (BTN_DLEFT | BTN_DRIGHT)) {
+                s32 count = ARRAY_COUNT(sHobBlockAccelNames);
+                s32 step = (input->press.button & BTN_DLEFT) ? -1 : 1;
+
+                sHobBlockAccelIndex = (sHobBlockAccelIndex + count + step) % count;
+                gHobBlockAcceleration = 0.5f / (1 << sHobBlockAccelIndex);
+            }
+            if (input->press.button & (BTN_A | BTN_B)) {
+                gHobDebugMode = HOB_DEBUG_MENU;
+            }
+            consumedButtons = BTN_DUP | BTN_DDOWN | BTN_DLEFT | BTN_DRIGHT | BTN_A | BTN_B;
+            break;
+
         case HOB_DEBUG_TOAD_CAMERA:
             HobToad_Adjust(input->press.button);
             if (input->press.button & (BTN_A | BTN_B)) {
@@ -1361,6 +1379,15 @@ void HobDebug_Draw(GfxPrint* printer) {
                 sHobControllerSchemeNames[gHobControllerScheme]
             );
             break;
+        case HOB_DEBUG_BLOCK_PHYSICS:
+            GfxPrint_SetPos(printer, 3, 8);
+            GfxPrint_Printf(printer, "Block Physics");
+            GfxPrint_SetPos(printer, 3, 10);
+            GfxPrint_Printf(printer, "Acceleration  < %s >", sHobBlockAccelNames[sHobBlockAccelIndex]);
+            GfxPrint_SetPos(printer, 3, 12);
+            GfxPrint_Printf(printer, "D-Pad L/R: Change   B: Back");
+            break;
+
         case HOB_DEBUG_TOAD_CAMERA:
             GfxPrint_SetPos(printer, 3, 8);
             GfxPrint_Printf(printer, "Captain Toad Camera");

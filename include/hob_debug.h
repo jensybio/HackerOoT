@@ -14,7 +14,8 @@ typedef enum {
     // NEW
     HOB_DEBUG_CONTROLLER_SCHEME,
     HOB_DEBUG_LOCOMOTION_LAB,
-    HOB_DEBUG_TOAD_CAMERA
+    HOB_DEBUG_TOAD_CAMERA,
+    HOB_DEBUG_BLOCK_PHYSICS
     // END NEW
 } HobDebugMode;
 
@@ -49,6 +50,7 @@ typedef enum {
 // END NEW
 
 extern HobDebugMode gHobDebugMode;
+extern f32 gHobBlockAcceleration;
 extern HobResetAesthetics gHobResetAesthetics;
 
 // NEW

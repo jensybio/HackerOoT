@@ -66,6 +66,7 @@ void BgIceGeneric_Draw(Actor* thisx, PlayState* play);
 void BgIceGeneric_Idle(BgIceGeneric* this, PlayState* play);
 void BgIceGeneric_Slide(BgIceGeneric* this, PlayState* play);
 void BgIceGeneric_Follow(BgIceGeneric* this, PlayState* play);
+static void BgIceGeneric_WaitForSupportLoss(BgIceGeneric* this, PlayState* play);
 void BgIceGeneric_Fall(BgIceGeneric* this, PlayState* play);
 static s32 BgIceGeneric_CanReset(BgIceGeneric* this, PlayState* play);
 static s32 BgIceGeneric_RequestReset(BgIceGeneric* this, PlayState* play);
@@ -980,6 +981,7 @@ static BgIceGeneric* BgIceGeneric_FindBlockBelow(BgIceGeneric* this, PlayState* 
 static s32 BgIceGeneric_IsMoving(BgIceGeneric* this) {
     return (this->actionFunc == BgIceGeneric_Slide) ||
            (this->actionFunc == BgIceGeneric_Follow) ||
+           (this->actionFunc == BgIceGeneric_WaitForSupportLoss) ||
            (this->actionFunc == BgIceGeneric_Fall);
 }
 
@@ -1013,6 +1015,36 @@ static void BgIceGeneric_StartSeparatedFall(BgIceGeneric* this) {
     Math_Vec3f_Copy(&this->targetPos, &thisx->world.pos);
 
     this->actionFunc = BgIceGeneric_Fall;
+}
+
+static s32 BgIceGeneric_Overlaps(BgIceGeneric* upper, BgIceGeneric* lower) {
+    f32 dx = upper->dyna.actor.world.pos.x - lower->dyna.actor.world.pos.x;
+    f32 dz = upper->dyna.actor.world.pos.z - lower->dyna.actor.world.pos.z;
+
+    return (dx > -ICE_BLOCK_GRID_SIZE) && (dx < ICE_BLOCK_GRID_SIZE) &&
+           (dz > -ICE_BLOCK_GRID_SIZE) && (dz < ICE_BLOCK_GRID_SIZE);
+}
+
+// Run from the carrier's update, after it moves. Do not copy its XZ or
+// momentum. Exact edge contact is frame zero, gravity starts next tick.
+static void BgIceGeneric_WaitForSupportLoss(BgIceGeneric* this, PlayState* play) {
+    Actor* base = BgIceGeneric_GetSupportActor(this, play);
+    BgIceGeneric* lower = (BgIceGeneric*)base;
+    Actor* actor = &this->dyna.actor;
+
+    if ((base == NULL) || !BgIceGeneric_Overlaps(this, lower) ||
+        (base->world.pos.y + lower->height < actor->world.pos.y - 0.01f) ||
+        (lower->actionFunc == BgIceGeneric_Fall) || (lower->actionFunc == BgIceGeneric_ResetSink)) {
+        BgIceGeneric_StartSeparatedFall(this);
+        return;
+    }
+
+    if (!BgIceGeneric_IsMoving(lower)) {
+        // Partial overlap can support a stationary block indefinitely.
+        this->blockBelow = NULL;
+        actor->params = 0;
+        this->actionFunc = BgIceGeneric_Idle;
+    }
 }
 
 void BgIceGeneric_Follow(BgIceGeneric* this, PlayState* play) {
@@ -1073,8 +1105,11 @@ void BgIceGeneric_Follow(BgIceGeneric* this, PlayState* play) {
         thisx->world.pos.x = this->targetPos.x;
         thisx->world.pos.z = this->targetPos.z;
 
-        BgIceGeneric_StartSeparatedFall(this);
-
+        thisx->speed = 0.0f;
+        thisx->velocity.y = 0.0f;
+        this->targetPos = thisx->world.pos;
+        this->actionFunc = BgIceGeneric_WaitForSupportLoss;
+        BgIceGeneric_WaitForSupportLoss(this, play);
         return;
     }
 
@@ -1179,6 +1214,11 @@ static void BgIceGeneric_AttachFollowers(BgIceGeneric* this, PlayState* play) {
                     actor->world.pos.z + dirZ * stopDistance;
 
                 BgIceGeneric_AttachFollowers(candidate, play);
+            } else if ((candidate->actionFunc == BgIceGeneric_Idle) &&
+                       (actor->world.pos.y == this->dyna.actor.world.pos.y + this->height) &&
+                       BgIceGeneric_Overlaps(candidate, this)) {
+                candidate->blockBelow = this;
+                candidate->actionFunc = BgIceGeneric_WaitForSupportLoss;
             }
         }
 
@@ -1199,7 +1239,12 @@ static void BgIceGeneric_SyncFollowers(
 
             follower = (BgIceGeneric*)actor;
 
-            if ((follower->actionFunc == BgIceGeneric_Follow) &&
+            if ((follower->actionFunc == BgIceGeneric_WaitForSupportLoss) &&
+                (follower->blockBelow == this)) {
+                follower->lastMotionFrame = play->gameplayFrames;
+                BgIceGeneric_WaitForSupportLoss(follower, play);
+                BgIceGeneric_SyncFollowers(follower, play, 0.0f);
+            } else if ((follower->actionFunc == BgIceGeneric_Follow) &&
                 (follower->blockBelow == this)) {
 
                 // Preserve momentum for the separation decision.
@@ -1243,7 +1288,9 @@ void BgIceGeneric_Idle(BgIceGeneric* this, PlayState* play) {
 
 // Sample the center first (material priority on ties), then the perimeter.
 // A wall hit already clipped XZ, so a flush rim must stay outside the probes.
-static void BgIceGeneric_FindLanding(BgIceGeneric* this, PlayState* play, BgIceGenericSupport* best) {
+// Return true if a departing actor obscured the floor. A stale hit must
+// neither stop gravity nor trigger the missing-floor reset.
+static s32 BgIceGeneric_FindLanding(BgIceGeneric* this, PlayState* play, BgIceGenericSupport* best) {
     static s8 offsets[][2] = {
         { 0, 0 }, { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 1 },
         { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 },
@@ -1251,6 +1298,9 @@ static void BgIceGeneric_FindLanding(BgIceGeneric* this, PlayState* play, BgIceG
     Vec3f pos = this->dyna.actor.world.pos;
     Vec3f probe;
     BgIceGenericSupport sample;
+    DynaPolyActor* floorActor;
+    BgIceGeneric* lower;
+    s32 obscured = false;
     f32 inset = ICE_BLOCK_HALF_WIDTH - 0.1f;
     s32 i;
 
@@ -1264,9 +1314,22 @@ static void BgIceGeneric_FindLanding(BgIceGeneric* this, PlayState* play, BgIceG
         probe.z += offsets[i][1] * inset;
         BgIceGeneric_QuerySupport(this, play, &probe, &sample);
         if (sample.hasFloor && (sample.floorY <= pos.y + 0.01f) && (sample.floorY > best->floorY)) {
+            if (sample.bgId != BGCHECK_SCENE) {
+                floorActor = DynaPoly_GetActor(&play->colCtx, sample.bgId);
+                if ((floorActor != NULL) && (floorActor->actor.id == ACTOR_BG_ICE_GENERIC)) {
+                    lower = (BgIceGeneric*)floorActor;
+                    if ((lower->actionFunc == BgIceGeneric_ResetSink) || !BgIceGeneric_Overlaps(this, lower) ||
+                        ((lower->actionFunc == BgIceGeneric_Fall) &&
+                         (floorActor->actor.velocity.y >= this->dyna.actor.velocity.y))) {
+                        obscured = true;
+                        continue;
+                    }
+                }
+            }
             *best = sample;
         }
     }
+    return obscured;
 }
 
 static void BgIceGeneric_Land(BgIceGeneric* this, PlayState* play, BgIceGenericSupport* support) {
@@ -1301,10 +1364,9 @@ void BgIceGeneric_Fall(BgIceGeneric* this, PlayState* play) {
 
     s32 bgId = BGCHECK_SCENE;
     s32 floorMoving = false;
+    s32 obscured;
 
     f32 floorY;
-    f32 dx;
-    f32 dz;
 
     // Advance XZ once at takeoff speed, including the frame that lands.
     if (thisx->speed > 0.0f) {
@@ -1313,13 +1375,13 @@ void BgIceGeneric_Fall(BgIceGeneric* this, PlayState* play) {
             Actor_PlaySfx(thisx, NA_SE_EV_BLOCK_BOUND);
         }
     }
-    BgIceGeneric_FindLanding(this, play, &support);
+    obscured = BgIceGeneric_FindLanding(this, play, &support);
     floorY = support.floorY;
     bgId = support.bgId;
 
     // Keep flying across open gaps. targetPos.y holds takeoff height.
-    if (!support.hasFloor && ((thisx->speed == 0.0f) ||
-                              (thisx->world.pos.y <= this->targetPos.y - ICE_BLOCK_RESET_DEPTH))) {
+    if (!support.hasFloor && !obscured &&
+        ((thisx->speed == 0.0f) || (thisx->world.pos.y <= this->targetPos.y - ICE_BLOCK_RESET_DEPTH))) {
         Math_Vec3f_Copy(&this->targetPos, &thisx->world.pos);
         thisx->speed = 0.0f;
         thisx->velocity.y = 0.0f;
@@ -1336,16 +1398,6 @@ void BgIceGeneric_Fall(BgIceGeneric* this, PlayState* play) {
             (floorActor->actor.update != NULL)) {
 
             floorBlock = (BgIceGeneric*)floorActor;
-
-            dx = thisx->world.pos.x - floorActor->actor.world.pos.x;
-            dz = thisx->world.pos.z - floorActor->actor.world.pos.z;
-
-            // The center may still be outside a supporting block.
-            if ((dx >= ICE_BLOCK_GRID_SIZE) || (dx <= -ICE_BLOCK_GRID_SIZE) ||
-                (dz >= ICE_BLOCK_GRID_SIZE) || (dz <= -ICE_BLOCK_GRID_SIZE)) {
-                BgIceGeneric_StepDown(this, BGCHECK_Y_MIN);
-                return;
-            }
 
             floorMoving =
                 BgIceGeneric_IsMoving(floorBlock) ||
@@ -1378,7 +1430,7 @@ void BgIceGeneric_Slide(BgIceGeneric* this, PlayState* play) {
     f32 spread;
     Actor* thisx = &this->dyna.actor;
 
-    Math_StepToF(&thisx->speed, 10.0f, 0.5f);
+    Math_StepToF(&thisx->speed, 10.0f, gHobBlockAcceleration);
     atTarget = Math_StepToF(&thisx->world.pos.x, this->targetPos.x, thisx->speed);
     atTarget &= Math_StepToF(&thisx->world.pos.z, this->targetPos.z, thisx->speed);
     if (atTarget) {
@@ -1568,14 +1620,14 @@ void BgIceGeneric_Update(Actor* thisx, PlayState* play) {
 
     if (this->lastMotionFrame != play->gameplayFrames) {
 
-        if (previousAction == BgIceGeneric_Follow) {
+        if ((previousAction == BgIceGeneric_Follow) || (previousAction == BgIceGeneric_WaitForSupportLoss)) {
 
             // Followers are normally updated by the recursion.
             // Recover if the supporting actor disappears.
             if (BgIceGeneric_GetSupportActor(this, play) == NULL) {
                 thisx->speed = 0.0f;
 
-                BgIceGeneric_Follow(this, play);
+                previousAction(this, play);
                 BgIceGeneric_SyncFollowers(this, play, 0.0f);
             }
 
@@ -1584,13 +1636,13 @@ void BgIceGeneric_Update(Actor* thisx, PlayState* play) {
             // Capture horizontal momentum before Slide can clear it.
             if (previousAction == BgIceGeneric_Slide) {
                 momentum = thisx->speed;
-                Math_StepToF(&momentum, 10.0f, 0.5f);
+                Math_StepToF(&momentum, 10.0f, gHobBlockAcceleration);
             }
 
             this->actionFunc(this, play);
 
             if ((previousAction == BgIceGeneric_Slide) ||
-                (previousAction == BgIceGeneric_Fall)) {
+                (previousAction == BgIceGeneric_Fall) || (previousAction == BgIceGeneric_ResetSink)) {
 
                 BgIceGeneric_SyncFollowers(
                     this, play, momentum);
