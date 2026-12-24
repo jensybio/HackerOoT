@@ -23,6 +23,7 @@ typedef struct BgIceGeneric {
     /* 0x0178 */ u32 lastMotionFrame;
     /* 0x017C */ u8 resetOrbActive;
     /* 0x017D */ u8 resetSinkTimer;
+    /* 0x017E */ u8 stopReason;
     /* 0x0180 */ Vec3f resetOrbStart;
     /* 0x018C */ f32 resetOrbTravelDistance;
     /* 0x0190 */ f32 resetOrbTravelRatio;
