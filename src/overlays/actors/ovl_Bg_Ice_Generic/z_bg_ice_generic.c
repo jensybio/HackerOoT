@@ -16,6 +16,7 @@
 #include "player.h"
 #include "controller.h"
 #include "hob_debug.h"
+#include "zelda_arena.h"
 #include "hob_reset.h"
 #include "overlays/actors/ovl_Magic_Wind/z_magic_wind.h"
 #include "gfx.h"
@@ -72,6 +73,191 @@ static void BgIceGeneric_ResetSink(BgIceGeneric* this, PlayState* play);
 void BgIceGeneric_ResetRise(BgIceGeneric* this, PlayState* play);
 void BgIceGeneric_Stuck(BgIceGeneric* this, PlayState* play);
 void BgIceGeneric_PressSwitchBelow(BgIceGeneric* this, PlayState* play);
+
+// Debug room rewind. The first ice update samples the whole room before
+// Slide/Fall can recursively move followers. Only store pre-step poses:
+// the completed move is already visible when playback starts.
+#define ICE_REWIND_STEPS 200
+
+typedef struct IceRewindTrack {
+    BgIceGeneric* block;
+    Vec3f pos[ICE_REWIND_STEPS];
+} IceRewindTrack;
+
+typedef enum IceRewindMode {
+    ICE_REWIND_EMPTY,
+    ICE_REWIND_RECORD,
+    ICE_REWIND_READY,
+    ICE_REWIND_PLAY
+} IceRewindMode;
+
+static IceRewindTrack* sRewindTracks;
+static IceRewindMode sRewindMode;
+static s32 sRewindRoom;
+static s32 sRewindCount;
+static s32 sRewindSteps;
+static u32 sRewindFrame;
+
+static void BgIceGeneric_ClearRewind(void) {
+    if (sRewindTracks != NULL) {
+        ZELDA_ARENA_FREE(sRewindTracks, __FILE__, __LINE__);
+        sRewindTracks = NULL;
+    }
+    sRewindMode = ICE_REWIND_EMPTY;
+    sRewindSteps = 0;
+    sRewindCount = 0;
+}
+
+static s32 BgIceGeneric_InRewindRoom(Actor* actor) {
+    return (actor->id == ACTOR_BG_ICE_GENERIC) && (actor->room == sRewindRoom) &&
+           (actor->update != NULL) && (actor->init == NULL);
+}
+
+// A valid push starts a move. Overlapping pushes form one recording until
+// the whole room is idle. After overflow, wait for a fresh idle start.
+static void BgIceGeneric_BeginRewindLog(PlayState* play) {
+    Actor* head = play->actorCtx.actorLists[ACTORCAT_PROP].head;
+    Actor* actor;
+    s32 count = 0;
+    s32 i = 0;
+
+    if (sRewindMode == ICE_REWIND_RECORD) {
+        return;
+    }
+    sRewindRoom = play->roomCtx.curRoom.num;
+    for (actor = head; actor != NULL; actor = actor->next) {
+        if (BgIceGeneric_InRewindRoom(actor)) {
+            if (((BgIceGeneric*)actor)->actionFunc != BgIceGeneric_Idle) {
+                BgIceGeneric_ClearRewind();
+                return;
+            }
+            count++;
+        }
+    }
+
+    if (count != sRewindCount) {
+        BgIceGeneric_ClearRewind();
+        if (count == 0) {
+            return;
+        }
+        sRewindTracks = ZELDA_ARENA_MALLOC(count * sizeof(IceRewindTrack), __FILE__, __LINE__);
+        if (sRewindTracks == NULL) {
+            return;
+        }
+        sRewindCount = count;
+    }
+
+    for (actor = head; actor != NULL; actor = actor->next) {
+        if (BgIceGeneric_InRewindRoom(actor)) {
+            sRewindTracks[i++].block = (BgIceGeneric*)actor;
+        }
+    }
+    sRewindMode = ICE_REWIND_RECORD;
+    sRewindSteps = 0;
+    sRewindFrame = play->gameplayFrames;
+}
+
+static void BgIceGeneric_TickRewind(PlayState* play) {
+    Input* input = &play->state.input[0];
+    Actor* actor;
+    BgIceGeneric* block;
+    s32 idle = true;
+    s32 i = 0;
+
+    sRewindFrame = play->gameplayFrames;
+    if ((sRewindRoom != play->roomCtx.curRoom.num) ||
+        ((sRewindMode == ICE_REWIND_PLAY) && (sRewindSteps == 0))) {
+        BgIceGeneric_ClearRewind();
+        return;
+    }
+
+    if ((sRewindMode == ICE_REWIND_READY) && !(input->press.button & BTN_DLEFT)) {
+        return;
+    }
+
+    // Validate live actors before dereferencing any recorded pointer.
+    for (actor = play->actorCtx.actorLists[ACTORCAT_PROP].head; actor != NULL; actor = actor->next) {
+        if (!BgIceGeneric_InRewindRoom(actor)) {
+            continue;
+        }
+        block = (BgIceGeneric*)actor;
+        if ((i >= sRewindCount) || (sRewindTracks[i].block != block) ||
+            (block->actionFunc == BgIceGeneric_ResetSink) || (block->actionFunc == BgIceGeneric_ResetRise)) {
+            BgIceGeneric_ClearRewind();
+            return;
+        }
+        if (block->actionFunc != BgIceGeneric_Idle) {
+            idle = false;
+        }
+        i++;
+    }
+    if (i != sRewindCount) {
+        BgIceGeneric_ClearRewind();
+        return;
+    }
+
+    if (sRewindMode == ICE_REWIND_RECORD) {
+        if (!idle) {
+            if (sRewindSteps == ICE_REWIND_STEPS) {
+                BgIceGeneric_ClearRewind();
+                return;
+            }
+            for (i = 0; i < sRewindCount; i++) {
+                sRewindTracks[i].pos[sRewindSteps] = sRewindTracks[i].block->dyna.actor.world.pos;
+            }
+            sRewindSteps++;
+            return;
+        }
+        sRewindMode = ICE_REWIND_READY;
+    }
+
+    if (sRewindMode == ICE_REWIND_READY) {
+        if (!idle || (sRewindSteps == 0) || HobRoomReset_IsRequested(play) ||
+            (gHobDebugMode != HOB_DEBUG_NONE) || Player_InCsMode(play) ||
+            !(input->cur.button & BTN_L) || !(input->press.button & BTN_DLEFT)) {
+            return;
+        }
+        sRewindMode = ICE_REWIND_PLAY;
+    }
+
+    // Keep PLAY active through the entire last actor pass.
+    sRewindSteps--;
+}
+
+static s32 BgIceGeneric_UpdateRewind(BgIceGeneric* this, PlayState* play) {
+    Actor* actor = &this->dyna.actor;
+    s32 i;
+
+    if (sRewindMode == ICE_REWIND_EMPTY) {
+        return false;
+    }
+    if (sRewindFrame != play->gameplayFrames) {
+        BgIceGeneric_TickRewind(play);
+    }
+    if ((sRewindMode != ICE_REWIND_PLAY) || (actor->room != sRewindRoom)) {
+        return false;
+    }
+
+    for (i = 0; i < sRewindCount; i++) {
+        if (sRewindTracks[i].block == this) {
+            actor->world.pos = sRewindTracks[i].pos[sRewindSteps];
+            actor->speed = 0.0f;
+            actor->velocity.y = 0.0f;
+            actor->params = 0;
+            this->targetPos = actor->world.pos;
+            this->blockBelow = NULL;
+            this->stopReason = ICE_BLOCK_STOP_NONE;
+            this->lastMotionFrame = play->gameplayFrames;
+            if (this->dyna.unk_150 != 0.0f) {
+                GET_PLAYER(play)->stateFlags2 &= ~PLAYER_STATE2_4;
+                this->dyna.unk_150 = 0.0f;
+            }
+            BgIceGeneric_PressSwitchBelow(this, play);
+            return true;
+        }
+    }
+    return false;
+}
 
 static Color_RGBA8 sWhite = { 250, 250, 250, 255 };
 static Color_RGBA8 sGray = { 180, 180, 180, 255 };
@@ -141,6 +327,9 @@ void BgIceGeneric_Destroy(Actor* thisx, PlayState* play) {
     s32 pad;
     BgIceGeneric* this = (BgIceGeneric*)thisx;
 
+    if ((sRewindMode != ICE_REWIND_EMPTY) && (thisx->room == sRewindRoom)) {
+        BgIceGeneric_ClearRewind();
+    }
     BgIceGeneric_RemoveCoating(thisx);
     DynaPoly_DeleteBgActor(play, &play->colCtx.dyna, this->dyna.bgId);
 }
@@ -595,6 +784,9 @@ static void BgIceGeneric_ResetRelocate(BgIceGeneric* this) {
 static void BgIceGeneric_StartResetSink(BgIceGeneric* this) {
     Actor* thisx = &this->dyna.actor;
 
+    if ((sRewindMode != ICE_REWIND_EMPTY) && (thisx->room == sRewindRoom)) {
+        BgIceGeneric_ClearRewind();
+    }
     this->stopReason = ICE_BLOCK_STOP_NONE;
     // Keep horizontal momentum and any existing downward velocity.
     this->targetPos.y = thisx->world.pos.y;
@@ -640,6 +832,10 @@ static void BgIceGeneric_SpawnResetCylinder(BgIceGeneric* this, PlayState* play)
 
 static s32 BgIceGeneric_CanReset(BgIceGeneric* this, PlayState* play) {
     Actor* thisx = &this->dyna.actor;
+
+    if ((sRewindMode == ICE_REWIND_PLAY) && (thisx->room == sRewindRoom)) {
+        return false;
+    }
 
     if ((this->actionFunc != BgIceGeneric_Idle) &&
         (this->actionFunc != BgIceGeneric_Slide) &&
@@ -1031,6 +1227,9 @@ void BgIceGeneric_Idle(BgIceGeneric* this, PlayState* play) {
         if ((this->dyna.unk_150 > 0.0f) && !Player_InCsMode(play)) {
             BgIceGeneric_SetNextTarget(this, play);
             if (Actor_WorldDistXZToPoint(thisx, &this->targetPos) > 1.0f) {
+                if (thisx->room == play->roomCtx.curRoom.num) {
+                    BgIceGeneric_BeginRewindLog(play);
+                }
                 thisx->flags |= ACTOR_FLAG_UPDATE_CULLING_DISABLED;
                 thisx->params = 1;
                 this->actionFunc = BgIceGeneric_Slide;
@@ -1342,6 +1541,10 @@ void BgIceGeneric_Update(Actor* thisx, PlayState* play) {
     BgIceGeneric* this = (BgIceGeneric*)thisx;
     BgIceGenericActionFunc previousAction;
     f32 momentum = 0.0f;
+
+    if (BgIceGeneric_UpdateRewind(this, play)) {
+        return;
+    }
 
     // Trigger puzzle reset for eligible blocks in the current room.
     if (HobRoomReset_IsRequested(play) && (thisx->room == play->roomCtx.curRoom.num) &&
