@@ -3683,7 +3683,7 @@ void Player_UseItem(PlayState* play, Player* this, s32 item) {
         return;
     }
 
-    // Room Reset has its own full-body idle action; Link Warp uses native locomotion.
+    // Room Reset has its own full-body cast; Link Warp uses native locomotion.
     if ((item == ITEM_FARORES_ROOM_RESET) || (item == ITEM_FARORES_LINK_WARP)) {
         return;
     }
@@ -8408,7 +8408,7 @@ void Player_Action_808407CC(Player* this, PlayState* play) {
         }
 
         // NEW: after the vanilla stop animation, return to ordinary idle so
-        // fidgets and HoB's full-body Room Reset stay available.
+        // fidgets stay available.
         if (sHobAutoParallel && (this == GET_PLAYER(play)) &&
             (sControlStickMagnitude == 0.0f) && (this->speedXZ == 0.0f) &&
             (Player_CheckForIdleAnim(this) == IDLE_ANIM_DEFAULT)) {
@@ -8887,15 +8887,14 @@ static void Player_UpdateHobLinkWarpDeparture(PlayState* play, Player* this, s32
     }
 }
 
-void Player_Action_Idle(Player* this, PlayState* play) {
-    s32 idleAnimResult = Player_CheckForIdleAnim(this);
-    s32 animDone = LinkAnimation_Update(play, &this->skelAnime);
-    f32 speedTarget;
-    s16 yawTarget;
-    s16 yawDiff;
+static s32 Player_TryStartHobRoomReset(Player* this, PlayState* play) {
+    // Only Idle uses av2 as the landing stun timer.
+    if ((this != GET_PLAYER(play)) || (sHobLinkWarpDepartTimer >= 0) || !Player_HobGroundLocomotion(this) ||
+        ((this->actionFunc == Player_Action_Idle) && (this->av2.fallDamageStunTimer != 0))) {
+        return false;
+    }
 
-    // Room Reset remains a full-body idle action.
-    if ((this == GET_PLAYER(play)) && Player_IsItemPressed(play, ITEM_FARORES_ROOM_RESET) &&
+    if (Player_IsItemPressed(play, ITEM_FARORES_ROOM_RESET) &&
         !(sControlInput->cur.button & BTN_L) && (gHobDebugMode == HOB_DEBUG_NONE) &&
         !Player_InCsMode(play) && !func_8008F128(this) && Player_CanUpdateItems(this) &&
         ((this->heldItemAction == this->itemAction) || (this->stateFlags1 & PLAYER_STATE1_SHIELDING)) &&
@@ -8904,11 +8903,20 @@ void Player_Action_Idle(Player* this, PlayState* play) {
         (play->activeCamId == CAM_ID_MAIN) && (gSaveContext.timerState != TIMER_STATE_STOP) &&
         !(this->stateFlags1 & PLAYER_STATE1_START_CHANGING_HELD_ITEM) &&
         (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) &&
-        !(this->stateFlags1 & (PLAYER_STATE1_27 | PLAYER_STATE1_CARRYING_ACTOR | PLAYER_STATE1_DEAD | PLAYER_STATE1_29)) &&
-        (this->av2.fallDamageStunTimer == 0) && (this->speedXZ == 0.0f) && (this->actor.speed == 0.0f)) {
+        !(this->stateFlags1 & (PLAYER_STATE1_27 | PLAYER_STATE1_CARRYING_ACTOR | PLAYER_STATE1_DEAD | PLAYER_STATE1_29))) {
         Player_StartHobRoomReset(this, play);
-        return;
+        return true;
     }
+
+    return false;
+}
+
+void Player_Action_Idle(Player* this, PlayState* play) {
+    s32 idleAnimResult = Player_CheckForIdleAnim(this);
+    s32 animDone = LinkAnimation_Update(play, &this->skelAnime);
+    f32 speedTarget;
+    s16 yawTarget;
+    s16 yawDiff;
 
     if (idleAnimResult > IDLE_ANIM_NONE) {
         Player_ProcessFidgetAnimSfxList(this, idleAnimResult - 1);
@@ -8944,7 +8952,7 @@ void Player_Action_Idle(Player* this, PlayState* play) {
                 return;
             }
 
-            // NEW: keep ordinary idle/fidgets/Room Reset when automatic
+            // NEW: keep ordinary idle/fidgets when automatic
             // Parallel is active, enter vanilla strafe states on movement.
             if (Player_FriendlyLockOnOrParallel(this) &&
                 (!sHobAutoParallel || (this != GET_PLAYER(play)) || (sControlStickMagnitude != 0.0f))) {
@@ -12996,7 +13004,7 @@ void Player_UpdateCommon(Player* this, PlayState* play, Input* input) {
         sUseHeldItem = sHeldItemButtonIsHeldDown = false;
         sSavedCurrentMask = this->currentMask;
 
-        if (!(this->stateFlags3 & PLAYER_STATE3_2)) {
+        if (!(this->stateFlags3 & PLAYER_STATE3_2) && !Player_TryStartHobRoomReset(this, play)) {
             this->actionFunc(this, play);
         }
 
