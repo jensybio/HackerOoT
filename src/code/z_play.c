@@ -785,8 +785,8 @@ static const char* sHobDebugNames[] = {
 // NEW
 static const char* sHobControllerSchemeNames[] = {
     "Vanilla",
-    "Classic Controller experimental",
-    "Modern Controller experimental",
+    "Classic Controller (experimental)",
+    "Modern Controller (experimental)",
 };
 
 HobCameraDiagnostics gHobCameraDiag = { false, 0, -1, -1, -1, -1, -1, -1, -1 };
@@ -949,9 +949,22 @@ static void HobInput_UpdateDebugReservations(Input* input) {
     sHobInputBlockedDirections = sHobInputSuppressedDirections & input->cur.button;
 }
 
+s32 HobInput_IsModern(void) {
+    return gHobControllerScheme == HOB_CONTROLLER_MODERN;
+}
+
+// The inventory editor shares the pause menu's left and debug buttons.
+u16 HobInput_PauseLeftButton(void) {
+    return HobInput_IsModern() ? BTN_L : BTN_Z;
+}
+
+u16 HobInput_PauseDebugButton(void) {
+    return HobInput_IsModern() ? BTN_Z : BTN_L;
+}
+
 s32 HobInput_UsesDpadItems(void) {
-    return (gHobControllerScheme == HOB_CONTROLLER_EXPERIMENTAL_A) ||
-           (gHobControllerScheme == HOB_CONTROLLER_EXPERIMENTAL_B);
+    return (gHobControllerScheme == HOB_CONTROLLER_CLASSIC) ||
+           (gHobControllerScheme == HOB_CONTROLLER_MODERN);
 }
 
 u16 HobInput_RemapButtons(u16 buttons) {
@@ -1020,6 +1033,10 @@ static void HobDebug_Update(PlayState* play) {
             gHobDebugMode = HOB_DEBUG_NONE;
         }
 
+        // Don't also turn a pause page when L and D-Up are pressed together.
+        if (IS_PAUSED(&play->pauseCtx) && HobInput_IsModern()) {
+            input->press.button &= ~BTN_L;
+        }
         input->press.button &= ~BTN_DUP;
         input->cur.button &= ~BTN_DUP;
         return;

@@ -5,6 +5,7 @@
 #include "scene.h"
 #include "play_state.h"
 #include "controller.h"
+#include "hob_debug.h"
 #include "save.h"
 #include "attributes.h"
 #include "build.h"
@@ -160,7 +161,7 @@ void InventoryEditor_UpdateMiscScreen(InventoryEditor* this) {
             }
         }
 
-        if (CHECK_BTN_ALL(gDebug.input->press.button, BTN_Z)) {
+        if (CHECK_BTN_ALL(gDebug.input->press.button, HobInput_PauseLeftButton())) {
             this->miscDebug.hudDungeonIconIndex--;
             if (this->miscDebug.hudDungeonIconIndex == 5) { // light medallion
                 this->miscDebug.hudDungeonIconIndex--;
@@ -210,7 +211,7 @@ void InventoryEditor_UpdateMiscScreen(InventoryEditor* this) {
             }
 
             if (this->common.changeBy != 0) {
-                if (CHECK_BTN_ALL(gDebug.input->cur.button, BTN_Z)) {
+                if (CHECK_BTN_ALL(gDebug.input->cur.button, HobInput_PauseLeftButton())) {
                     gSaveContext.save.info.playerData.health += this->common.changeBy;
                 } else {
                     // heart counter increments by 0x10 for 1 heart
@@ -771,9 +772,10 @@ void InventoryEditor_DrawMiscScreen(InventoryEditor* this) {
 void InventoryEditor_DrawDigit(InventoryEditor* this, void* texture, u8 posX, u8 posY, s16 alpha) {
     static u8 drawDigit = true;
 
-    // don't draw if it's the equipment screen and pressing Z or R
+    // don't draw if it's the equipment screen and switching pages
     // since it will stay on the screen until the transition is over
-    if (CHECK_BTN_ALL(gDebug.input->press.button, BTN_Z) || CHECK_BTN_ALL(gDebug.input->press.button, BTN_R)) {
+    if (CHECK_BTN_ALL(gDebug.input->press.button, HobInput_PauseLeftButton()) ||
+        CHECK_BTN_ALL(gDebug.input->press.button, BTN_R)) {
         drawDigit = false;
     } else if (this->pauseCtx->pageIndex != PAUSE_EQUIP) {
         drawDigit = true;
@@ -897,7 +899,8 @@ void InventoryEditor_DrawInformationScreen(InventoryEditor* this) {
         }
         // clang-format on
     } else {
-        ctrlsToPrint = "[Z/R] Change dungeon" INVEDITOR_PRINT_NEWLINE;
+        ctrlsToPrint = HobInput_IsModern() ? "[L/R] Change dungeon" INVEDITOR_PRINT_NEWLINE
+                                           : "[Z/R] Change dungeon" INVEDITOR_PRINT_NEWLINE;
     }
 
     // draw build infos and controls for current inventory screen
@@ -987,7 +990,7 @@ void InventoryEditor_Update(InventoryEditor* this) {
     }
 
     if (this->miscDebug.showMiscScreen && this->miscDebug.hudCursorPos == INVEDITOR_CURSOR_POS_MAGIC &&
-        CHECK_BTN_ALL(gDebug.input->cur.button, BTN_Z)) {
+        CHECK_BTN_ALL(gDebug.input->cur.button, HobInput_PauseLeftButton())) {
         if (CHECK_BTN_ALL(gDebug.input->cur.button, BTN_CLEFT)) {
             this->common.changeBy = -1;
             shouldUpdate = false;
@@ -1212,7 +1215,7 @@ void InventoryEditor_Main(InventoryEditor* this) {
             PRINTF("[INVENTORY EDITOR]: Init Complete!\n");
             break;
         case INVEDITOR_STATE_UPDATE:
-            if (CHECK_BTN_ALL(gDebug.input->press.button, BTN_L)) {
+            if (CHECK_BTN_ALL(gDebug.input->press.button, HobInput_PauseDebugButton())) {
                 this->state = INVEDITOR_STATE_DESTROY;
             }
 

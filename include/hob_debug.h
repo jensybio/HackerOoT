@@ -32,8 +32,8 @@ typedef enum {
 // NEW
 typedef enum {
     HOB_CONTROLLER_VANILLA,
-    HOB_CONTROLLER_EXPERIMENTAL_A,
-    HOB_CONTROLLER_EXPERIMENTAL_B,
+    HOB_CONTROLLER_CLASSIC,
+    HOB_CONTROLLER_MODERN,
     HOB_CONTROLLER_SCHEME_COUNT
 } HobControllerScheme;
 
@@ -153,6 +153,9 @@ extern f32 gHobNeutralEyeZ;
 // END NEW
 
 // NEW
+s32 HobInput_IsModern(void);
+u16 HobInput_PauseLeftButton(void);
+u16 HobInput_PauseDebugButton(void);
 s32 HobInput_UsesDpadItems(void);
 u16 HobInput_RemapButtons(u16 buttons);
 void HobInput_Remap(Input* input);

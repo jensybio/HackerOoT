@@ -1668,7 +1668,7 @@ static s32 Camera_HobCanOrbit(Camera* camera) {
 
     if ((camera->camId != CAM_ID_MAIN) || (camera->status != CAM_STAT_ACTIVE) ||
         (play->activeCamId != CAM_ID_MAIN) || (player == NULL) || (player != GET_PLAYER(play)) ||
-        (gHobControllerScheme != HOB_CONTROLLER_EXPERIMENTAL_B) || (gHobDebugMode != HOB_DEBUG_NONE) ||
+        (gHobControllerScheme != HOB_CONTROLLER_MODERN) || (gHobDebugMode != HOB_DEBUG_NONE) ||
         gHobFirstPersonRequested || gHobFirstPersonActive || (stick->cur.errno != 0) ||
         Player_InCsMode(play) || (play->csCtx.state != CS_STATE_IDLE) || (play->transitionMode != TRANS_MODE_OFF) ||
         (player->csAction != PLAYER_CSACTION_NONE) || (player->unk_6AD != 0) ||
@@ -8520,7 +8520,7 @@ static s32 Camera_HobToadAllowed(Camera* camera) {
     Player* player = camera->player;
 
     if (!gHobToadCamera.requested || !gHobGameplayPerspective ||
-        (gHobControllerScheme != HOB_CONTROLLER_EXPERIMENTAL_B) ||
+        (gHobControllerScheme != HOB_CONTROLLER_MODERN) ||
         gHobFirstPersonRequested || gHobFirstPersonActive ||
         (camera->camId != CAM_ID_MAIN) || (play->activeCamId != CAM_ID_MAIN) ||
         (camera->status != CAM_STAT_ACTIVE) || (player == NULL) || (player != GET_PLAYER(play)) ||

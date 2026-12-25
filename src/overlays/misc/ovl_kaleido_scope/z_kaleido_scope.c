@@ -3,6 +3,7 @@
 #include "libc64/sleep.h"
 #include "array_count.h"
 #include "controller.h"
+#include "hob_debug.h"
 #include "gfx.h"
 #include "gfx_setupdl.h"
 #include "gfxalloc.h"
@@ -1110,6 +1111,8 @@ void KaleidoScope_SetupPageSwitch(PauseContext* pauseCtx, u8 pt) {
 }
 
 void KaleidoScope_HandlePageToggles(PauseContext* pauseCtx, Input* input) {
+    u16 pageLeftButton = HobInput_PauseLeftButton();
+
     if (!IS_INV_EDITOR_ACTIVE && pauseCtx->debugState == PAUSE_DEBUG_STATE_CLOSED &&
         CHECK_BTN_ALL(input->press.button, BTN_CUP)) {
 #if IS_INV_EDITOR_ENABLED
@@ -1129,7 +1132,7 @@ void KaleidoScope_HandlePageToggles(PauseContext* pauseCtx, Input* input) {
         return;
     }
 
-    if (CHECK_BTN_ALL(input->press.button, BTN_Z)) {
+    if (CHECK_BTN_ALL(input->press.button, pageLeftButton)) {
         KaleidoScope_SetupPageSwitch(pauseCtx, PAGE_SWITCH_PT_LEFT);
         return;
     }
@@ -4841,7 +4844,9 @@ void KaleidoScope_Update(PlayState* play) {
 
 #if IS_INV_EDITOR_ENABLED
     if (pauseCtx->state != PAUSE_STATE_SAVE_PROMPT && !IS_PAUSE_STATE_GAMEOVER(pauseCtx)) {
-        if (!IS_INV_EDITOR_ACTIVE && CHECK_BTN_ALL(play->state.input[0].press.button, BTN_L) &&
+        u16 debugButton = HobInput_PauseDebugButton();
+
+        if (!IS_INV_EDITOR_ACTIVE && CHECK_BTN_ALL(play->state.input[0].press.button, debugButton) &&
             (pauseCtx->debugState == PAUSE_DEBUG_STATE_CLOSED)) {
             gDebug.invDebug.state = INVEDITOR_STATE_INIT;
         }

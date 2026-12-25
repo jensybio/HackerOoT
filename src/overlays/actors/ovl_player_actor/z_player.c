@@ -6480,7 +6480,7 @@ static s32 Player_HobUsesCameraControls(Player* this, PlayState* play) {
 }
 
 static s32 Player_HobPerspectivePressed(u16 button) {
-    if (gHobControllerScheme == HOB_CONTROLLER_EXPERIMENTAL_B) {
+    if (gHobControllerScheme == HOB_CONTROLLER_MODERN) {
         return sHobPerspectiveToggle;
     }
 
@@ -12232,7 +12232,7 @@ static void Player_HobMergeFire(Player* this, PlayState* play, Input* input) {
     s32 pressed;
     s32 released;
 
-    if ((gHobControllerScheme != HOB_CONTROLLER_EXPERIMENTAL_B) || !gHobFirstPersonRequested ||
+    if ((gHobControllerScheme != HOB_CONTROLLER_MODERN) || !gHobFirstPersonRequested ||
         (gHobDebugMode != HOB_DEBUG_NONE) || (pad->cur.errno != 0) ||
         !((pad->cur.button | pad->press.button | pad->rel.button) & BTN_Z) ||
         (input->press.button & (BTN_A | BTN_B)) || !Player_HobHasRangedWeaponEquipped(this) ||
@@ -13352,7 +13352,7 @@ static void Player_HobGameplayPerspectiveInput(PlayState* play, Player* this, In
     s32 yawStep;
     s32 climbing;
 
-    if (!gHobGameplayPerspective || (gHobControllerScheme != HOB_CONTROLLER_EXPERIMENTAL_B)) {
+    if (!gHobGameplayPerspective || (gHobControllerScheme != HOB_CONTROLLER_MODERN)) {
         gHobToadCamera.requested = false;
     }
     if (!gHobGameplayPerspective || !HobInput_UsesDpadItems()) {
@@ -13365,7 +13365,7 @@ static void Player_HobGameplayPerspectiveInput(PlayState* play, Player* this, In
         return;
     }
 
-    toggle = (gHobControllerScheme == HOB_CONTROLLER_EXPERIMENTAL_B)
+    toggle = (gHobControllerScheme == HOB_CONTROLLER_MODERN)
                  ? sHobPerspectiveToggle
                  : ((input->cur.button & BTN_L) &&
                     (sHobCameraPress & (gHobFirstPersonRequested ? BTN_CDOWN : BTN_CUP)));
@@ -13374,11 +13374,11 @@ static void Player_HobGameplayPerspectiveInput(PlayState* play, Player* this, In
         // Modern R3: third person -> first person -> puzzle orbit -> third person.
         // Classic L+C retains the original two-way toggle.
         gHobToadCamera.beginBlend = gHobToadCamera.active ||
-                                    (gHobFirstPersonActive && (gHobControllerScheme == HOB_CONTROLLER_EXPERIMENTAL_B));
+                                    (gHobFirstPersonActive && (gHobControllerScheme == HOB_CONTROLLER_MODERN));
         if (gHobToadCamera.requested) {
             gHobToadCamera.requested = false;
             gHobFirstPersonRequested = false;
-        } else if (gHobFirstPersonRequested && (gHobControllerScheme == HOB_CONTROLLER_EXPERIMENTAL_B)) {
+        } else if (gHobFirstPersonRequested && (gHobControllerScheme == HOB_CONTROLLER_MODERN)) {
             gHobFirstPersonRequested = false;
             gHobToadCamera.requested = true;
             gHobToadCamera.yaw = (s16)(gHobFirstPersonYaw + 0x8000);
@@ -13407,7 +13407,7 @@ static void Player_HobGameplayPerspectiveInput(PlayState* play, Player* this, In
         yawStep = sHobAnalogX * -16;
         pitchStep = sHobAnalogY * -16;
     } else {
-        u16 buttons = ((gHobControllerScheme == HOB_CONTROLLER_EXPERIMENTAL_A) &&
+        u16 buttons = ((gHobControllerScheme == HOB_CONTROLLER_CLASSIC) &&
                        (input->cur.button & BTN_L)) ? 0 : sHobCameraHeld;
         yawStep = (((buttons & BTN_CLEFT) != 0) - ((buttons & BTN_CRIGHT) != 0)) * 546;
         pitchStep = (((buttons & BTN_CDOWN) != 0) - ((buttons & BTN_CUP) != 0)) * 546;
@@ -13663,7 +13663,7 @@ void Player_Update(Actor* thisx, PlayState* play) {
 
         // NEW: capture the physical C channel before translating item/Navi input.
         if (this == GET_PLAYER(play)) {
-            if (gHobControllerScheme == HOB_CONTROLLER_EXPERIMENTAL_B) {
+            if (gHobControllerScheme == HOB_CONTROLLER_MODERN) {
                 Input* cameraInput = &play->state.input[1];
 
                 sHobAnalogAvailable = (cameraInput->cur.errno == 0);
@@ -14193,7 +14193,7 @@ static void Player_HobUpdateAnalogLook(Player* this, s32 weaponAim) {
 }
 
 static void Player_HobUpdateLook(Player* this, s32 weaponAim) {
-    u16 buttons = ((gHobControllerScheme == HOB_CONTROLLER_EXPERIMENTAL_A) &&
+    u16 buttons = ((gHobControllerScheme == HOB_CONTROLLER_CLASSIC) &&
                    (sControlInput->cur.button & BTN_L)) ? 0 : sHobCameraHeld;
     f32 pitchDir = ((buttons & BTN_CDOWN) != 0) - ((buttons & BTN_CUP) != 0);
     f32 yawDir = ((buttons & BTN_CLEFT) != 0) - ((buttons & BTN_CRIGHT) != 0);
@@ -14288,7 +14288,7 @@ static void Player_HobLocomotionLook(Player* this, PlayState* play) {
     if (sHobCenterPitchRequested) {
         sHobCenterPitchActive = true;
     }
-    if (pitchInput || sHobStrafeHeld || ((gHobControllerScheme == HOB_CONTROLLER_EXPERIMENTAL_A) &&
+    if (pitchInput || sHobStrafeHeld || ((gHobControllerScheme == HOB_CONTROLLER_CLASSIC) &&
                       (sControlInput->cur.button & BTN_L) && sHobCameraHeld)) {
         sHobCenterPitchActive = false;
     }
