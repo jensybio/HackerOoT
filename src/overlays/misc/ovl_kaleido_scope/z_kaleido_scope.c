@@ -712,7 +712,11 @@ static s16 sInDungeonScene = false;
  * sPageSwitchNextPageIndex contains the page a nextPageMode leads to once scrolling is done.
  */
 
-#define PAGE_SWITCH_NSTEPS 16
+// MM timing. Use 16 for the original OoT transitions.
+#define PAGE_SWITCH_NSTEPS 8
+#define PAUSE_MENU_ANIM_NSTEPS (PAGE_SWITCH_NSTEPS / 2)
+// Preserve the total XREG(5) change after vanilla integer division: (150 / 8) * 8.
+#define PAUSE_MENU_XREG5_DELTA 144
 
 static f32 sPageSwitchEyeDx[] = {
     -PAUSE_EYE_DIST * (PAUSE_MAP_X - PAUSE_ITEM_X) / PAGE_SWITCH_NSTEPS,  // PAUSE_ITEM  right
@@ -2302,11 +2306,11 @@ void KaleidoScope_UpdatePageSwitch(PlayState* play, Input* input) {
         if (pauseCtx->nextPageMode) {}
 
         if (pauseCtx->pageSwitchTimer < ((4 * PAGE_SWITCH_NSTEPS) / 2)) {
-            R_PAUSE_BUTTON_LEFT_X -= R_PAUSE_BUTTON_LEFT_MOVE_OFFSET_X / R_PAUSE_UI_ANIMS_DURATION;
-            R_PAUSE_BUTTON_RIGHT_X -= R_PAUSE_BUTTON_RIGHT_MOVE_OFFSET_X / R_PAUSE_UI_ANIMS_DURATION;
+            R_PAUSE_BUTTON_LEFT_X -= R_PAUSE_BUTTON_LEFT_MOVE_OFFSET_X / PAUSE_MENU_ANIM_NSTEPS;
+            R_PAUSE_BUTTON_RIGHT_X -= R_PAUSE_BUTTON_RIGHT_MOVE_OFFSET_X / PAUSE_MENU_ANIM_NSTEPS;
         } else {
-            R_PAUSE_BUTTON_LEFT_X += R_PAUSE_BUTTON_LEFT_MOVE_OFFSET_X / R_PAUSE_UI_ANIMS_DURATION;
-            R_PAUSE_BUTTON_RIGHT_X += R_PAUSE_BUTTON_RIGHT_MOVE_OFFSET_X / R_PAUSE_UI_ANIMS_DURATION;
+            R_PAUSE_BUTTON_LEFT_X += R_PAUSE_BUTTON_LEFT_MOVE_OFFSET_X / PAUSE_MENU_ANIM_NSTEPS;
+            R_PAUSE_BUTTON_RIGHT_X += R_PAUSE_BUTTON_RIGHT_MOVE_OFFSET_X / PAUSE_MENU_ANIM_NSTEPS;
         }
 
         pauseCtx->pageSwitchTimer += 4;
@@ -4171,13 +4175,13 @@ void KaleidoScope_Update(PlayState* play) {
             }
 
             pauseCtx->itemPagePitch = pauseCtx->equipPagePitch = pauseCtx->mapPagePitch = pauseCtx->questPagePitch -=
-                160.0f / R_PAUSE_UI_ANIMS_DURATION;
-            pauseCtx->infoPanelOffsetY += 40 / R_PAUSE_UI_ANIMS_DURATION;
-            interfaceCtx->startAlpha += 255 / R_PAUSE_UI_ANIMS_DURATION;
-            R_PAUSE_BUTTON_LEFT_X += R_PAUSE_BUTTON_LEFT_MOVE_OFFSET_X / R_PAUSE_UI_ANIMS_DURATION;
-            R_PAUSE_BUTTON_RIGHT_X += R_PAUSE_BUTTON_RIGHT_MOVE_OFFSET_X / R_PAUSE_UI_ANIMS_DURATION;
-            XREG(5) += 150 / R_PAUSE_UI_ANIMS_DURATION;
-            pauseCtx->alpha += (u16)(255 / (R_PAUSE_UI_ANIMS_DURATION + WREG(4)));
+                160.0f / PAUSE_MENU_ANIM_NSTEPS;
+            pauseCtx->infoPanelOffsetY += 40 / PAUSE_MENU_ANIM_NSTEPS;
+            interfaceCtx->startAlpha += 255 / PAUSE_MENU_ANIM_NSTEPS;
+            R_PAUSE_BUTTON_LEFT_X += R_PAUSE_BUTTON_LEFT_MOVE_OFFSET_X / PAUSE_MENU_ANIM_NSTEPS;
+            R_PAUSE_BUTTON_RIGHT_X += R_PAUSE_BUTTON_RIGHT_MOVE_OFFSET_X / PAUSE_MENU_ANIM_NSTEPS;
+            XREG(5) += PAUSE_MENU_XREG5_DELTA / PAUSE_MENU_ANIM_NSTEPS;
+            pauseCtx->alpha += (u16)(255 / PAGE_SWITCH_NSTEPS);
 
             if (pauseCtx->itemPagePitch == 0) {
                 interfaceCtx->startAlpha = 255;
@@ -4189,7 +4193,7 @@ void KaleidoScope_Update(PlayState* play) {
             break;
 
         case PAUSE_STATE_OPENING_2:
-            pauseCtx->alpha += (u16)(255 / (WREG(6) + WREG(4)));
+            pauseCtx->alpha += (u16)(255 / PAGE_SWITCH_NSTEPS);
             KaleidoScope_UpdateOpening(play);
 
             if (pauseCtx->state == PAUSE_STATE_MAIN) {
@@ -4332,9 +4336,9 @@ void KaleidoScope_Update(PlayState* play) {
         case PAUSE_STATE_SAVE_PROMPT:
             switch (pauseCtx->savePromptState) {
                 case PAUSE_SAVE_PROMPT_STATE_APPEARING:
-                    pauseCtx->promptPitch -= 314.0f / R_PAUSE_UI_ANIMS_DURATION;
-                    R_PAUSE_BUTTON_LEFT_X -= R_PAUSE_BUTTON_LEFT_MOVE_OFFSET_X / R_PAUSE_UI_ANIMS_DURATION;
-                    R_PAUSE_BUTTON_RIGHT_X -= R_PAUSE_BUTTON_RIGHT_MOVE_OFFSET_X / R_PAUSE_UI_ANIMS_DURATION;
+                    pauseCtx->promptPitch -= 314.0f / PAUSE_MENU_ANIM_NSTEPS;
+                    R_PAUSE_BUTTON_LEFT_X -= R_PAUSE_BUTTON_LEFT_MOVE_OFFSET_X / PAUSE_MENU_ANIM_NSTEPS;
+                    R_PAUSE_BUTTON_RIGHT_X -= R_PAUSE_BUTTON_RIGHT_MOVE_OFFSET_X / PAUSE_MENU_ANIM_NSTEPS;
 
                     if (pauseCtx->promptPitch <= -628.0f) {
                         pauseCtx->promptPitch = -628.0f;
@@ -4405,9 +4409,9 @@ void KaleidoScope_Update(PlayState* play) {
 
                 case PAUSE_SAVE_PROMPT_STATE_RETURN_TO_MENU:
                 case PAUSE_SAVE_PROMPT_STATE_RETURN_TO_MENU_2:
-                    pauseCtx->promptPitch += 314.0f / R_PAUSE_UI_ANIMS_DURATION;
-                    R_PAUSE_BUTTON_LEFT_X += R_PAUSE_BUTTON_LEFT_MOVE_OFFSET_X / R_PAUSE_UI_ANIMS_DURATION;
-                    R_PAUSE_BUTTON_RIGHT_X += R_PAUSE_BUTTON_RIGHT_MOVE_OFFSET_X / R_PAUSE_UI_ANIMS_DURATION;
+                    pauseCtx->promptPitch += 314.0f / PAUSE_MENU_ANIM_NSTEPS;
+                    R_PAUSE_BUTTON_LEFT_X += R_PAUSE_BUTTON_LEFT_MOVE_OFFSET_X / PAUSE_MENU_ANIM_NSTEPS;
+                    R_PAUSE_BUTTON_RIGHT_X += R_PAUSE_BUTTON_RIGHT_MOVE_OFFSET_X / PAUSE_MENU_ANIM_NSTEPS;
 
                     if (pauseCtx->promptPitch >= -314.0f) {
                         pauseCtx->state = PAUSE_STATE_MAIN;
@@ -4422,13 +4426,13 @@ void KaleidoScope_Update(PlayState* play) {
                 case PAUSE_SAVE_PROMPT_STATE_CLOSING_AFTER_SAVED:
                     if (pauseCtx->promptPitch != (YREG(8) + 160.0f)) {
                         pauseCtx->itemPagePitch = pauseCtx->equipPagePitch = pauseCtx->mapPagePitch =
-                            pauseCtx->questPagePitch += 160.0f / R_PAUSE_UI_ANIMS_DURATION;
-                        pauseCtx->promptPitch += 160.0f / R_PAUSE_UI_ANIMS_DURATION;
-                        pauseCtx->infoPanelOffsetY -= 40 / R_PAUSE_UI_ANIMS_DURATION;
-                        R_PAUSE_BUTTON_LEFT_X -= R_PAUSE_BUTTON_LEFT_MOVE_OFFSET_X / R_PAUSE_UI_ANIMS_DURATION;
-                        R_PAUSE_BUTTON_RIGHT_X -= R_PAUSE_BUTTON_RIGHT_MOVE_OFFSET_X / R_PAUSE_UI_ANIMS_DURATION;
-                        XREG(5) -= 150 / R_PAUSE_UI_ANIMS_DURATION;
-                        pauseCtx->alpha -= (u16)(255 / R_PAUSE_UI_ANIMS_DURATION);
+                            pauseCtx->questPagePitch += 160.0f / PAUSE_MENU_ANIM_NSTEPS;
+                        pauseCtx->promptPitch += 160.0f / PAUSE_MENU_ANIM_NSTEPS;
+                        pauseCtx->infoPanelOffsetY -= 40 / PAUSE_MENU_ANIM_NSTEPS;
+                        R_PAUSE_BUTTON_LEFT_X -= R_PAUSE_BUTTON_LEFT_MOVE_OFFSET_X / PAUSE_MENU_ANIM_NSTEPS;
+                        R_PAUSE_BUTTON_RIGHT_X -= R_PAUSE_BUTTON_RIGHT_MOVE_OFFSET_X / PAUSE_MENU_ANIM_NSTEPS;
+                        XREG(5) -= PAUSE_MENU_XREG5_DELTA / PAUSE_MENU_ANIM_NSTEPS;
+                        pauseCtx->alpha -= (u16)(255 / PAUSE_MENU_ANIM_NSTEPS);
                         if (pauseCtx->promptPitch == (YREG(8) + 160.0f)) {
                             pauseCtx->alpha = 0;
                         }
@@ -4764,13 +4768,13 @@ void KaleidoScope_Update(PlayState* play) {
         case PAUSE_STATE_CLOSING:
             if (pauseCtx->itemPagePitch != 160.0f) {
                 pauseCtx->itemPagePitch = pauseCtx->equipPagePitch = pauseCtx->mapPagePitch =
-                    pauseCtx->questPagePitch += 160.0f / R_PAUSE_UI_ANIMS_DURATION;
-                pauseCtx->infoPanelOffsetY -= 40 / R_PAUSE_UI_ANIMS_DURATION;
-                interfaceCtx->startAlpha -= 255 / R_PAUSE_UI_ANIMS_DURATION;
-                R_PAUSE_BUTTON_LEFT_X -= R_PAUSE_BUTTON_LEFT_MOVE_OFFSET_X / R_PAUSE_UI_ANIMS_DURATION;
-                R_PAUSE_BUTTON_RIGHT_X -= R_PAUSE_BUTTON_RIGHT_MOVE_OFFSET_X / R_PAUSE_UI_ANIMS_DURATION;
-                XREG(5) -= 150 / R_PAUSE_UI_ANIMS_DURATION;
-                pauseCtx->alpha -= (u16)(255 / R_PAUSE_UI_ANIMS_DURATION);
+                    pauseCtx->questPagePitch += 160.0f / PAUSE_MENU_ANIM_NSTEPS;
+                pauseCtx->infoPanelOffsetY -= 40 / PAUSE_MENU_ANIM_NSTEPS;
+                interfaceCtx->startAlpha -= 255 / PAUSE_MENU_ANIM_NSTEPS;
+                R_PAUSE_BUTTON_LEFT_X -= R_PAUSE_BUTTON_LEFT_MOVE_OFFSET_X / PAUSE_MENU_ANIM_NSTEPS;
+                R_PAUSE_BUTTON_RIGHT_X -= R_PAUSE_BUTTON_RIGHT_MOVE_OFFSET_X / PAUSE_MENU_ANIM_NSTEPS;
+                XREG(5) -= PAUSE_MENU_XREG5_DELTA / PAUSE_MENU_ANIM_NSTEPS;
+                pauseCtx->alpha -= (u16)(255 / PAUSE_MENU_ANIM_NSTEPS);
                 if (pauseCtx->itemPagePitch == 160.0f) {
                     pauseCtx->alpha = 0;
                 }
