@@ -4436,11 +4436,18 @@ void Message_Update(PlayState* play) {
                 }
                 break;
             case MSGMODE_TEXT_DISPLAYING:
-                if (msgCtx->textBoxType != TEXTBOX_TYPE_NONE_BOTTOM && YREG(31) == 0 &&
-                    CHECK_BTN_ALL(input->press.button, BTN_B) && !msgCtx->textUnskippable) {
-                    sTextboxSkipped = true;
-                    msgCtx->textDrawPos = msgCtx->decodedTextLen;
+                // NEW: Allow A to reveal the current textbox without skipping.
+                if (msgCtx->textBoxType != TEXTBOX_TYPE_NONE_BOTTOM && YREG(31) == 0) {
+                    u16 buttons = Message_GetAdvanceButtons(play);
+
+                    if (CHECK_BTN_ALL(buttons, BTN_B) && !msgCtx->textUnskippable) {
+                        sTextboxSkipped = true;
+                        msgCtx->textDrawPos = msgCtx->decodedTextLen;
+                    } else if (CHECK_BTN_ALL(buttons, BTN_A)) {
+                        msgCtx->textDrawPos = msgCtx->decodedTextLen;
+                    }
                 }
+                // END NEW
                 break;
             case MSGMODE_TEXT_AWAIT_INPUT:
                 if (YREG(31) == 0 && Message_ShouldAdvance(play)) {
