@@ -53,6 +53,7 @@
 #include "z_debug.h"
 #include "hob_debug.h"
 #include "hob_reset.h"
+#include "overlays/actors/ovl_Magic_Wind/z_magic_wind.h"
 
 #include "assets/objects/gameplay_keep/gameplay_keep.h"
 #include "assets/objects/object_link_child/object_link_child.h"
@@ -17049,6 +17050,9 @@ static void Player_Action_HobRoomResetCast(Player* this, PlayState* play) {
         case HOB_CAST_CHARGE:
             LinkAnimation_PlayOnceSetSpeed(play, &this->skelAnime, &gPlayerAnim_link_magic_kaze1,
                                            HOB_ROOM_RESET_CAST_SPEED);
+            // Anchor the wind at the cast position even if Link interrupts recovery.
+            Actor_Spawn(&play->actorCtx, play, ACTOR_MAGIC_WIND, this->actor.world.pos.x, this->actor.world.pos.y,
+                        this->actor.world.pos.z, 0, 0, 0, MAGIC_WIND_LINK_RESET);
             this->av2.actionVar2 = HOB_CAST_RELEASE;
             break;
 

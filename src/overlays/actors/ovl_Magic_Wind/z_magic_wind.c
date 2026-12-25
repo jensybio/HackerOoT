@@ -82,6 +82,38 @@ void MagicWind_SetupAction(MagicWind* this, MagicWindFunc actionFunc) {
 }
 
 // The paired cylinders share an animation but have independent world positions.
+// Count from the start of kaze1. The fade overlaps growth and ends with uninterrupted kaze3.
+#define HOB_LINK_WIND_DELAY_FRAMES 30
+#define HOB_LINK_WIND_VISIBLE_FRAMES 42
+#define HOB_LINK_WIND_FADE_FRAMES 30
+
+static void MagicWind_LinkReset(MagicWind* this, PlayState* play) {
+    u32 elapsed = play->gameplayFrames - this->resetStartFrame;
+    u32 remaining;
+
+    if (elapsed < HOB_LINK_WIND_DELAY_FRAMES) {
+        return;
+    }
+    if (elapsed >= HOB_LINK_WIND_DELAY_FRAMES + HOB_LINK_WIND_VISIBLE_FRAMES) {
+        this->windVolume = 0.0f;
+        Actor_Kill(&this->actor);
+        return;
+    }
+
+    remaining = HOB_LINK_WIND_DELAY_FRAMES + HOB_LINK_WIND_VISIBLE_FRAMES - elapsed;
+    SkelCurve_Update(play, &this->skelCurve);
+
+    // One envelope drives the vertex alpha and this instance's sound.
+    if (this->windVolume == 0.0f) {
+        this->windVolume = 1.0f;
+        Audio_PlaySfxGeneral(NA_SE_PL_MAGIC_WIND_NORMAL, &this->actor.projectedPos, 4, &gSfxDefaultFreqAndVolScale,
+                             &this->windVolume, &gSfxDefaultReverb);
+    }
+    if (remaining < HOB_LINK_WIND_FADE_FRAMES) {
+        this->windVolume = (f32)remaining / HOB_LINK_WIND_FADE_FRAMES;
+    }
+}
+
 static void MagicWind_RoomReset(MagicWind* this, PlayState* play) {
     Actor* thisx = &this->actor;
     u32 elapsed = play->gameplayFrames - this->resetStartFrame + 1;
@@ -150,6 +182,15 @@ void MagicWind_Init(Actor* thisx, PlayState* play) {
     if (!SkelCurve_Init(play, &this->skelCurve, &sSkel, &sAnim)) {
         PRINTF(T("Magic_Wind_Actor_ct():コンストラクト失敗\n", "Magic_Wind_Actor_ct(): Construct failed\n"));
     }
+    if (thisx->params == MAGIC_WIND_LINK_RESET) {
+        this->resetStartFrame = play->gameplayFrames;
+        this->windVolume = 0.0f;
+        thisx->flags |= ACTOR_FLAG_DRAW_CULLING_DISABLED;
+        SkelCurve_SetAnim(&this->skelCurve, &sAnim, 0.0f, 60.0f, 0.0f, 1.0f);
+        MagicWind_SetupAction(this, MagicWind_LinkReset);
+        return;
+    }
+
     if (thisx->params == MAGIC_WIND_ROOM_RESET) {
         this->resetAge = 0;
         this->resetHome = thisx->world.pos;
@@ -185,6 +226,13 @@ void MagicWind_Destroy(Actor* thisx, PlayState* play) {
     MagicWind* this = (MagicWind*)thisx;
     if (thisx->params == MAGIC_WIND_COATING) {
         MagicWind_DetachCoating(thisx);
+        return;
+    }
+
+    if (thisx->params == MAGIC_WIND_LINK_RESET) {
+        // Remove both active and queued references before the volume pointer expires.
+        Audio_StopSfxByPosAndId(&thisx->projectedPos, NA_SE_PL_MAGIC_WIND_NORMAL);
+        SkelCurve_Destroy(play, &this->skelCurve);
         return;
     }
 
@@ -252,7 +300,8 @@ void MagicWind_Shrink(MagicWind* this, PlayState* play) {
 void MagicWind_Update(Actor* thisx, PlayState* play) {
     MagicWind* this = (MagicWind*)thisx;
 
-    if ((thisx->params == MAGIC_WIND_ROOM_RESET) || (thisx->params == MAGIC_WIND_COATING)) {
+    if ((thisx->params == MAGIC_WIND_ROOM_RESET) || (thisx->params == MAGIC_WIND_COATING) ||
+        (thisx->params == MAGIC_WIND_LINK_RESET)) {
         this->actionFunc(this, play);
         return;
     }
@@ -294,6 +343,10 @@ s32 MagicWind_OverrideLimbDraw(PlayState* play, SkelCurve* skelCurve, s32 limbIn
 }
 
 static f32 MagicWind_GetResetAlpha(MagicWind* this) {
+    if (this->actor.params == MAGIC_WIND_LINK_RESET) {
+        return this->windVolume;
+    }
+
     if (this->resetAge <= HOB_RESET_TOTAL_FRAMES - HOB_RESET_CYLINDER_FADE_FRAMES) {
         return 1.0f;
     }
@@ -388,6 +441,12 @@ static void MagicWind_DrawRoomReset(MagicWind* this, PlayState* play) {
         limbPointers[i] = &limbCopies[i];
     }
     resetSkelCurve.skeleton = limbPointers;
+
+    if (this->actor.params == MAGIC_WIND_LINK_RESET) {
+        // Keep the vanilla actor matrix. Only blocks need the custom cylinder scale.
+        SkelCurve_Draw(&this->actor, play, &resetSkelCurve, MagicWind_OverrideLimbDraw, NULL, 1, NULL);
+        return;
+    }
 
     MagicWind_DrawResetAt(this, play, &resetSkelCurve, &this->actor.world.pos);
     if (Math_Vec3f_DistXYZ(&this->actor.world.pos, &this->resetHome) > 1.0f) {
@@ -492,11 +551,15 @@ void MagicWind_Draw(Actor* thisx, PlayState* play) {
     GraphicsContext* gfxCtx = play->state.gfxCtx;
     MagicWind* this = (MagicWind*)thisx;
 
+    if ((thisx->params == MAGIC_WIND_LINK_RESET) && (this->windVolume == 0.0f)) {
+        return;
+    }
+
     OPEN_DISPS(gfxCtx, "../z_magic_wind.c", 661);
 
     if (thisx->params == MAGIC_WIND_COATING) {
         MagicWind_DrawCoating(this, play);
-    } else if (thisx->params == MAGIC_WIND_ROOM_RESET) {
+    } else if ((thisx->params == MAGIC_WIND_ROOM_RESET) || (thisx->params == MAGIC_WIND_LINK_RESET)) {
         POLY_XLU_DISP = Gfx_SetupDL(POLY_XLU_DISP, SETUPDL_25);
         MagicWind_DrawRoomReset(this, play);
     } else if (this->actionFunc != MagicWind_WaitForTimer) {

@@ -13,7 +13,8 @@ typedef enum {
     MAGIC_WIND_GROW = 0,
     MAGIC_WIND_SHRINK = 1,
     MAGIC_WIND_ROOM_RESET = 2,
-    MAGIC_WIND_COATING = 3
+    MAGIC_WIND_COATING = 3,
+    MAGIC_WIND_LINK_RESET = 4
 } MagicWindMode;
 
 typedef struct MagicWind {
@@ -26,6 +27,7 @@ typedef struct MagicWind {
     /* 0x0184 */ s16 resetYaw;
     /* 0x0186 */ u8 resetAge;
     /* 0x0188 */ u32 resetStartFrame;
-} MagicWind; // size = 0x018C
+    /* 0x018C */ f32 windVolume;
+} MagicWind; // size = 0x0190
 
 #endif
