@@ -1303,15 +1303,120 @@ void BgIceGeneric_Idle(BgIceGeneric* this, PlayState* play) {
     
 }
 
+static const s8 sGravityProbes[][2] = {
+    { 0, 0 }, { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 1 },
+    { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 },
+};
+
+// During a surgical reset the old collision mesh can mask the socket
+// bottom for an entire step. Look through that mesh, not through the floor.
+static void BgIceGeneric_QueryGravityFloor(BgIceGeneric* this, PlayState* play, Vec3f* pos,
+                                           BgIceGenericSupport* support) {
+    DynaPolyActor* floor;
+    Vec3f ray;
+
+    BgIceGeneric_QuerySupport(this, play, pos, support);
+    if (!support->hasFloor || (support->bgId == BGCHECK_SCENE)) {
+        return;
+    }
+    floor = DynaPoly_GetActor(&play->colCtx, support->bgId);
+    if ((floor != NULL) && (floor->actor.id == ACTOR_BG_ICE_GENERIC) &&
+        (((BgIceGeneric*)floor)->actionFunc == BgIceGeneric_ResetSink)) {
+        ray = *pos;
+        ray.y += 20.0f;
+        support->poly = NULL;
+        support->bgId = BGCHECK_SCENE;
+        support->floorY = BgCheck_EntityRaycastDown6(&play->colCtx, &support->poly, &support->bgId,
+                                                    &floor->actor, &ray, 0.0f);
+        support->hasFloor = support->floorY > BGCHECK_Y_MIN;
+        support->grounded = false;
+    }
+}
+
+// Most idle blocks need only one center ray. Probe inside the perimeter
+// when the center is unsupported. Edge contact alone cannot bridge a socket.
+static s32 BgIceGeneric_HasIdleSupport(BgIceGeneric* this, PlayState* play, BgIceGeneric** carrier) {
+    Vec3f pos = this->dyna.actor.world.pos;
+    Vec3f probe;
+    BgIceGenericSupport sample;
+    DynaPolyActor* floor;
+    BgIceGeneric* lower;
+    f32 top;
+    s32 i;
+
+    *carrier = NULL;
+    for (i = 0; i < (s32)(sizeof(sGravityProbes) / sizeof(sGravityProbes[0])); i++) {
+        probe = pos;
+        probe.x += sGravityProbes[i][0] * (ICE_BLOCK_HALF_WIDTH - 0.1f);
+        probe.z += sGravityProbes[i][1] * (ICE_BLOCK_HALF_WIDTH - 0.1f);
+        BgIceGeneric_QueryGravityFloor(this, play, &probe, &sample);
+        if (!sample.hasFloor) {
+            continue;
+        }
+        floor = (sample.bgId == BGCHECK_SCENE) ? NULL : DynaPoly_GetActor(&play->colCtx, sample.bgId);
+        if ((floor != NULL) && (floor->actor.id == ACTOR_BG_ICE_GENERIC)) {
+            lower = (BgIceGeneric*)floor;
+            top = floor->actor.world.pos.y + lower->height;
+            if ((floor->actor.update == NULL) || (lower->actionFunc == BgIceGeneric_ResetSink) ||
+                !BgIceGeneric_Overlaps(this, lower) || (top < pos.y - 0.01f) || (top > pos.y + 0.01f)) {
+                continue;
+            }
+            if (lower->actionFunc == BgIceGeneric_Fall) {
+                if (lower->lastMotionFrame == play->gameplayFrames) {
+                    *carrier = lower;
+                }
+                continue;
+            }
+            return true;
+        }
+        if ((sample.floorY >= pos.y - 0.01f) &&
+            ((sample.floorY <= pos.y + ICE_BLOCK_GROUND_TOLERANCE) ||
+             ((floor != NULL) && (floor->actor.id == ACTOR_OBJ_SWITCH)))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Resolve the room before any block moves. Only repeat on a support change:
+// a block visited before its base must join the same frame-zero fall.
+static void BgIceGeneric_CheckIdleGravity(PlayState* play) {
+    static u32 lastFrame = (u32)-1;
+    Actor* actor;
+    BgIceGeneric* block;
+    BgIceGeneric* carrier;
+    s32 changed;
+
+    if ((lastFrame == play->gameplayFrames) || HobRoomReset_IsRequested(play) ||
+        (sRewindMode == ICE_REWIND_PLAY)) {
+        return;
+    }
+    lastFrame = play->gameplayFrames;
+
+    do {
+        changed = false;
+        for (actor = play->actorCtx.actorLists[ACTORCAT_PROP].head; actor != NULL; actor = actor->next) {
+            if ((actor->id != ACTOR_BG_ICE_GENERIC) || (actor->room != play->roomCtx.curRoom.num) ||
+                (actor->update == NULL) || (actor->init != NULL)) {
+                continue;
+            }
+            block = (BgIceGeneric*)actor;
+            if ((block->actionFunc == BgIceGeneric_Idle) && !BgIceGeneric_HasIdleSupport(block, play, &carrier)) {
+                BgIceGeneric_StartSeparatedFall(block);
+                block->blockBelow = carrier;
+                block->lastMotionFrame = play->gameplayFrames;
+                changed = true;
+            }
+        }
+    } while (changed);
+}
+
+
 // Sample the center first (material priority on ties), then the perimeter.
 // A wall hit already clipped XZ, so a flush rim must stay outside the probes.
 // Return true if a departing actor obscured the floor. A stale hit must
 // neither stop gravity nor trigger the missing-floor reset.
 static s32 BgIceGeneric_FindLanding(BgIceGeneric* this, PlayState* play, BgIceGenericSupport* best) {
-    static s8 offsets[][2] = {
-        { 0, 0 }, { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 1 },
-        { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 },
-    };
     Vec3f pos = this->dyna.actor.world.pos;
     Vec3f probe;
     BgIceGenericSupport sample;
@@ -1325,11 +1430,11 @@ static s32 BgIceGeneric_FindLanding(BgIceGeneric* this, PlayState* play, BgIceGe
     best->floorY = BGCHECK_Y_MIN;
     best->bgId = BGCHECK_SCENE;
     best->poly = NULL;
-    for (i = 0; i < (s32)(sizeof(offsets) / sizeof(offsets[0])); i++) {
+    for (i = 0; i < (s32)(sizeof(sGravityProbes) / sizeof(sGravityProbes[0])); i++) {
         probe = pos;
-        probe.x += offsets[i][0] * inset;
-        probe.z += offsets[i][1] * inset;
-        BgIceGeneric_QuerySupport(this, play, &probe, &sample);
+        probe.x += sGravityProbes[i][0] * inset;
+        probe.z += sGravityProbes[i][1] * inset;
+        BgIceGeneric_QueryGravityFloor(this, play, &probe, &sample);
         if (sample.hasFloor && (sample.floorY <= pos.y + 0.01f) && (sample.floorY > best->floorY)) {
             if (sample.bgId != BGCHECK_SCENE) {
                 floorActor = DynaPoly_GetActor(&play->colCtx, sample.bgId);
@@ -1635,6 +1740,8 @@ void BgIceGeneric_Update(Actor* thisx, PlayState* play) {
     if (BgIceGeneric_UpdateRewind(this, play)) {
         return;
     }
+
+    BgIceGeneric_CheckIdleGravity(play);
 
     // Trigger puzzle reset for eligible blocks in the current room.
     if (HobRoomReset_IsRequested(play) && (thisx->room == play->roomCtx.curRoom.num) &&
