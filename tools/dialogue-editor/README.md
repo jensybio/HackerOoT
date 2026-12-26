@@ -1,4 +1,4 @@
-# Dialogue Editor 0.5
+# Dialogue Editor 0.6.1
 
 Run from the root of your Hero of Blocks checkout with Python 3.
 
@@ -78,7 +78,11 @@ also warns about the 200-byte decoded buffer including controls and the
 
 ## Edit a message
 
-- Choose an ID. The dropdown lists custom definitions in file order. It skips
+- Choose a range and ID. Empty opens a blank draft. Drafts survive switching
+  ranges but disappear on reload. Copy the generated code before closing.
+  The launcher indexes IDs in extracted/ntsc-1.0/text/message_data.h.
+  Vanilla entries are disabled and can be hidden. Missing index disables new IDs.
+- All Custom Messages includes edited drafts. The dropdown lists custom definitions in file order. It skips
   title-card examples 0x8000/0x9000 and reserved 0xFFFC/0xFFFD.
 - Use the numbered tabs for BOX_BREAK pages. TEXTID links within the same
   hexadecimal block of 16 IDs get message tabs in source order.
@@ -100,7 +104,7 @@ No files are written. Reload to read external updates after copying your edits.
 
 ## Ideas
 
-Add blank messages, show occupied and available IDs, and support moving,
+Support moving,
 renaming and renumbering IDs with reference checks. Keep optional metadata in
 C comments. Explore item icons, custom symbols and colours with
 engine support, timing and reviewed file saving.

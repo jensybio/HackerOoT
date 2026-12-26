@@ -57,6 +57,16 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}":
             return self.send_error(403)
+        if self.path == "/vanilla-ids.json":
+            try:
+                source = (SEGMENTS.parent / "text/message_data.h").read_text(encoding="utf-8")
+            except (OSError, UnicodeError):
+                return self.send_error(404)
+            ids = sorted({int(value, 16) for value in re.findall(
+                r"\bDEFINE_MESSAGE\w*\s*\(\s*(0[xX][\da-fA-F]+)", source)})
+            if not ids:
+                return self.send_error(422)
+            return self.respond(json.dumps(ids).encode(), "application/json")
         if self.path == "/catalog.json":
             return self.respond(catalog(self.server.previews), "application/json")
         if self.path.startswith("/preview/"):

@@ -2,7 +2,7 @@
 <html lang="no">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dialogue Editor 0.5</title>
+<title>Dialogue Editor 0.6.1</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#111719;color:#e5ebe8;font:14px system-ui,sans-serif}
@@ -66,9 +66,15 @@ summary{cursor:pointer;color:#b4d9c6}
 <div><div class="brand">HERO OF BLOCKS</div>
 <h1>Dialogue Editor</h1>
 <small>Custom messages</small></div>
-<span class="badge">Prototype 0.5</span>
+<span class="badge">Prototype 0.6.1</span>
 </header>
-<p id="status">Laster meldinger …</p><div id="app" hidden><label for="picker">Message ID </label><select id="picker"></select><nav id="nav"></nav><nav id="pages"></nav>
+<p id="status">Laster meldinger …</p><div id="app" hidden>
+<div class="toolbar">
+<label for="range">Range</label><select id="range"><option value="">All Custom Messages</option></select>
+<label for="picker">Message ID</label><select id="picker" style="flex:1 1 300px;min-width:0"></select>
+<label><input type="checkbox" id="hideVanilla"> Skjul vanilla</label>
+</div><small id="rangeInfo"></small>
+<nav id="nav"></nav><nav id="pages"></nav>
 <p><label><input id="split" type="checkbox"> Side om side på brede skjermer</label></p>
 <section id="workspace"><div>
 <div class="row pad">
@@ -258,6 +264,97 @@ function chain(m, messages) {
 
 const ed = $("editor");
 let source, messages, current, page, before, group, showAll = false;
+const ranges = [
+    [0x0100, "Navi", "BLUE"],
+    [0x7200, "NPCs I", "BLACK"],
+    [0x7500, "Plaques", "BLUE"],
+    [0x7600, "NPCs II", "BLACK"],
+    [0x7700, "Unassigned", "BLACK"]
+];
+const hexId = n => "0x" + n.toString(16).toUpperCase().padStart(4,"0");
+const entries = new Map(), remembered = new Map();
+let vanillaIds = null;
+const picker = $("picker"), range = $("range");
+
+function entryLabel(m) {
+    const preview = m.state.pages[0].text.replaceAll("\n"," / ").slice(0,68);
+    return (makeCode(m) === m.raw ? "" : "• ") + m.id + " · " +
+        (preview || (m.draft ? "Empty" : "Custom"));
+}
+
+function selectId(id) {
+    let m = entries.get(+id);
+    if (!m) {
+        const preset = ranges.find(([base]) => base === +range.value);
+        if (!preset || !vanillaIds || vanillaIds.has(+id)) return;
+        const template = 'DEFINE_MESSAGE(' + id + ', TEXTBOX_TYPE_' + preset[2] +
+            ', TEXTBOX_POS_VARIABLE,\nMSG(/* MISSING */),\nMSG(\n""\n),\nMSG(/* MISSING */),\nMSG(/* MISSING */)\n)';
+        m = parse(template)[0];
+        m.draft = true;
+        entries.set(+id, m);
+    }
+    load(m);
+}
+
+function listRange() {
+    const key = range.value;
+    const options = [];
+    let free = 0;
+    $("hideVanilla").disabled = !key || !vanillaIds;
+    if (!key) {
+        for (const m of entries.values()) {
+            if (!m.draft || makeCode(m) !== m.raw) options.push(new Option(entryLabel(m), m.id));
+        }
+    } else {
+        for (let n = +key; n < +key + 256; n++) {
+            const m = entries.get(n);
+            if (m && !m.draft) {
+                options.push(new Option(entryLabel(m), m.id));
+                continue;
+            }
+            const occupied = vanillaIds?.has(n);
+            if (occupied && $("hideVanilla").checked) continue;
+            const id = hexId(n);
+            const label = !vanillaIds ? "Uavklart" : occupied ? "Vanilla" : "Empty";
+            const opt = new Option(m ? entryLabel(m) : id + " · " + label, id);
+            opt.disabled = !vanillaIds || occupied;
+            if (!opt.disabled && (!m || makeCode(m) === m.raw)) free++;
+            options.push(opt);
+        }
+    }
+    const selected = options.find(o => !o.disabled && o.value === remembered.get(key)) ||
+        options.find(o => !o.disabled);
+    picker.replaceChildren(...options);
+    $("rangeInfo").textContent = key && vanillaIds ? free + " ledige ID-er" : "";
+    if (!selected) {
+        $("rangeInfo").textContent = "Ingen valgbare ID-er. Velg en annen range.";
+        picker.selectedIndex = -1;
+        return;
+    }
+    selectId(selected.value);
+}
+
+async function initBrowser() {
+    for (const m of messages) entries.set(+m.id,m);
+    try {
+        const response = await fetch("/vanilla-ids.json", {cache:"no-store"});
+        if (response.ok) {
+            const ids = await response.json();
+            if (Array.isArray(ids) && ids.length && ids.every(Number.isInteger)) vanillaIds = new Set(ids);
+        }
+    } catch { /* Existing custom messages remain editable offline. */ }
+    for (const [base,name] of ranges) {
+        const opt = new Option(name + " · " + hexId(base) + "–" + hexId(base+255), base);
+        opt.disabled = !vanillaIds && !messages.some(m => +m.id >= base && +m.id < base+256);
+        range.add(opt);
+    }
+    range.onchange = $("hideVanilla").onchange = listRange;
+    picker.onchange = () => selectId(picker.value);
+    $("status").textContent = messages.length + " meldinger · • lokale endringer og utkast forsvinner ved omlasting." +
+        (vanillaIds ? "" : " Vanilla-ID-er utilgjengelige. Nye ID-er er sperret. Sjekk extracted/ntsc-1.0/text/message_data.h og start.py.");
+    listRange();
+}
+
 function save() {
     current.history.push({state:structuredClone(current.state), page});
     if (current.history.length > 150) current.history.shift();
@@ -266,7 +363,8 @@ function load(m, n = 0) {
     current = m;
     page = n;
     before = null;
-    group = chain(m, messages);
+    group = m.draft ? [m] : chain(m, messages);
+    remembered.set(range.value, m.id);
     showAll = false;
     $("picker").value = m.id;
     ed.value = m.state.pages[n].text;
@@ -761,10 +859,7 @@ function render() {
         ? group.map((m,i) => makeCode(m) + (gaps[i] || "")).join("")
         : makeCode(current);
     $("undo").disabled = !current.history.length;
-    messages.forEach((m,i) => {
-        $("picker").options[i].text = (makeCode(m) === m.raw ? "" : "• ") +
-            m.id + " · " + m.state.pages[0].text.replaceAll("\n"," / ").slice(0,68);
-    });
+    if (picker.value === current.id) picker.selectedOptions[0].text = entryLabel(current);
     $("feedback").textContent = "";
 }
 $("all").onclick = () => { showAll = !showAll; render(); };
@@ -798,11 +893,8 @@ async function init() {
         buildPalette();
         messages = parse(source);
         if (!messages.length) throw Error("Ingen egendefinerte meldinger funnet.");
-        for (const m of messages) $("picker").add(new Option(m.id, m.id));
-        $("picker").onchange = () => load(messages[$("picker").selectedIndex]);
-        $("status").textContent = messages.length + " meldinger · • markerer lokale endringer";
         $("app").hidden = false;
-        load(messages[0]);
+        await initBrowser();
         window.addEventListener("resize", render);
     } catch (e) {
         $("app").hidden = true;
