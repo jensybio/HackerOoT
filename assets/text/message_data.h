@@ -25,6 +25,29 @@ MSG(/* MISSING */)
 
 #endif
 
+DEFINE_MESSAGE(0x0170, TEXTBOX_TYPE_BLUE, TEXTBOX_POS_VARIABLE,
+MSG(/* MISSING */),
+MSG(
+"This is a classic puzzle.\nRead more about it on the plaque\nover there."
+BOX_BREAK
+"Blocks move a single square on\nsnow, but on ice, they slide until \nthey stop on snow or at an \nobstacle."
+BOX_BREAK
+"This romhack has support for\nmodern controls. Use the \nright " COLOR(LIGHTBLUE) "[Control-Pad]" COLOR(DEFAULT) " to move the camera."
+BOX_BREAK
+"Press the right " COLOR(LIGHTBLUE) "[Control-Pad]" COLOR(DEFAULT) " to see the\nenvironment from different \nperspectives."
+BOX_BREAK
+"Use a " COLOR(ADJUSTABLE) "Farore's Nut" COLOR(DEFAULT) " to reset blocks\nif you get stuck."
+BOX_BREAK
+"Because of the magic of " COLOR(PURPLE) "The Great\nFairy" COLOR(DEFAULT) ", you can jump to lower floors\nwithout taking fall damage."
+BOX_BREAK
+"You can climb up again, too!"
+BOX_BREAK
+"Find the switch and put a block\non top of it to solve the puzzle\nand proceed to the next area."
+),
+MSG(/* MISSING */),
+MSG(/* MISSING */)
+)
+
 DEFINE_MESSAGE(0x7200, TEXTBOX_TYPE_BLACK, TEXTBOX_POS_VARIABLE,
 MSG(/* MISSING */)
 ,
@@ -357,6 +380,23 @@ QUICKTEXT_DISABLE
 ,
 MSG(/* MISSING */)
 ,
+MSG(/* MISSING */)
+)
+
+DEFINE_MESSAGE(0x7506, TEXTBOX_TYPE_BLUE, TEXTBOX_POS_VARIABLE,
+MSG(/* MISSING */),
+MSG(
+COLOR(LIGHTBLUE) "Ice Path" COLOR(DEFAULT) "\n" COLOR(LIGHTBLUE) "Pokémon Crystal" COLOR(DEFAULT) " (2000)"
+BOX_BREAK
+"This puzzle was originally designed\nfor the Game Boy. "
+BOX_BREAK
+"Some liberties have been taken\nwhen porting it to three dimensions."
+BOX_BREAK
+"The solutions remain mostly\nthe same."
+BOX_BREAK
+"Game Freak. (2001). \nPokémon " COLOR(LIGHTBLUE) "Crystal" COLOR(DEFAULT) " Version \n[Game Boy Color]. \n" COLOR(RED) "Nintendo." COLOR(DEFAULT)
+),
+MSG(/* MISSING */),
 MSG(/* MISSING */)
 )
 
