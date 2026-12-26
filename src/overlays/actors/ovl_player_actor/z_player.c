@@ -91,14 +91,6 @@ typedef struct BottleDropInfo {
     /* 0x02 */ s16 actorParams;
 } BottleDropInfo; // size = 0x04
 
-typedef struct FallImpactInfo {
-    /* 0x00 */ s8 damage;
-    /* 0x01 */ u8 rumbleStrength;
-    /* 0x02 */ u8 rumbleDuration;
-    /* 0x03 */ u8 rumbleDecreaseRate;
-    /* 0x04 */ u16 sfxId;
-} FallImpactInfo; // size = 0x06
-
 typedef struct SpecialRespawnInfo {
     /* 0x00 */ Vec3f pos;
     /* 0x0C */ s16 yaw;
@@ -10116,75 +10108,17 @@ void Player_Action_80843CEC(Player* this, PlayState* play) {
 #endif
 }
 
-void func_80843E14(Player* this, u16 sfxId) {
-    Player_PlayVoiceSfx(this, sfxId);
-
+static void Player_HobPlayCarriedFallSfx(Player* this) {
     if ((this->heldActor != NULL) && (this->heldActor->id == ACTOR_EN_RU1)) {
         Actor_PlaySfx(this->heldActor, NA_SE_VO_RT_FALL);
     }
 }
 
-static FallImpactInfo D_80854600[] = {
-    { -8, 180, 40, 100, NA_SE_VO_LI_LAND_DAMAGE_S },
-    { -16, 255, 140, 150, NA_SE_VO_LI_LAND_DAMAGE_S },
-};
-
-s32 func_80843E64(PlayState* play, Player* this) {
-    s32 fallDistance;
-
-    if ((sFloorType == FLOOR_TYPE_6) || (sFloorType == FLOOR_TYPE_9)) {
-        fallDistance = 0;
-    } else {
-        fallDistance = this->fallDistance;
-    }
-
+// HoB: dropping between puzzle floors is ordinary traversal at any height.
+static void Player_HobLand(Player* this) {
     Math_StepToF(&this->speedXZ, 0.0f, 1.0f);
-
     this->stateFlags1 &= ~(PLAYER_STATE1_18 | PLAYER_STATE1_19);
-
-    if (fallDistance >= 400) {
-        s32 impactIndex;
-        FallImpactInfo* impactInfo;
-
-        if (this->fallDistance < 800) {
-            impactIndex = 0;
-        } else {
-            impactIndex = 1;
-        }
-
-        impactInfo = &D_80854600[impactIndex];
-
-        if (Player_InflictDamage(play, impactInfo->damage)) {
-            return -1;
-        }
-
-        Player_SetIntangibility(this, 40);
-        Player_RequestQuake(play, 32967, 2, 30);
-        Player_RequestRumble(this, impactInfo->rumbleStrength, impactInfo->rumbleDuration,
-                             impactInfo->rumbleDecreaseRate, 0);
-        Player_PlaySfx(this, NA_SE_PL_BODY_HIT);
-        Player_PlayVoiceSfx(this, impactInfo->sfxId);
-
-        return impactIndex + 1;
-    }
-
-    if (fallDistance > 200) {
-        fallDistance *= 2;
-
-        if (fallDistance > 255) {
-            fallDistance = 255;
-        }
-
-        Player_RequestRumble(this, (u8)fallDistance, (u8)(fallDistance * 0.1f), (u8)fallDistance, 0);
-
-        if (sFloorType == FLOOR_TYPE_6) {
-            Player_PlayVoiceSfx(this, NA_SE_VO_LI_CLIMB_END);
-        }
-    }
-
     Player_PlayLandingSfx(this);
-
-    return 0;
 }
 
 void func_8084409C(PlayState* play, Player* this, f32 speedXZ, f32 velocityY) {
@@ -10238,7 +10172,7 @@ void Player_Action_8084411C(Player* this, PlayState* play) {
                     if ((this->actor.bgCheckFlags & BGCHECKFLAG_WALL) || (this->av2.actionVar2 == 0) ||
                         (this->fallDistance > 0)) {
                         if ((sYDistToFloor > 800.0f) || (this->stateFlags1 & PLAYER_STATE1_2)) {
-                            func_80843E14(this, NA_SE_VO_LI_FALL_S);
+                            Player_HobPlayCarriedFallSfx(this);
                             this->stateFlags1 &= ~PLAYER_STATE1_2;
                         }
 
@@ -10249,7 +10183,7 @@ void Player_Action_8084411C(Player* this, PlayState* play) {
                 } else {
                     if ((this->av2.actionVar2 == -1) && (this->fallDistance > 120.0f) && (sYDistToFloor > 280.0f)) {
                         this->av2.actionVar2 = -2;
-                        func_80843E14(this, NA_SE_VO_LI_FALL_L);
+                        Player_HobPlayCarriedFallSfx(this);
                     }
 
                     if ((this->actor.bgCheckFlags & BGCHECKFLAG_PLAYER_WALL_INTERACT) &&
@@ -10279,8 +10213,7 @@ void Player_Action_8084411C(Player* this, PlayState* play) {
             }
         }
     } else {
-        LinkAnimationHeader* anim = GET_PLAYER_ANIM(PLAYER_ANIMGROUP_landing, this->modelAnimType);
-        s32 sp3C;
+        LinkAnimationHeader* anim = GET_PLAYER_ANIM(PLAYER_ANIMGROUP_short_landing, this->modelAnimType);
 
         if (this->stateFlags2 & PLAYER_STATE2_19) {
             if (Player_CheckHostileLockOn(this)) {
@@ -10293,33 +10226,15 @@ void Player_Action_8084411C(Player* this, PlayState* play) {
         } else if (Player_CheckHostileLockOn(this)) {
             anim = &gPlayerAnim_link_anchor_landingR;
             func_80833C3C(this);
-        } else if (this->fallDistance <= 80) {
-            anim = GET_PLAYER_ANIM(PLAYER_ANIMGROUP_short_landing, this->modelAnimType);
-        } else if ((this->fallDistance < 800) &&
+        } else if ((this->fallDistance > 80) && (this->fallDistance < 800) &&
                    (this->controlStickDirections[this->controlStickDataIndex] == PLAYER_STICK_DIR_FORWARD) &&
                    !(this->stateFlags1 & PLAYER_STATE1_CARRYING_ACTOR)) {
             Player_SetupRoll(this, play);
             return;
         }
 
-        sp3C = func_80843E64(play, this);
-
-        if (sp3C > 0) {
-            func_8083A098(this, GET_PLAYER_ANIM(PLAYER_ANIMGROUP_landing, this->modelAnimType), play);
-            this->skelAnime.endFrame = 8.0f;
-
-            // `func_8083A098` above can choose from a few different "idle" action variants.
-            // However `fallDamageStunTimer` is only processed by `Player_Action_Idle`.
-            // This means it is possible for the stun to not take effect
-            // (for example, by holding Z when landing).
-            if (sp3C == 1) {
-                this->av2.fallDamageStunTimer = 10;
-            } else {
-                this->av2.fallDamageStunTimer = 20;
-            }
-        } else if (sp3C == 0) {
-            func_8083A098(this, anim, play);
-        }
+        Player_HobLand(this);
+        func_8083A098(this, anim, play);
     }
 }
 
@@ -10457,12 +10372,10 @@ void Player_Action_80844AF4(Player* this, PlayState* play) {
             return;
         }
 
-        if (func_80843E64(play, this) >= 0) {
-            this->meleeWeaponAnimation += 2;
-            func_80837948(play, this, this->meleeWeaponAnimation);
-            this->unk_845 = 3;
-            Player_PlayLandingSfx(this);
-        }
+        Player_HobLand(this);
+        this->meleeWeaponAnimation += 2;
+        func_80837948(play, this, this->meleeWeaponAnimation);
+        this->unk_845 = 3;
     }
 }
 

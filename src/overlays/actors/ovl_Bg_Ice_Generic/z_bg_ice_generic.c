@@ -27,7 +27,7 @@
 
 #include "assets/objects/object_ice_objects/object_ice_objects.h"
 
-#define FLAGS ACTOR_FLAG_UPDATE_CULLING_DISABLED
+#define FLAGS (ACTOR_FLAG_UPDATE_CULLING_DISABLED | ACTOR_FLAG_DRAW_CULLING_DISABLED)
 #define ICE_BLOCK_LOW_RAY_HEIGHT 5.0f
 #define ICE_BLOCK_HIGH_RAY_HEIGHT 30.0f
 #define ICE_BLOCK_RAY_OFFSET 50.0f
@@ -874,10 +874,6 @@ static s32 BgIceGeneric_RequestReset(BgIceGeneric* this, PlayState* play) {
     this->resetOrbActive = (gHobResetAesthetics == HOB_RESET_ORB) ||
                            (gHobResetAesthetics == HOB_RESET_ORB_VORTEX) ||
                            (gHobResetAesthetics == HOB_RESET_ORB_COATING);
-    if (this->resetOrbActive) {
-        // The orb can remain visible above a block that is outside the culling volume.
-        thisx->flags |= ACTOR_FLAG_DRAW_CULLING_DISABLED;
-    }
 
     if ((gHobResetAesthetics == HOB_RESET_CYLINDER) || (gHobResetAesthetics == HOB_RESET_ORB_VORTEX)) {
         BgIceGeneric_SpawnResetCylinder(this, play);
@@ -1683,10 +1679,7 @@ void BgIceGeneric_ResetRise(BgIceGeneric* this, PlayState* play) {
         Math_Vec3f_Copy(&this->targetPos, &thisx->home.pos);
         this->actionFunc = BgIceGeneric_Idle;
         thisx->speed = 0.0f;
-        if (this->resetOrbActive) {
-            this->resetOrbActive = false;
-            thisx->flags &= ~ACTOR_FLAG_DRAW_CULLING_DISABLED;
-        }
+        this->resetOrbActive = false;
         BgIceGeneric_RemoveCoating(thisx);
     }
 }
