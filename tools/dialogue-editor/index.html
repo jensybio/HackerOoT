@@ -2,7 +2,7 @@
 <html lang="no">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dialogue Editor 0.6.3</title>
+<title>Dialogue Editor 0.6.4</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#111719;color:#e5ebe8;font:14px system-ui,sans-serif}
@@ -38,13 +38,16 @@ textarea{width:100%;margin:12px 0 7px;resize:vertical;min-height:88px;border-rad
 i{width:12px;height:12px;border-radius:50%;box-shadow:0 0 0 1px #ffffff40}
 hr{border:0;border-top:1px solid #334044;margin:14px 0}
 select{max-width:100%;font-size:13px}
+#saveStatus{font-size:13px;color:#a7dbbf;overflow-wrap:anywhere}
+#saveStatus.error{color:#f6c98a}
+#saveBar{margin:12px 0}
 dialog{background:#192124;color:#e5ebe8;width:min(680px,94vw);padding:20px;border:1px solid #46565a;border-radius:12px}
 dialog::backdrop{background:#060b0dbb}
 #importSource{font:13px/1.5 ui-monospace,monospace;max-height:46vh}
 #importInfo{margin:10px 0 16px;font-size:13px;color:#a7dbbf}
 #importInfo.error{color:#f6c98a}
 #importTarget{margin-left:6px}
-#copy,#applyImport{background:#b4d9c6;color:#12291f;font-weight:600}
+#saveCurrent,#copy,#applyImport{background:#b4d9c6;color:#12291f;font-weight:600}
 pre{margin:0;padding:16px;background:#0d1416;color:#c0e0ce;font:12.5px/1.6 ui-monospace,monospace;overflow:auto}
 #warning{color:#f6c98a;font-size:12px}
 #feedback{color:#a7dbbf;font-size:12px;margin-top:9px}
@@ -76,7 +79,7 @@ summary{cursor:pointer;color:#b4d9c6}
 <div><div class="brand">HERO OF BLOCKS</div>
 <h1>Dialogue Editor</h1>
 <small>Custom messages</small></div>
-<span class="badge">Prototype 0.6.3</span>
+<span class="badge">Prototype 0.6.4</span>
 </header>
 <p id="status">Laster meldinger …</p><div id="app" hidden>
 <div class="toolbar">
@@ -84,6 +87,11 @@ summary{cursor:pointer;color:#b4d9c6}
 <label for="picker">Message ID</label><select id="picker" style="flex:1 1 300px;min-width:0"></select>
 <label><input type="checkbox" id="hideVanilla"> Skjul vanilla</label>
 </div><small id="rangeInfo"></small>
+<div id="saveBar" class="toolbar">
+<button id="saveCurrent" title="⌘S / Ctrl+S">Lagre</button>
+<button id="saveAll">Lagre alle</button>
+<small id="dirtyCount"></small><span role="status" id="saveStatus"></span>
+</div>
 <nav id="nav"></nav><nav id="pages"></nav>
 <div class="toolbar" id="pageTools">
 <small id="pageCount"></small>
@@ -141,10 +149,10 @@ summary{cursor:pointer;color:#b4d9c6}
 <pre id="code" tabindex="0"></pre>
 </section>
 <div id="feedback" aria-live="polite"></div>
-<footer>NTSC 1.0 · 4:3 · Filtrering og gjennomsiktighet er tilnærmet. Endringene lever bare i denne fanen. Kopier koden før du laster siden på nytt eller lukker editoren.</footer>
+<footer>NTSC 1.0 · 4:3 · Filtrering og gjennomsiktighet er tilnærmet. • markerer ulagrede endringer. Lagre før du lukker editoren.</footer>
 </div></main>
 <dialog id="importBox" aria-labelledby="importTitle">
-<div class="row"><strong id="importTitle">Importer én melding</strong><small>Kun lokalt i denne fanen</small></div>
+<div class="row"><strong id="importTitle">Importer én melding</strong><small>Lagre etter import</small></div>
 <textarea id="importSource" rows="12" spellcheck="false" autofocus aria-label="C-kode" placeholder="Lim inn én komplett DEFINE_MESSAGE(…)"></textarea>
 <div id="targetRow" hidden><label for="importTarget">Bruk ID</label><select id="importTarget"></select></div>
 <div id="importInfo" role="status"></div>
@@ -410,10 +418,103 @@ async function initBrowser() {
     }
     range.onchange = $("hideVanilla").onchange = listRange;
     picker.onchange = () => selectId(picker.value);
-    $("status").textContent = messages.length + " meldinger · • lokale endringer og utkast forsvinner ved omlasting." +
-        (vanillaIds ? "" : " Vanilla-ID-er utilgjengelige. Nye ID-er er sperret. Sjekk extracted/ntsc-1.0/text/message_data.h og start.py.");
+    updateStatus();
     listRange();
 }
+
+function updateStatus() {
+    $("status").textContent = messages.length + " meldinger · • ulagrede endringer" +
+        (vanillaIds ? "" : " Vanilla-indeks mangler. Lagring er sperret.");
+}
+
+let saving = false;
+function dirtyMessages() {
+    return [...entries.values()].filter(m => makeCode(m) !== m.raw);
+}
+
+function showSaveState() {
+    const dirty = dirtyMessages();
+    $("saveCurrent").disabled = saving || !vanillaIds || !dirty.includes(current);
+    $("saveAll").disabled = saving || !vanillaIds || !dirty.length;
+    $("dirtyCount").textContent = dirty.length + " ulagret";
+}
+
+function saveNotice(text, error = false) {
+    $("saveStatus").classList.toggle("error",error);
+    $("saveStatus").textContent = text;
+}
+
+async function persist(all) {
+    if (saving || !current || importBox.open) return;
+    if (!vanillaIds) return saveNotice("Vanilla-indeksen mangler. Ingen meldinger lagret.",true);
+    const batch = dirtyMessages().filter(m => all || m === current);
+    if (!batch.length) return saveNotice("Ingen endringer å lagre.");
+    saving = true;
+    showSaveState();
+    saveNotice("Lagrer …");
+    try {
+        const changes = batch.map(m => {
+            const code = makeCode(m);
+            const [check] = parse(code,true);
+            if (!check || check.locked || +check.id !== +m.id || vanillaIds.has(+m.id))
+                throw Error(m.id + " kan ikke lagres. Kontroller ID og kontrollkoder.");
+            for (const [i,p] of check.state.pages.entries()) {
+                const label = m.id + " · side " + (i+1);
+                if (!p.text.trim()) throw Error(label + " er tom. Fyll ut eller fjern siden.");
+                if (p.overhead + units(p.text).length > 200) throw Error(label + " overstiger 200 byte.");
+            }
+            return {id:m.id,code,new:Boolean(m.draft)};
+        });
+        const response = await fetch("/save", {
+            method:"POST", headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({source,changes})
+        });
+        const result = await response.text();
+        if (!response.ok) throw Error(response.headers.get("Content-Type")?.startsWith("text/plain")
+            ? result : "Kontroller at start.py er startet på nytt og at versjonen er 0.6.4.");
+        // Refresh offsets and baselines from disk. Keep other drafts, undo stacks
+        // and any edits made while the server was writing the snapshot.
+        const disk = parse(result);
+        const savedIds = new Set(batch.map(m => +m.id));
+        source = result;
+        messages = disk.map(file => {
+            const m = entries.get(+file.id);
+            m.start = file.start;
+            if (savedIds.has(+m.id)) {
+                Object.assign(m,{raw:file.raw, original:file.original, sound:file.sound, draft:false});
+                if (makeCode(m).replaceAll("\r\n","\n") === file.raw.replaceAll("\r\n","\n"))
+                    m.state = file.state;
+            }
+            return m;
+        });
+        const selected = current, selectedPage = page;
+        const focus = document.activeElement === ed ? [ed.selectionStart,ed.selectionEnd] : null;
+        updateStatus();
+        listRange();
+        if (selected === current && selectedPage) load(selected,selectedPage);
+        if (focus) ed.setSelectionRange(...focus);
+        saveNotice(batch.length === 1 ? batch[0].id+" lagret." : batch.length+" meldinger lagret.");
+    } catch (error) {
+        saveNotice("Lagring feilet. " + error.message,true);
+    } finally {
+        saving = false;
+        showSaveState();
+    }
+}
+$("saveCurrent").onclick = () => persist(false);
+$("saveAll").onclick = () => persist(true);
+window.addEventListener("keydown", e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        if (!e.repeat) persist(false);
+    }
+});
+window.addEventListener("beforeunload", e => {
+    if (saving || dirtyMessages().length) {
+        e.preventDefault();
+        e.returnValue = "";
+    }
+});
 
 function save(m = current, selected = page) {
     m.history.push({state:structuredClone(m.state), page:selected});
@@ -918,6 +1019,8 @@ function drawPreview(d,last) {
 $("placement").onchange = $("zoom").onchange = render;
 
 function render() {
+    showSaveState();
+    if (!saving) saveNotice("");
     syncPreview();
     const d = current.state.pages[page];
     const last = page === current.state.pages.length-1 && !current.next;
@@ -975,7 +1078,7 @@ function checkImport(choose = false) {
     info.classList.toggle("error",false);
     const raw = importSource.value.trim();
     if (!raw) {
-        info.textContent = "Koden blir et utkast. Kildefilen forblir uendret.";
+        info.textContent = "Import gir et utkast. Bruk Lagre for å skrive til fil.";
         return;
     }
     try {

@@ -1,4 +1,4 @@
-# Dialogue Editor 0.6.3
+# Dialogue Editor 0.6.4
 
 Run from the root of your Hero of Blocks checkout with Python 3.
 
@@ -79,9 +79,9 @@ also warns about the 200-byte decoded buffer including controls and the
 ## Edit a message
 
 - Choose a range and ID. Empty opens a blank draft. Drafts survive switching
-  ranges but disappear on reload. Copy the generated code before closing.
+  ranges but disappear on reload. Save or copy the generated code before closing.
   The launcher indexes IDs in extracted/ntsc-1.0/text/message_data.h.
-  Vanilla entries are disabled and can be hidden. Missing index disables new IDs.
+  Vanilla entries are disabled and can be hidden. Missing index disables new IDs and saving.
 - All Custom Messages includes edited drafts. The dropdown lists custom definitions in file order. It skips
   title-card examples 0x8000/0x9000 and reserved 0xFFFC/0xFFFD.
 - **Legg til side** inserts a page after the current one. **Fjern side**
@@ -93,10 +93,10 @@ also warns about the 200-byte decoded buffer including controls and the
   hexadecimal block of 16 IDs get message tabs in source order.
 - Select text and click a colour. Enter adds a line break. Sound cues can be added, changed or removed. Preview metrics are approximate.
 - A dot marks changes. Undo and reset apply to the selected message across
-  all pages. All changes remain in memory until reload or close.
+  all pages. Reset restores the most recently saved version.
 - **Kopier kode** copies the entire selected definition. **Vis kjeden** lets
   you copy a linked group if only whitespace separates its definitions.
-  Replace just the matching source in your local header. Check
+  Check
   `git --no-pager diff -- assets/text/message_data.h` before building.
 
 ## Import one message
@@ -110,7 +110,24 @@ vanilla index and a free ID in a configured range.
 **Importer** updates the local draft and preview. Confirm before replacing
 unsaved edits. **Angre** restores the previous draft for the destination.
 The editor checks supported message syntax, not whether every SFX name
-or linked message exists in your build. No source file is written.
+or linked message exists in your build. Import alone leaves the file untouched.
+
+## Saving
+
+Restart start.py after upgrading. **Lagre** (Cmd+S or Ctrl+S) writes the
+selected message. **Lagre alle** writes all changed messages together.
+Empty pages and invalid definitions block the entire batch. Untouched
+blank slots are ignored. The editor asks before leaving with unsaved edits
+when the browser permits it.
+
+The local server validates IDs against the extracted NTSC 1.0 header and
+replaces assets/text/message_data.h atomically. Save pending VS Code edits
+before opening the editor. If the file on disk has changed, copy your
+unsaved definitions, reload and reconcile them with the updated file.
+A successful save makes no Git commit.
+
+Run the file handling tests from the project root with
+`python3 -m unittest discover -s tools/dialogue-editor`.
 
 ## Scope
 
@@ -118,11 +135,11 @@ The parser targets the second MSG slot in the project's four-slot definitions.
 It retains the original source and patches selected header fields, string literals and the
 sound cue. Unknown message controls make a definition read-only. This is a
 source editor, not a C preprocessor. Check the preview against the game.
-No files are written. Reload to read external updates after copying your edits.
+Reload to read external updates after copying your edits.
 
 ## Ideas
 
 Support moving,
 renaming and renumbering IDs with reference checks. Keep optional metadata in
 C comments. Explore item icons, custom symbols and colours with
-engine support, timing and reviewed file saving.
+engine support, timing.

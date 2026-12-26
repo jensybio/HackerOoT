@@ -1,7 +1,8 @@
-"""Serve only the editor and its message header on loopback."""
+"""Serve the editor and save custom messages on loopback."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from sfx_preview import preview_files
+from message_store import Conflict, write_messages
 import webbrowser
 import json
 import re
@@ -54,6 +55,27 @@ def catalog(previews):
 
 
 class Handler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        host = f"127.0.0.1:{self.server.server_port}"
+        if (self.path != "/save" or self.headers.get("Host") != host or
+                self.headers.get("Origin") != "http://" + host or
+                self.headers.get_content_type() != "application/json"):
+            return self.send_error(403)
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size <= 4 * 1024 * 1024:
+                return self.send_error(413)
+            data = json.loads(self.rfile.read(size))
+            result = write_messages(HEADER, SEGMENTS.parent / "text/message_data.h", data)
+        except Conflict:
+            return self.respond("Filen er endret utenfor editoren. Kopier utkast før omlasting.".encode(),
+                                "text/plain", 409)
+        except OSError:
+            return self.respond("Sjekk filtilgang og ekstrahert vanilla-fil.".encode(), "text/plain", 500)
+        except (ValueError, StopIteration, KeyError, TypeError):
+            return self.respond("Kontroller ID, tekst, kontrollkoder og tomme sider.".encode(), "text/plain", 400)
+        self.respond(result.encode(), "text/plain")
+
     def do_GET(self):
         if self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}":
             return self.send_error(403)
@@ -87,8 +109,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(404)
         self.respond(body, mime)
 
-    def respond(self, body, mime):
-        self.send_response(200)
+    def respond(self, body, mime, status=200):
+        self.send_response(status)
         self.send_header("Content-Type", mime + ("; charset=utf-8" if mime.startswith("text") else ""))
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))
