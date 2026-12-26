@@ -1,4 +1,4 @@
-# Dialogue Editor 0.6.2
+# Dialogue Editor 0.6.3
 
 Run from the root of your Hero of Blocks checkout with Python 3.
 
@@ -98,6 +98,19 @@ also warns about the 200-byte decoded buffer including controls and the
   you copy a linked group if only whitespace separates its definitions.
   Replace just the matching source in your local header. Check
   `git --no-pager diff -- assets/text/message_data.h` before building.
+
+## Import one message
+
+Choose **Lim inn kode** and paste a complete DEFINE_MESSAGE with four MSG
+slots. Only the second slot can contain dialogue. If IDs differ, choose
+the selected editor ID or the pasted ID. Only the definition ID changes.
+TEXTID references remain intact. New destinations require an available
+vanilla index and a free ID in a configured range.
+
+**Importer** updates the local draft and preview. Confirm before replacing
+unsaved edits. **Angre** restores the previous draft for the destination.
+The editor checks supported message syntax, not whether every SFX name
+or linked message exists in your build. No source file is written.
 
 ## Scope
 

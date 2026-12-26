@@ -2,7 +2,7 @@
 <html lang="no">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dialogue Editor 0.6.2</title>
+<title>Dialogue Editor 0.6.3</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#111719;color:#e5ebe8;font:14px system-ui,sans-serif}
@@ -38,7 +38,13 @@ textarea{width:100%;margin:12px 0 7px;resize:vertical;min-height:88px;border-rad
 i{width:12px;height:12px;border-radius:50%;box-shadow:0 0 0 1px #ffffff40}
 hr{border:0;border-top:1px solid #334044;margin:14px 0}
 select{max-width:100%;font-size:13px}
-#copy{background:#b4d9c6;color:#12291f;font-weight:600}
+dialog{background:#192124;color:#e5ebe8;width:min(680px,94vw);padding:20px;border:1px solid #46565a;border-radius:12px}
+dialog::backdrop{background:#060b0dbb}
+#importSource{font:13px/1.5 ui-monospace,monospace;max-height:46vh}
+#importInfo{margin:10px 0 16px;font-size:13px;color:#a7dbbf}
+#importInfo.error{color:#f6c98a}
+#importTarget{margin-left:6px}
+#copy,#applyImport{background:#b4d9c6;color:#12291f;font-weight:600}
 pre{margin:0;padding:16px;background:#0d1416;color:#c0e0ce;font:12.5px/1.6 ui-monospace,monospace;overflow:auto}
 #warning{color:#f6c98a;font-size:12px}
 #feedback{color:#a7dbbf;font-size:12px;margin-top:9px}
@@ -70,7 +76,7 @@ summary{cursor:pointer;color:#b4d9c6}
 <div><div class="brand">HERO OF BLOCKS</div>
 <h1>Dialogue Editor</h1>
 <small>Custom messages</small></div>
-<span class="badge">Prototype 0.6.2</span>
+<span class="badge">Prototype 0.6.3</span>
 </header>
 <p id="status">Laster meldinger …</p><div id="app" hidden>
 <div class="toolbar">
@@ -130,13 +136,20 @@ summary{cursor:pointer;color:#b4d9c6}
 <section>
 <div class="row pad">
 <div><strong>C-kode <span style="color:#8bd5ac">●</span></strong><br><small>assets/text/message_data.h</small></div>
-<div class="toolbar"><button id="all">Vis kjeden</button><button id="copy">Kopier kode</button></div>
+<div class="toolbar"><button id="all">Vis kjeden</button><button id="paste">Lim inn kode</button><button id="copy">Kopier kode</button></div>
 </div>
 <pre id="code" tabindex="0"></pre>
 </section>
 <div id="feedback" aria-live="polite"></div>
 <footer>NTSC 1.0 · 4:3 · Filtrering og gjennomsiktighet er tilnærmet. Endringene lever bare i denne fanen. Kopier koden før du laster siden på nytt eller lukker editoren.</footer>
 </div></main>
+<dialog id="importBox" aria-labelledby="importTitle">
+<div class="row"><strong id="importTitle">Importer én melding</strong><small>Kun lokalt i denne fanen</small></div>
+<textarea id="importSource" rows="12" spellcheck="false" autofocus aria-label="C-kode" placeholder="Lim inn én komplett DEFINE_MESSAGE(…)"></textarea>
+<div id="targetRow" hidden><label for="importTarget">Bruk ID</label><select id="importTarget"></select></div>
+<div id="importInfo" role="status"></div>
+<div class="row"><button id="cancelImport">Avbryt</button><button id="applyImport" disabled>Importer</button></div>
+</dialog>
 <script>
 const $ = id => document.getElementById(id);
 const palette = {
@@ -150,9 +163,9 @@ const palette = {
     BLACK: ["Svart", "#000000"]
 };
 // Token offsets refer to the unmodified source, including comments and whitespace.
-function parse(source) {
+function parse(source, importing = false) {
     const tokens = [...source.matchAll(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\.|[^"\\])*"|\w+|[^\s]/g)]
-        .filter(m => !m[0].startsWith("/"));
+        .filter(m => !m[0].startsWith("//") && !m[0].startsWith("/*"));
     const word = i => tokens[i]?.[0];
     const end = i => tokens[i].index + word(i).length;
     function close(i) {
@@ -161,12 +174,33 @@ function parse(source) {
             if (word(i) === "(") depth++;
             if (word(i) === ")" && --depth === 0) return i;
         }
-        throw Error("Ufullstendig makro i message_data.h");
+        throw Error("Ufullstendig makro. Sjekk avsluttende parenteser.");
+    }
+    if (importing) {
+        if (word(0) !== "DEFINE_MESSAGE" || word(1) !== "(" || close(1) !== tokens.length-1)
+            throw Error("Lim inn nøyaktig én komplett DEFINE_MESSAGE uten ekstra kode.");
+        if (!/^0x[\da-f]{4}$/i.test(word(2)) || [3,5,7].some(i => word(i) !== ","))
+            throw Error("Kontroller komma og ID-formatet (f.eks. 0x0170).");
+        if (!types.some(t => "TEXTBOX_TYPE_"+t === word(4)) ||
+            !positions.some(t => "TEXTBOX_POS_"+t === word(6)))
+            throw Error("Ukjent tekstbokstype eller posisjon.");
+        let at = 8;
+        for (let slot = 0; slot < 4; slot++) {
+            if (word(at) !== "MSG" || word(at+1) !== "(")
+                throw Error("Forventet fire MSG-felt med engelsk tekst i felt 2.");
+            const stop = close(at+1);
+            if (slot !== 1 && stop !== at+2)
+                throw Error("Import støtter foreløpig bare tekst i det andre MSG-feltet.");
+            at = stop+1;
+            if (slot < 3 && word(at++) !== ",") throw Error("Mangler komma mellom MSG-feltene.");
+        }
+        if (at !== tokens.length-1) throw Error("Uventet kode etter siste MSG-felt.");
     }
     const result = [];
     for (let i = 0; i < tokens.length; i++) {
         if (word(i) !== "DEFINE_MESSAGE" || word(i+1) !== "(") continue;
         const start = tokens[i].index, stop = close(i+1);
+        const idOffset = tokens[i+2].index-start;
         const id = word(i+2), type = word(i+4), position = word(i+6);
         const fields = [tokens[i+4].index-start,tokens[i+6].index-start];
         let msg = i+8;
@@ -224,8 +258,8 @@ function parse(source) {
         }
         locked ||= pages.some(p => !p.literals.length);
         const layout = {raw, fields, type, position, sound, breaks, bodyStart, bodyEnd};
-        const original = {type, position, pages, cue:sound?.arg || "", layout};
-        result.push({fields, id, start, raw, type, position, next, sound, locked, original,
+        const original = {type, position, pages, next, cue:sound?.arg || "", layout};
+        result.push({fields, id, idOffset, start, raw, type, position, get next() { return this.state.next; }, sound, locked, original,
                      state:structuredClone(original), history:[]});
     }
     return result;
@@ -303,10 +337,10 @@ function entryLabel(m) {
         (preview || (m.draft ? "Empty" : "Custom"));
 }
 
-function selectId(id) {
+function entryFor(id) {
     let m = entries.get(+id);
     if (!m) {
-        const preset = ranges.find(([base]) => base === +range.value);
+        const preset = ranges.find(([base]) => base === (+id & 0xFF00));
         if (!preset || !vanillaIds || vanillaIds.has(+id)) return;
         const template = 'DEFINE_MESSAGE(' + id + ', TEXTBOX_TYPE_' + preset[2] +
             ', TEXTBOX_POS_VARIABLE,\nMSG(/* MISSING */),\nMSG(\n""\n),\nMSG(/* MISSING */),\nMSG(/* MISSING */)\n)';
@@ -314,7 +348,12 @@ function selectId(id) {
         m.draft = true;
         entries.set(+id, m);
     }
-    load(m);
+    return m;
+}
+
+function selectId(id) {
+    const m = entryFor(id);
+    if (m) load(m);
 }
 
 function listRange() {
@@ -376,9 +415,9 @@ async function initBrowser() {
     listRange();
 }
 
-function save() {
-    current.history.push({state:structuredClone(current.state), page});
-    if (current.history.length > 150) current.history.shift();
+function save(m = current, selected = page) {
+    m.history.push({state:structuredClone(m.state), page:selected});
+    if (m.history.length > 150) m.history.shift();
 }
 function load(m, n = 0) {
     current = m;
@@ -928,6 +967,87 @@ function render() {
     $("feedback").textContent = "";
 }
 $("all").onclick = () => { showAll = !showAll; render(); };
+const importBox = $("importBox"), importSource = $("importSource"), target = $("importTarget");
+function checkImport(choose = false) {
+    const info = $("importInfo");
+    $("applyImport").disabled = true;
+    if (choose) $("targetRow").hidden = true;
+    info.classList.toggle("error",false);
+    const raw = importSource.value.trim();
+    if (!raw) {
+        info.textContent = "Koden blir et utkast. Kildefilen forblir uendret.";
+        return;
+    }
+    try {
+        const [incoming] = parse(raw,true);
+        if (!incoming) throw Error("Denne ID-en er reservert.");
+        if (incoming.locked || incoming.raw !== raw)
+            throw Error("Kontroller tekst, farger og kontrollkoder. Bare én SFX per melding støttes.");
+        if (incoming.next && !/^0x[\da-f]{4}$/i.test(incoming.next))
+            throw Error("TEXTID krever en ID som 0x7601.");
+        if (incoming.sound && !/^(?:NA_SE_[A-Z0-9_]+|0x[\da-fA-F]{4})$/.test(incoming.sound.arg))
+            throw Error("Ugyldig SFX. Bruk et lydnavn eller en heksadesimal ID.");
+        if (incoming.state.pages.some(p => units(p.text).length > 200))
+            throw Error("En side har over 200 tegn. Del teksten med BOX_BREAK.");
+        const same = +incoming.id === +current.id;
+        if (choose && !same) {
+            target.replaceChildren(new Option("Velg mål …",""),
+                new Option(current.id+" · valgt i editoren",current.id),
+                new Option(incoming.id+" · fra koden",incoming.id));
+            target.value = "";
+            $("targetRow").hidden = false;
+        }
+        if (!same && !target.value) {
+            info.textContent = "ID-ene er ulike. Velg hvilken melding du vil importere til.";
+            return;
+        }
+        const id = same ? current.id : target.value;
+        const existing = entries.get(+id);
+        if (existing?.locked) throw Error("Meldingen er skrivebeskyttet.");
+        if (!existing) {
+            if (!vanillaIds) throw Error("Mangler vanilla-indeksen. Kan ikke bekrefte at ID-en er ledig.");
+            if (vanillaIds.has(+id)) throw Error("ID-en brukes av vanilla. Velg en ledig ID.");
+            if (!ranges.some(([base]) => base === (+id & 0xFF00)))
+                throw Error("ID-en ligger utenfor editorens områder.");
+        }
+        const dest = existing?.id ?? hexId(+id);
+        // Patch just the header token. Repeated IDs in text and TEXTID are independent.
+        const code = raw.slice(0,incoming.idOffset) + dest + raw.slice(incoming.idOffset+incoming.id.length);
+        const changed = existing && makeCode(existing) !== existing.raw;
+        info.textContent = dest+" · "+incoming.state.pages.length+" side(r)"+
+            (changed ? " · Har ulagrede endringer." : existing && !existing.draft ? " · Erstatter lokal versjon." : " · Nytt utkast.");
+        $("applyImport").disabled = false;
+        return {id:dest, state:parse(code,true)[0].state, changed};
+    } catch (e) {
+        info.classList.toggle("error",true);
+        info.textContent = e instanceof SyntaxError || e instanceof TypeError ?
+            "Kontroller anførselstegn, parenteser og linjeskift i koden." : e.message;
+    }
+}
+$("paste").onclick = () => {
+    importSource.value = "";
+    checkImport(true);
+    importBox.showModal();
+    importSource.focus();
+};
+$("cancelImport").onclick = () => importBox.close();
+importSource.oninput = () => checkImport(true);
+target.onchange = () => checkImport();
+$("applyImport").onclick = () => {
+    const data = checkImport();
+    if (!data) return;
+    if (data.changed && !confirm("Erstatte ulagrede endringer i "+data.id+"? Du kan angre importen.")) return;
+    const m = entryFor(data.id);
+    save(m, m === current ? page : 0);
+    m.state = data.state;
+    if (range.value && +range.value !== (+m.id & 0xFF00))
+        range.value = ranges.some(([base]) => base === (+m.id & 0xFF00)) ? String(+m.id & 0xFF00) : "";
+    remembered.set(range.value,m.id);
+    importBox.close();
+    listRange();
+    ed.focus();
+    $("feedback").textContent = m.id+" importert lokalt. Bruk Angre for å hente tilbake forrige versjon.";
+};
 $("copy").onclick = async () => {
     let ok = false;
     try {
