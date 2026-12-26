@@ -2,7 +2,7 @@
 <html lang="no">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dialogue Editor 0.6.1</title>
+<title>Dialogue Editor 0.6.2</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#111719;color:#e5ebe8;font:14px system-ui,sans-serif}
@@ -21,6 +21,10 @@ button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:2px solid #8ccfbd}
 button.active{background:#314b43;border-color:#78af98;color:#c6f4df}
 nav{margin-top:18px}
+#pageTools{margin-top:12px}
+#pageTools button{font-size:13px}
+#naviNote:not([hidden]){display:block;margin:10px 0;padding:9px 12px;border-left:3px solid #78af98;background:#152b29;color:#bce5d6}
+#naviNote[data-extra="true"]:not([hidden]){border-color:#edb769;background:#35291d;color:#ffdb9c}
 nav button{flex:1;font:13px monospace}
 nav span{display:block;font:11px system-ui;margin-top:3px;opacity:.8}
 .stage{position:relative;min-height:196px;overflow:auto;max-height:70vh;background:linear-gradient(120deg,transparent 15%,#a7eeff0b 15% 23%,transparent 23% 68%,#a7eeff0a 68% 80%,transparent 80%),radial-gradient(ellipse at 50% 95%,#547d92,#274657 50%,#162b36)}
@@ -66,7 +70,7 @@ summary{cursor:pointer;color:#b4d9c6}
 <div><div class="brand">HERO OF BLOCKS</div>
 <h1>Dialogue Editor</h1>
 <small>Custom messages</small></div>
-<span class="badge">Prototype 0.6.1</span>
+<span class="badge">Prototype 0.6.2</span>
 </header>
 <p id="status">Laster meldinger …</p><div id="app" hidden>
 <div class="toolbar">
@@ -75,6 +79,11 @@ summary{cursor:pointer;color:#b4d9c6}
 <label><input type="checkbox" id="hideVanilla"> Skjul vanilla</label>
 </div><small id="rangeInfo"></small>
 <nav id="nav"></nav><nav id="pages"></nav>
+<div class="toolbar" id="pageTools">
+<small id="pageCount"></small>
+<button id="addPage">+ Legg til side</button>
+<button id="removePage">− Fjern side</button>
+</div>
 <p><label><input id="split" type="checkbox"> Side om side på brede skjermer</label></p>
 <section id="workspace"><div>
 <div class="row pad">
@@ -113,6 +122,7 @@ summary{cursor:pointer;color:#b4d9c6}
 <select id="sound"></select>
 <button id="play" type="button" disabled>▶ Spill av</button>
 </div>
+<small id="naviNote" role="status" hidden></small>
 <small id="playStatus" role="status"></small>
 <div class="row" style="margin-top:12px"><small id="type"></small><small id="next"></small></div>
 </div>
@@ -173,9 +183,14 @@ function parse(source) {
         if (!locked) msg = close(msg+1)+2;
         if (word(msg) !== "MSG" || word(msg+1) !== "(") locked = true;
         const limit = locked ? msg : close(msg+1);
+        // Keep the terminal TEXTID outside the editable page spans.
+        const breaks = [];
+        const bodyStart = end(msg+1)-start;
+        let bodyEnd = tokens[limit].index-start;
         for (let j = msg+2; j < limit; j++) {
             const t = word(j), p = pages.at(-1);
             if (t === "BOX_BREAK") {
+                breaks.push({start:tokens[j].index-start, end:end(j)-start});
                 addPage();
                 color = "DEFAULT";
             } else if (t.startsWith('"')) {
@@ -194,7 +209,11 @@ function parse(source) {
                 const arg = word(j+2);
                 p.overhead += t === "SFX" ? 3 : 2;
                 if (t === "COLOR" && Object.hasOwn(palette,arg)) color = arg;
-                else if (t === "TEXTID") next = arg;
+                else if (t === "TEXTID") {
+                    next = arg;
+                    bodyEnd = tokens[j].index-start;
+                    if (j+4 !== limit) locked = true;
+                }
                 else if (t === "SFX" && !sound) {
                     sound = {start:tokens[j].index-start, end:end(j+3)-start,
                              argStart:tokens[j+2].index-start, argEnd:end(j+2)-start, arg};
@@ -204,7 +223,8 @@ function parse(source) {
             else locked = true;
         }
         locked ||= pages.some(p => !p.literals.length);
-        const original = {type, position, pages, cue:sound?.arg || ""};
+        const layout = {raw, fields, type, position, sound, breaks, bodyStart, bodyEnd};
+        const original = {type, position, pages, cue:sound?.arg || "", layout};
         result.push({fields, id, start, raw, type, position, next, sound, locked, original,
                      state:structuredClone(original), history:[]});
     }
@@ -214,9 +234,10 @@ function parse(source) {
 // Each character keeps its original C literal. Only replace edited spans.
 function makeCode(m) {
     if (m.locked) return m.raw;
+    const layout = m.state.layout;
     const edits = [];
     for (const [i,key] of ["type","position"].entries()) {
-        if (m.state[key] !== m[key]) edits.push([m.fields[i],m.fields[i]+m[key].length,m.state[key]]);
+        if (m.state[key] !== layout[key]) edits.push([layout.fields[i],layout.fields[i]+layout[key].length,m.state[key]]);
     }
     for (const p of m.state.pages) {
         let offset = 0;
@@ -234,18 +255,18 @@ function makeCode(m) {
             if (active !== lit.color) parts.push("COLOR(" + lit.color + ")");
             if (p.text.slice(first, offset) === lit.value && p.colors.slice(first, offset).every(c => c === lit.color)) return;
             const replacement = parts.join(" ") || '""';
-            if (replacement !== m.raw.slice(lit.start, lit.end))
+            if (replacement !== layout.raw.slice(lit.start, lit.end))
                 edits.push([lit.start, lit.end, replacement]);
         });
     }
-    const s = m.sound;
+    const s = layout.sound;
     if (s && s.arg !== m.state.cue)
         edits.push(m.state.cue ? [s.argStart, s.argEnd, m.state.cue] : [s.start, s.end, ""]);
     if (!s && m.state.cue) {
         const pos=m.state.pages[0].literals[0].start;
         edits.push([pos,pos,"SFX("+m.state.cue+") "]);
     }
-    let text = m.raw;
+    let text = layout.raw;
     for (const [a,b,value] of edits.sort((x,y) => y[0]-x[0]))
         text = text.slice(0,a) + value + text.slice(b);
     return text;
@@ -638,10 +659,45 @@ $("sound").onchange = () => {
     current.state.cue = $("sound").value;
     render();
 };
+// Reparse before and after a structural edit so literal offsets, colours and
+// control codes stay aligned. Undo snapshots include the matching layout.
+function changePage(remove) {
+    if (current.locked || (remove && current.state.pages.length === 1)) return;
+    const raw = makeCode(current);
+    const parsed = parse(raw)[0];
+    if (!parsed || parsed.locked) return;
+    const {breaks,bodyStart,bodyEnd,sound} = parsed.state.layout;
+    const prev = breaks[page-1], next = breaks[page];
+    let updated, target, restoreCue = false;
+    if (remove) {
+        const a = next ? (prev?.end ?? bodyStart) : prev.start;
+        const b = next ? next.end : bodyEnd;
+        restoreCue = sound && sound.start >= a && sound.start < b;
+        const separator = /\w/.test(raw[a-1]) && /\w/.test(raw[b]) ? "\n" : "";
+        updated = raw.slice(0,a) + separator + raw.slice(b);
+        target = Math.min(page, parsed.state.pages.length - 2);
+    } else {
+        const at = next?.start ?? bodyEnd;
+        const indent = raw.slice(0,at).match(/[ \t]*$/)[0];
+        const prefix = raw.slice(0,at);
+        updated = prefix + (/\n[ \t]*$/.test(prefix) ? "" : "\n") +
+            'BOX_BREAK\n' + indent + '""\n' + indent + raw.slice(at);
+        target = page+1;
+    }
+    const result = parse(updated)[0];
+    if (!result || result.locked || result.next !== current.next) return;
+    if (restoreCue) result.state.cue = sound.arg;
+    save();
+    current.state = result.state;
+    load(current,target);
+    ed.focus();
+}
+$("addPage").onclick = () => changePage(false);
+$("removePage").onclick = () => changePage(true);
 $("reset").onclick = () => {
     save();
     current.state = structuredClone(current.original);
-    load(current, page);
+    load(current, Math.min(page,current.state.pages.length-1));
 };
 $("undo").onclick = () => {
     const prev = current.history.pop();
@@ -858,6 +914,15 @@ function render() {
     $("code").textContent = showAll
         ? group.map((m,i) => makeCode(m) + (gaps[i] || "")).join("")
         : makeCode(current);
+    $("pageCount").textContent = "Side " + (page+1) + " av " + current.state.pages.length;
+    $("addPage").disabled = current.locked;
+    $("removePage").disabled = current.locked || current.state.pages.length === 1;
+    const note = $("naviNote");
+    note.hidden = (+current.id < 0x0100 || +current.id > 0x01FF);
+    note.dataset.extra = String(Boolean(current.state.cue));
+    note.textContent = note.hidden ? "" : current.state.cue
+        ? "Obs! Valgt SFX spilles i tillegg til Navis automatiske «Listen!» ved dialogstart."
+        : "Navi spiller automatisk «Listen!» ved dialogstart. Ekstra SFX er normalt unødvendig.";
     $("undo").disabled = !current.history.length;
     if (picker.value === current.id) picker.selectedOptions[0].text = entryLabel(current);
     $("feedback").textContent = "";

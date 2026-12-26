@@ -1,4 +1,4 @@
-# Dialogue Editor 0.6.1
+# Dialogue Editor 0.6.2
 
 Run from the root of your Hero of Blocks checkout with Python 3.
 
@@ -84,6 +84,11 @@ also warns about the 200-byte decoded buffer including controls and the
   Vanilla entries are disabled and can be hidden. Missing index disables new IDs.
 - All Custom Messages includes edited drafts. The dropdown lists custom definitions in file order. It skips
   title-card examples 0x8000/0x9000 and reserved 0xFFFC/0xFFFD.
+- **Legg til side** inserts a page after the current one. **Fjern side**
+  removes the current page unless it is the only one. Undo restores the
+  previous page and content. Message SFX and trailing TEXTID are retained.
+- IDs 0x0100–0x01FF show a reminder about Navi's automatic voice cue.
+  An extra SFX remains optional. No default SFX is inserted.
 - Use the numbered tabs for BOX_BREAK pages. TEXTID links within the same
   hexadecimal block of 16 IDs get message tabs in source order.
 - Select text and click a colour. Enter adds a line break. Sound cues can be added, changed or removed. Preview metrics are approximate.
