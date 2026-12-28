@@ -28,7 +28,7 @@ def checkout(name, rev, required):
     return src
 
 
-def compile_runner(source, binary):
+def compile_runner(source, binary, voice=False):
     rt = checkout("N64ModernRuntime", RUNTIME, "librecomp/src/rsp.cpp")
     generator = checkout("N64Recomp", rsp.REV, "include/recomp.h")
     includes = [rt / "librecomp/include", rt / "librecomp/include/librecomp",
@@ -49,6 +49,9 @@ def compile_runner(source, binary):
         args.extend(["-isystem", str(directory)])
     files = [rsp.ROOT / "rsp/runner.cpp", rt / "librecomp/src/rsp.cpp",
              source, rsp.BUILD / "task.o"]
+    if voice:
+        args.extend(["-DZ64_VOICE", "-Wl,-dead_strip" if platform.system() == "Darwin" else "-Wl,--gc-sections"])
+        files.extend([rsp.BUILD / "voice.o", rsp.BUILD / "native_data.o"])
     stamp = binary.with_suffix(".inputs")
     # Include the pinned runtime headers as well as local inputs. Both
     # runners share task.o but use separate binaries and build signatures.
@@ -109,7 +112,7 @@ def main():
     print("[PASS] RSP verification: 8 commands, 44 tasks, all buffers matched")
 
 
-def prepare_runner():
+def prepare_runner(voice=False):
     folder = rsp.input_folder()
     settings = rsp.config(folder, rsp.inspect_inputs(folder))
     directory = rsp.BUILD / "generated"
@@ -120,8 +123,8 @@ def prepare_runner():
         rsp.translate(rsp.toolchain(), directory, settings)
     else:
         print("Reusing", source)
-    binary = rsp.BUILD / "rsp_task"
-    compile_runner(source, binary)
+    binary = rsp.BUILD / ("rsp_voice" if voice else "rsp_task")
+    compile_runner(source, binary, voice)
     return binary, folder
 
 

@@ -1,8 +1,23 @@
-# Z64 Audio Engine 0.4 – First Sound
+# Z64 Audio Engine 0.5.1 – Native Synthesis and First Voice
 
 A host-side audio research project for Hero of Blocks. The first playback goal is to
 hear Zoraban Girl's greeting through the same sequence and synthesis logic used by
-the game. Version 0.4 renders individual non-looping ADPCM samples at source rate.
+the game. Version 0.5.1 synthesizes one dry stereo voice at 32 kHz.
+
+## Native synthesis
+
+From a built NTSC 1.0 checkout with the same prerequisites as test-assets, run
+
+```sh
+make -C tools/z64-audio-engine test-voice
+make -C tools/z64-audio-engine render-voice FONT=0 EFFECT=136 PITCH=1 VOLUME=1 PAN=64
+```
+
+The test produces six HELLO takes for listening. The second command replaces
+the selected effect's unsuffixed voice take. See [voice controls and architecture](docs/voice.md)
+and [0.5.1 results](docs/development-log/2026-12-28-voice.md).
+
+Version 0.4 renders individual non-looping ADPCM samples at source rate.
 
 ## First sound
 

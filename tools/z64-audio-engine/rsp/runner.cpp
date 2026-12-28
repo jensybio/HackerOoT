@@ -9,6 +9,7 @@
 #include "task.h"
 #include "reference.hpp"
 #include "assets.hpp"
+#include "voice.h"
 
 extern RspUcodeFunc aspMain;
 static_assert(std::endian::native == std::endian::little);
@@ -48,7 +49,7 @@ bool readAsset(uint8_t* ram, unsigned addr, const char* path, unsigned size) {
     return true;
 }
 
-bool submit(std::vector<uint8_t>& ram, const std::vector<uint8_t>& expected, unsigned commandBytes) {
+bool submit(std::vector<uint8_t>& ram, std::vector<uint8_t>& expected, unsigned commandBytes, unsigned voiceBytes = 0) {
     OSTask task{};
     task.t.type = 2;
     task.t.ucode_boot = task.t.ucode = text;
@@ -59,6 +60,11 @@ bool submit(std::vector<uint8_t>& ram, const std::vector<uint8_t>& expected, uns
     task.t.data_size = commandBytes;
     result = RspExitReason::Invalid;
     if (!recomp::rsp::run_task(ram.data(), &task) || result != RspExitReason::Broke) return false;
+    if (voiceBytes) {
+        // Only the two persistent histories and this tick’s PCM are writable.
+        std::memcpy(expected.data() + VOICE_STATE, ram.data() + VOICE_STATE, 64);
+        std::memcpy(expected.data() + VOICE_PCM, ram.data() + VOICE_PCM, voiceBytes);
+    }
     if (ram == expected) return true;
     for (unsigned i = 0; i < ram.size(); ++i) {
         if (ram[i ^ 3] != expected[i ^ 3]) {
@@ -93,6 +99,49 @@ bool run(const std::vector<uint8_t>& baseline, bool pattern) {
 
 #ifndef Z64_FIXTURE
 // Private test stream: coefficient bytes, compressed blocks, independent PCM oracle.
+#ifdef Z64_VOICE
+bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
+    std::ifstream in(path, std::ios::binary);
+    std::ofstream out(output, std::ios::binary);
+    // Private little-endian host header, then big-endian RSP data.
+    uint32_t size, predictors, end, pan;
+    float rate, volume;
+    auto read = [&](auto& value) {
+        return bool(in.read(reinterpret_cast<char*>(&value), sizeof(value)));
+    };
+    if (!read(size) || !read(predictors) || !read(end) || !read(pan) ||
+        !read(rate) || !read(volume)) return false;
+    int pitch = VoiceStart(size, predictors, end, rate, volume, pan);
+    if (!pitch) return false;
+    std::vector<uint8_t> data(size + predictors * 32);
+    if (!in.read(reinterpret_cast<char*>(data.data()), data.size()) || in.peek() != EOF) return false;
+    put(ram.data(), VOICE_DATA, data.data(), size);
+    put(ram.data(), VOICE_BOOK, data.data() + size, predictors * 32);
+    auto expected = ram;
+    // NTSC target 544 frames per update, 176 nominal and 184 maximum.
+    unsigned total = 0;
+    for (unsigned tick = 0; total < 32000 * 12; ++tick) {
+        unsigned frames = tick % 3 == 0 ? 176 : 184;
+        int finished = 0;
+        uint8_t bytes[VOICE_LIST_SIZE];
+        int count = VoiceTick(bytes, frames, &finished);
+        if (!count) return false;
+        put(ram.data(), list, bytes, count);
+        put(expected.data(), list, bytes, count);
+        std::memset(dmem, 0, 4096);
+        if (!submit(ram, expected, count, frames * 4)) return false;
+        for (unsigned i = 0; i < frames * 4; ++i) out.put(char(ram[(VOICE_PCM + i) ^ 3]));
+        total += frames;
+        if (finished) {
+            std::printf("Pitch 0x%04X, %u ticks, %u stereo frames\n", pitch, tick + 1, total);
+            out.close();
+            return bool(out);
+        }
+    }
+    return false;
+}
+#endif
+
 bool decode(std::vector<uint8_t>& ram, const char* path, const char* output) {
     std::ifstream in(path, std::ios::binary);
     std::ofstream out(output, std::ios::binary);
@@ -223,6 +272,13 @@ int main(int argc, char** argv) {
     recomp::rsp::constants_init();
     recomp::rsp::set_callbacks({selectAudio});
 #ifndef Z64_FIXTURE
+#ifdef Z64_VOICE
+    if (argc == 5) {
+        if (voiceRun(ram, argv[3], argv[4])) return 0;
+        std::fprintf(stderr, "Voice task failed. Check input, address mapping and 12-second limit.\n");
+        return 1;
+    }
+#endif
     if (argc == 5) return decode(ram, argv[3], argv[4]) ? 0 : 1;
     if (argc == 4) return transfer(ram, argv[3]) ? 0 : 1;
 #endif

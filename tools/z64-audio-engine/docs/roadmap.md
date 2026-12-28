@@ -11,13 +11,16 @@ Apple Silicon. Keep changes local to this tool while exploring the port.
 | 0.2.2 | First RSP execution | Isolate runtime and memory. Generated tasks passed on Linux and Apple Silicon. |
 | 0.2.3 | Command verification and stabilization | Eight commands and 44 tasks passed on Linux and Apple Silicon. |
 | 0.3 | Memory and assets | Inspect font 0, reject invalid offsets and transfer greeting through aspMain. Passed on Linux and Apple Silicon. |
-| 0.4 | First sound | Verified HELLO against two decoders on Linux. Apple Silicon and listening pending. |
-| 0.5 | Sequence engine | Trigger a note using the interpreter and verify timing across buffer boundaries. |
-| 0.6 | SFX engine | Play 0x6880 by ID and test shared dispatch, layered sounds and stopping loops. |
-| 0.7 | Authenticity | Compare centered playback with controlled game references and record deviations. |
-| 0.8 | Dialogue Editor | Preview by ID while preserving the existing raw sample fallback. |
-| 0.9 | Instrumentation | Inspect channel, note and envelope events without changing PCM. |
+| 0.4 | First sound | Verified HELLO against two decoders on Linux. Listening passed. Mac digest pending. |
+| 0.5.1 | Native synthesis | Verify one dry stereo voice, pitch, volume and pan. Linux passed, Mac and listening pending. |
+| 0.5.2 | Voice lifecycle | Verify ADSR, loop state at effect 67, explicit stop and overlapping voices. |
+| 0.6 | Sequence engine | Trigger a note using the interpreter and verify timing across buffer boundaries. |
+| 0.7 | SFX engine | Play 0x6880 by ID and test shared dispatch, layered sounds and stopping loops. |
+| 0.8 | Reverb and authenticity | Compare centered playback with controlled game references and record deviations. |
+| 0.9 | Dialogue Editor | Preview by ID while preserving the existing raw sample fallback. |
 | 1.0 | Stable engine | Reproduce documented builds and tests on Apple Silicon and Linux x86-64. |
+
+Track channel, note and envelope events alongside each milestone without changing PCM.
 
 Future investigations include SFX Lab, Music Lab for original compositions,
 format differences with MM and a possible Foundation port. These are separate
