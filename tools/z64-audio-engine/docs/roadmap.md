@@ -9,8 +9,8 @@ Apple Silicon. Keep changes local to this tool while exploring the port.
 | 0.1 | Native foundation | Verify widths and serialized layouts, then run one isolated effects calculation against a reference. |
 | 0.2.1 | RSP recompilation | Generate and inspect aspMain.cpp from local NTSC extracts. Passed on Apple Silicon. |
 | 0.2.2 | First RSP execution | Isolate runtime and memory. Generated tasks passed on Linux and Apple Silicon. |
-| 0.2.3 | Command verification and stabilization | Eight commands passed on Linux. Apple Silicon rerun pending. |
-| 0.3 | Memory and assets | Resolve greeting sample and font offsets, reject out-of-range references. |
+| 0.2.3 | Command verification and stabilization | Eight commands and 44 tasks passed on Linux and Apple Silicon. |
+| 0.3 | Memory and assets | Inspect font 0, reject invalid offsets and transfer greeting through aspMain. Passed on Linux, Apple Silicon pending. |
 | 0.4 | First sound | Decode a local sample through the processor and verify PCM length and content. |
 | 0.5 | Sequence engine | Trigger a note using the interpreter and verify timing across buffer boundaries. |
 | 0.6 | SFX engine | Play 0x6880 by ID and test shared dispatch, layered sounds and stopping loops. |

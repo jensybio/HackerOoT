@@ -43,3 +43,11 @@ unsigned Z64_BuildVerification(unsigned char* bytes, enum Operation op, int para
     }
     return n * 8;
 }
+
+void Z64_BuildTransfer(unsigned char* bytes, unsigned address, unsigned length) {
+    Acmd cmd;
+    aLoadBuffer(&cmd, address, Z64_DMEM, length);
+    Z64_WriteCommand(bytes, &cmd);
+    aSaveBuffer(&cmd, Z64_DMEM, Z64_OUTPUT, length);
+    Z64_WriteCommand(bytes + 8, &cmd);
+}

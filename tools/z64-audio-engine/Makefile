@@ -87,3 +87,15 @@ $(BUILD)/task.o: rsp/task.c Makefile | $(BUILD)
 	$(CC) $(NATIVE_FLAGS) -MMD -MP -c $< -o $@
 
 -include $(BUILD)/task.d
+
+FONT ?= 0
+export AUDIO_DIR
+.PHONY: assets inspect test-assets
+assets:
+	$(PYTHON) -B scripts/assets.py prepare
+inspect:
+	$(PYTHON) -B scripts/assets.py inspect --font "$(FONT)" $(if $(EFFECT),--effect "$(EFFECT)")
+test-assets: $(BUILD)/task.o
+	$(PYTHON) -B scripts/assets.py test
+	$(PYTHON) -B tests/test_assets.py
+	$(PYTHON) -B scripts/run_task.py --assets $(BUILD)/hello.z64a

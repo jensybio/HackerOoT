@@ -24,6 +24,7 @@ enum Operation { MOVE, DUPLICATE, INTERLEAVE, ADD, MIX, PIPELINE };
 extern "C" {
 #endif
 unsigned Z64_BuildVerification(unsigned char* bytes, enum Operation op, int parameter);
+void Z64_BuildTransfer(unsigned char* bytes, unsigned address, unsigned length);
 void Z64_BuildTaskCommands(unsigned char* bytes);
 #ifdef __cplusplus
 }

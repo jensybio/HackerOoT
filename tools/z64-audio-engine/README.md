@@ -1,8 +1,28 @@
-# Z64 Audio Engine 0.2.3
+# Z64 Audio Engine 0.3 – Memory, Assets & Audio Inspector
 
 A host-side audio research project for Hero of Blocks. The first playback goal is to
 hear Zoraban Girl's greeting through the same sequence and synthesis logic used by
 the game. This release executes the original portamento calculation. It does not play audio yet.
+
+## Audio inspector
+
+Use an existing Hero of Blocks NTSC 1.0 build. Keep the 0.2.3 tool cache.
+Run from the repository root.
+
+```sh
+make -C tools/z64-audio-engine test-assets
+make -C tools/z64-audio-engine inspect FONT=0 EFFECT=136
+```
+
+Omit EFFECT to list every slot. The inspector reads the built objects directly.
+The test also compares the greeting with its AIFC, checks WAV metadata and
+round-trips the sample, book and loop through recompiled aspMain.
+Decoding is planned for 0.4.
+
+See [inspector usage](docs/asset-inspector.md), [ELF reader](docs/elf-reader.md),
+[soundfont layout](docs/soundfont-format.md), [memory](docs/native-memory.md)
+and [0.3 results](docs/development-log/2026-12-28-assets.md).
+
 
 ## RSP command verification
 

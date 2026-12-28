@@ -54,7 +54,7 @@ def compile_runner(source, binary):
     # runners share task.o but use separate binaries and build signatures.
     digest = hashlib.sha256(repr(args).encode())
     digest.update(subprocess.check_output(cmd + ["--version"]))
-    for path in files + [Path(__file__), rsp.ROOT / "rsp/task.h", rsp.ROOT / "rsp/reference.hpp",
+    for path in files + [Path(__file__), rsp.ROOT / "rsp/task.h", rsp.ROOT / "rsp/reference.hpp", rsp.ROOT / "rsp/assets.hpp",
                          generator / "include/recomp.h", rt / "ultramodern/include/ultramodern/ultra64.h",
                          *sorted((rt / "librecomp/include/librecomp").glob("rsp*.hpp"))]:
         digest.update(path.read_bytes())
@@ -69,8 +69,8 @@ def compile_runner(source, binary):
     stamp.write_text(digest.hexdigest())
 
 
-def execute(binary, folder, **kwargs):
-    return subprocess.run([binary, folder / "aspMainText", folder / "aspMainData"],
+def execute(binary, folder, *extra, **kwargs):
+    return subprocess.run([binary, folder / "aspMainText", folder / "aspMainData", *extra],
                           timeout=10, **kwargs)
 
 
@@ -96,7 +96,9 @@ def self_test():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--fixture", action="store_true")
-    if parser.parse_args().fixture:
+    parser.add_argument("--assets", type=Path)
+    args = parser.parse_args()
+    if args.fixture:
         self_test()
         return
     folder = rsp.input_folder()
@@ -111,6 +113,9 @@ def main():
         print("Reusing", source)
     binary = rsp.BUILD / "rsp_task"
     compile_runner(source, binary)
+    if args.assets:
+        execute(binary, folder, args.assets, check=True)
+        return
     execute(binary, folder, check=True)
     print("[PASS] RSP verification: 8 commands, 44 tasks, all buffers matched")
 

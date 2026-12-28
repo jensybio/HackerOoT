@@ -8,6 +8,7 @@
 #include "librecomp/rsp.hpp"
 #include "task.h"
 #include "reference.hpp"
+#include "assets.hpp"
 
 extern RspUcodeFunc aspMain;
 static_assert(std::endian::native == std::endian::little);
@@ -91,6 +92,47 @@ bool run(const std::vector<uint8_t>& baseline, bool pattern) {
 }
 
 #ifndef Z64_FIXTURE
+bool transfer(std::vector<uint8_t>& ram, const char* path) {
+    static_assert(assets::base >= Z64_OUTPUT + Z64_WINDOW);
+    static_assert(Z64_DMEM + Z64_WINDOW <= 0xFC0);
+    if (!assets::checkArena()) return false;
+    std::ifstream input(path, std::ios::binary);
+    uint8_t header[16];
+    if (!input.read(reinterpret_cast<char*>(header), 16) || std::memcmp(header, "Z64A", 4)) return false;
+    assets::Arena arena(ramSize);
+    assets::Region regions[3];
+    std::vector<uint8_t> parts[3];
+    const char* names[] = {"sample", "book", "loop"};
+    for (unsigned i = 0; i < 3; ++i) {
+        unsigned length = 0;
+        for (unsigned j = 0; j < 4; ++j) length = (length << 8) | header[4 + i * 4 + j];
+        auto& r = regions[i];
+        if (!arena.allocate(length, r)) return false;
+        parts[i].resize(r.padded);
+        if (!input.read(reinterpret_cast<char*>(parts[i].data()), length)) return false;
+        put(ram.data(), r.address, parts[i].data(), r.padded);
+    }
+    if (input.peek() != EOF) return false;
+    std::memset(dmem, 0, 4096);
+    for (unsigned i = 0; i < 3; ++i) {
+        auto r = regions[i];
+        for (unsigned pos = 0; pos < r.padded; pos += Z64_WINDOW) {
+            unsigned size = r.padded - pos;
+            if (size > Z64_WINDOW) size = Z64_WINDOW;
+            uint8_t commands[16];
+            Z64_BuildTransfer(commands, r.address + pos, size);
+            put(ram.data(), list, commands, sizeof(commands));
+            std::memset(ram.data() + Z64_OUTPUT, 0x55, Z64_WINDOW);
+            auto expected = ram;
+            put(expected.data(), Z64_OUTPUT, parts[i].data() + pos, size);
+            if (!submit(ram, expected, sizeof(commands))) return false;
+        }
+        std::printf("[PASS] RSP %s at 0x%06X, %u bytes (%u aligned)\n",
+                    names[i], r.address, r.length, r.padded);
+    }
+    return true;
+}
+
 bool verify(std::vector<uint8_t>& ram) {
     struct Case { const char* name; Operation op; int parameter; };
     const Case cases[] = {
@@ -133,10 +175,13 @@ int main(int argc, char** argv) {
     std::vector<uint8_t> ram((1u << 24) + 4096, 0xCD);
     std::memset(ram.data(), 0, ramSize);
     std::memset(ram.data() + Z64_OUTPUT, 0x55, Z64_LENGTH);
-    if (argc != 3 || !readAsset(ram.data(), text, argv[1], textSize)
+    if ((argc != 3 && argc != 4) || !readAsset(ram.data(), text, argv[1], textSize)
                   || !readAsset(ram.data(), data, argv[2], dataSize)) return 2;
     recomp::rsp::constants_init();
     recomp::rsp::set_callbacks({selectAudio});
+#ifndef Z64_FIXTURE
+    if (argc == 4) return transfer(ram, argv[3]) ? 0 : 1;
+#endif
     if (!run(ram, false) || !run(ram, true)) return 1;
 #ifdef Z64_FIXTURE
     return 0;
