@@ -7,8 +7,8 @@ Apple Silicon. Keep changes local to this tool while exploring the port.
 | --- | --- | --- |
 | 0.0 | Research and project foundation | Compile effects.c separately, inventory missing symbols and measure host sizes. |
 | 0.1 | Native foundation | Verify widths and serialized layouts, then run one isolated effects calculation against a reference. |
-| 0.2.1 | RSP recompilation | Generate and inspect aspMain.cpp from local NTSC extracts. Driver tested, real translation pending. |
-| 0.2.2 | First RSP execution | Isolate runtime and memory. Run a guarded load, clear and save task. |
+| 0.2.1 | RSP recompilation | Generate and inspect aspMain.cpp from local NTSC extracts. Passed on Apple Silicon. |
+| 0.2.2 | First RSP execution | Isolate runtime and memory. Synthetic harness passed on Linux. Generated task verification pending. |
 | 0.2.3 | Command verification and stabilization | Compare additional commands and exact buffer results on both hosts. |
 | 0.3 | Memory and assets | Resolve greeting sample and font offsets, reject out-of-range references. |
 | 0.4 | First sound | Decode a local sample through the processor and verify PCM length and content. |

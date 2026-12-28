@@ -1,8 +1,22 @@
-# Z64 Audio Engine 0.2.1
+# Z64 Audio Engine 0.2.2
 
 A host-side audio research project for Hero of Blocks. The first playback goal is to
 hear Zoraban Girl's greeting through the same sequence and synthesis logic used by
 the game. This release executes the original portamento calculation. It does not play audio yet.
+
+## First RSP task
+
+With the local checkout used for 0.2.1, run from the repository root:
+
+```sh
+make -C tools/z64-audio-engine test-rsp
+```
+
+Keep the previous build directory. This target reuses the locally generated
+aspMain.cpp when available. It fetches the pinned runtime on first use,
+compiles the task runner and runs two memory tests with a ten-second timeout.
+See [execution and diagnostics](docs/rsp-execution.md). Only use trusted local
+sources and extracts. The separate synthetic harness cannot certify aspMain.
 
 ## Try the NTSC 1.0 microcode translation
 
@@ -17,7 +31,7 @@ The first run checks both extracts, downloads the pinned N64Recomp source
 and its submodules if needed, builds RSPRecomp and attempts local generation.
 No game files are uploaded. An existing executable can be selected with
 `RSPRECOMP=/absolute/path/to/RSPRecomp`. See [setup and diagnostics](docs/rsp-toolchain.md).
-Real NTSC translation still needs local verification. This target does not run C++.
+NTSC generation passed on Apple Silicon. This target does not run C++.
 
 ## Run the tests
 

@@ -104,11 +104,15 @@ def translate(tool, directory, settings):
     print(f"Generated {output} ({output.stat().st_size} bytes). Execution remains untested.")
 
 
+def input_folder():
+    return Path(os.getenv("RSP_INCBIN") or ROOT.parents[1] / "extracted/ntsc-1.0/incbin").expanduser().resolve()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["check", "toolchain", "generate"])
     action = parser.parse_args().action
-    folder = Path(os.getenv("RSP_INCBIN") or ROOT.parents[1] / "extracted/ntsc-1.0/incbin").expanduser().resolve()
+    folder = input_folder()
     print("N64Recomp default revision:", REV, flush=True)
     if action == "toolchain":
         print(toolchain())

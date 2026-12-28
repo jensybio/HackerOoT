@@ -1,0 +1,100 @@
+"""Build the isolated audio task and run it with a process timeout."""
+import argparse
+import os
+from pathlib import Path
+import platform
+import shlex
+import subprocess
+import sys
+import tempfile
+
+import rsp
+
+RUNTIME = "e4342ae030a9d94aa97a81aafd3368ed7daa74df"
+DEPS = rsp.BUILD / "dependencies"
+
+
+def checkout(name, rev, required):
+    src = DEPS / rev / "source"
+    if not (src / required).is_file():
+        src.mkdir(parents=True, exist_ok=True)
+        git = ["git", "-C", str(src)]
+        if not (src / ".git").is_dir():
+            subprocess.run(git + ["init", "-q"], check=True)
+        subprocess.run(git + ["fetch", "--depth=1", "https://github.com/N64Recomp/" + name + ".git", rev],
+                       check=True)
+        subprocess.run(git + ["checkout", "--detach", rev], check=True)
+    return src
+
+
+def compile_runner(source, binary):
+    rt = checkout("N64ModernRuntime", RUNTIME, "librecomp/src/rsp.cpp")
+    generator = checkout("N64Recomp", rsp.REV, "include/recomp.h")
+    includes = [rt / "librecomp/include", rt / "librecomp/include/librecomp",
+                rt / "ultramodern/include", generator / "include", rsp.ROOT / "rsp"]
+    flags = ["-std=c++20", "-O0", "-g", "-UNDEBUG", "-include", "cstring"]
+    arch = platform.machine().lower()
+    if arch == "x86_64":
+        flags.append("-msse4.1")
+    elif arch in ("arm64", "aarch64"):
+        includes.append(rt / "thirdparty/sse2neon")
+    else:
+        raise ValueError(f"Untested RSP vector architecture: {arch}")
+    print(f"Compiling {source.name} with {RUNTIME[:9]} on {arch}", flush=True)
+    cmd = shlex.split(os.environ.get("CXX") or "c++")
+    subprocess.run(cmd + flags + ["-I" + str(p) for p in includes] +
+                   [rsp.ROOT / "rsp/runner.cpp", rt / "librecomp/src/rsp.cpp",
+                    source, rsp.BUILD / "task.o", "-o", binary], check=True)
+
+
+def execute(binary, folder, **kwargs):
+    return subprocess.run([binary, folder / "aspMainText", folder / "aspMainData"],
+                          timeout=10, **kwargs)
+
+
+def self_test():
+    print("Harness only: synthetic callback, no game microcode", flush=True)
+    binary = rsp.BUILD / "rsp_fixture"
+    compile_runner(rsp.ROOT / "tests/rsp_fixture.cpp", binary)
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp)
+        (folder / "aspMainText").write_bytes(bytes(rsp.TEXT_SIZE))
+        data = bytearray(rsp.DATA_SIZE)
+        data[:2] = bytes([0xA1, 0xB2])
+        (folder / "aspMainData").write_bytes(data)
+        execute(binary, folder, check=True)
+        data[2] = 1
+        (folder / "aspMainData").write_bytes(data)
+        negative = execute(binary, folder, capture_output=True)
+        if negative.returncode != 1 or b"RDRAM 0x00005FFC" not in negative.stderr:
+            raise ValueError("Guard corruption self-test failed")
+        print("[PASS] Deliberate out-of-buffer write detected")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--fixture", action="store_true")
+    if parser.parse_args().fixture:
+        self_test()
+        return
+    folder = rsp.input_folder()
+    settings = rsp.config(folder, rsp.inspect_inputs(folder))
+    directory = rsp.BUILD / "generated"
+    source = directory / "aspMain.cpp"
+    cfg = directory / "aspMain.toml"
+    if (not source.is_file() or not cfg.is_file() or cfg.read_text() != settings
+            or source.stat().st_mtime_ns < (folder / "aspMainText").stat().st_mtime_ns):
+        rsp.translate(rsp.toolchain(), directory, settings)
+    else:
+        print("Reusing", source)
+    binary = rsp.BUILD / "rsp_task"
+    compile_runner(source, binary)
+    execute(binary, folder, check=True)
+    print("[PASS] First RSP execution: generated aspMain completed both tasks")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        sys.exit(f"RSP task: {error}")

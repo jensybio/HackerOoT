@@ -75,3 +75,15 @@ rsp-recomp:
 	$(PYTHON) -B scripts/rsp.py generate
 test-rsp-config:
 	$(PYTHON) -B tests/test_rsp.py
+
+export CXX
+.PHONY: test-rsp test-rsp-harness
+test-rsp: $(BUILD)/task.o
+	$(PYTHON) -B scripts/run_task.py
+test-rsp-harness: $(BUILD)/task.o
+	$(PYTHON) -B scripts/run_task.py --fixture
+
+$(BUILD)/task.o: rsp/task.c Makefile | $(BUILD)
+	$(CC) $(NATIVE_FLAGS) -MMD -MP -c $< -o $@
+
+-include $(BUILD)/task.d
