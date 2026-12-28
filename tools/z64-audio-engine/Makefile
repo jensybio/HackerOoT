@@ -99,3 +99,10 @@ test-assets: $(BUILD)/task.o
 	$(PYTHON) -B scripts/assets.py test
 	$(PYTHON) -B tests/test_assets.py
 	$(PYTHON) -B scripts/run_task.py --assets $(BUILD)/hello.z64a
+
+.PHONY: test-decode render-sample
+test-decode: $(BUILD)/task.o
+	$(PYTHON) -B tests/test_decode.py
+	$(PYTHON) -B scripts/decode.py --test
+render-sample: $(BUILD)/task.o
+	$(PYTHON) -B scripts/decode.py --font "$(FONT)" --effect "$(or $(EFFECT),136)"

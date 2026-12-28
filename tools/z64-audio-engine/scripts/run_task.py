@@ -101,6 +101,15 @@ def main():
     if args.fixture:
         self_test()
         return
+    binary, folder = prepare_runner()
+    if args.assets:
+        execute(binary, folder, args.assets, check=True)
+        return
+    execute(binary, folder, check=True)
+    print("[PASS] RSP verification: 8 commands, 44 tasks, all buffers matched")
+
+
+def prepare_runner():
     folder = rsp.input_folder()
     settings = rsp.config(folder, rsp.inspect_inputs(folder))
     directory = rsp.BUILD / "generated"
@@ -113,11 +122,7 @@ def main():
         print("Reusing", source)
     binary = rsp.BUILD / "rsp_task"
     compile_runner(source, binary)
-    if args.assets:
-        execute(binary, folder, args.assets, check=True)
-        return
-    execute(binary, folder, check=True)
-    print("[PASS] RSP verification: 8 commands, 44 tasks, all buffers matched")
+    return binary, folder
 
 
 if __name__ == "__main__":

@@ -51,3 +51,15 @@ void Z64_BuildTransfer(unsigned char* bytes, unsigned address, unsigned length) 
     aSaveBuffer(&cmd, Z64_DMEM, Z64_OUTPUT, length);
     Z64_WriteCommand(bytes + 8, &cmd);
 }
+
+// Coefficients and persistent state have separate RDRAM scratch slots.
+void Z64_BuildDecode(unsigned char* bytes, unsigned frames, unsigned bookBytes, int first) {
+    Acmd cmds[5];
+    aLoadADPCM(&cmds[0], bookBytes, Z64_BOOK);
+    aLoadBuffer(&cmds[1], Z64_INPUT, Z64_DMEM, (frames * 9 + 15) & ~15u);
+    aSetBuffer(&cmds[2], 0, Z64_DMEM, Z64_DEST, frames * 32);
+    aADPCMdec(&cmds[3], first ? A_INIT : A_CONTINUE, Z64_HISTORY);
+    // Skip the 16 samples of history prepended by aspMain.
+    aSaveBuffer(&cmds[4], Z64_DEST + 32, Z64_OUTPUT, frames * 32);
+    for (unsigned i = 0; i < 5; ++i) Z64_WriteCommand(bytes + 8 * i, &cmds[i]);
+}

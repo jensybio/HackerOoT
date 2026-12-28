@@ -92,6 +92,9 @@ def reference(data):
         elif tag == b"COMM":
             require(chunk[18:22] == b"ADP9", "Expected ADP9")
             chunks["frames"] = int.from_bytes(chunk[2:6], "big")
+            exponent, mantissa = struct.unpack(">HQ", span(chunk, 8, 10))
+            require(16383 <= exponent <= 16400 and mantissa >= 1 << 63, "Invalid sample rate")
+            chunks["rate"] = round(mantissa * 2 ** (exponent - 16383 - 63))
         pos += 8 + size + size % 2
     require(pos == len(data), "Missing chunk padding")
     return chunks

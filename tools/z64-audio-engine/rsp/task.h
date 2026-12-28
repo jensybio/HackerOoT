@@ -3,6 +3,8 @@
 
 // Physical RDRAM offsets, independent of host pointers.
 enum {
+    Z64_BOOK = 0x7000,
+    Z64_HISTORY = 0x7200,
     Z64_INPUT = 0x5000,
     Z64_OUTPUT = 0x6000,
     Z64_DMEM = 0x580,
@@ -24,6 +26,7 @@ enum Operation { MOVE, DUPLICATE, INTERLEAVE, ADD, MIX, PIPELINE };
 extern "C" {
 #endif
 unsigned Z64_BuildVerification(unsigned char* bytes, enum Operation op, int parameter);
+void Z64_BuildDecode(unsigned char* bytes, unsigned frames, unsigned bookBytes, int first);
 void Z64_BuildTransfer(unsigned char* bytes, unsigned address, unsigned length);
 void Z64_BuildTaskCommands(unsigned char* bytes);
 #ifdef __cplusplus

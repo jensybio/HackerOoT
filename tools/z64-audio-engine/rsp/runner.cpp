@@ -92,6 +92,49 @@ bool run(const std::vector<uint8_t>& baseline, bool pattern) {
 }
 
 #ifndef Z64_FIXTURE
+// Private test stream: coefficient bytes, compressed blocks, independent PCM oracle.
+bool decode(std::vector<uint8_t>& ram, const char* path, const char* output) {
+    std::ifstream in(path, std::ios::binary);
+    std::ofstream out(output, std::ios::binary);
+    auto read = [&](uint8_t* dest, unsigned size) {
+        return bool(in.read(reinterpret_cast<char*>(dest), size));
+    };
+    uint8_t header[6], book[256];
+    if (!read(header, 6)) return false;
+    unsigned batch = header[0], predictors = header[1], blocks = 0;
+    for (int i = 2; i < 6; ++i) blocks = blocks * 256 + header[i];
+    if (!batch || batch > 32 || !predictors || predictors > 8 || !blocks ||
+        blocks > 262144 || !read(book, predictors * 32)) return false;
+    put(ram.data(), Z64_BOOK, book, predictors * 32);
+    std::memset(ram.data() + Z64_HISTORY, 0x55, 32);
+    auto expected = ram;
+    for (unsigned pos = 0; pos < blocks; pos += batch) {
+        unsigned n = blocks - pos < batch ? blocks - pos : batch;
+        unsigned size = n * 32;
+        uint8_t input[288]{}, commands[40], pcm[1024];
+        if (!read(input, n * 9) || !read(pcm, size)) return false;
+        for (unsigned i = 0; i < n; ++i) {
+            if ((input[i * 9] & 15) >= predictors || input[i * 9] >> 4 > 12) return false;
+        }
+        Z64_BuildDecode(commands, n, predictors * 32, pos == 0);
+        for (auto mem : {ram.data(), expected.data()}) {
+            put(mem, list, commands, sizeof(commands));
+            put(mem, Z64_INPUT, input, sizeof(input));
+            std::memset(mem + Z64_OUTPUT, 0x55, Z64_WINDOW);
+        }
+        put(expected.data(), Z64_OUTPUT, pcm, size);
+        put(expected.data(), Z64_HISTORY, pcm + size - 32, 32);
+        std::memset(dmem, 0, 4096);
+        if (!submit(ram, expected, sizeof(commands))) {
+            std::fprintf(stderr, "ADPCM mismatch at batch starting block %u\n", pos);
+            return false;
+        }
+        for (unsigned i = 0; i < size; ++i) out.put(char(ram[(Z64_OUTPUT + i) ^ 3]));
+    }
+    out.close();
+    return bool(out) && in.peek() == EOF;
+}
+
 bool transfer(std::vector<uint8_t>& ram, const char* path) {
     static_assert(assets::base >= Z64_OUTPUT + Z64_WINDOW);
     static_assert(Z64_DMEM + Z64_WINDOW <= 0xFC0);
@@ -175,11 +218,12 @@ int main(int argc, char** argv) {
     std::vector<uint8_t> ram((1u << 24) + 4096, 0xCD);
     std::memset(ram.data(), 0, ramSize);
     std::memset(ram.data() + Z64_OUTPUT, 0x55, Z64_LENGTH);
-    if ((argc != 3 && argc != 4) || !readAsset(ram.data(), text, argv[1], textSize)
+    if ((argc != 3 && argc != 4 && argc != 5) || !readAsset(ram.data(), text, argv[1], textSize)
                   || !readAsset(ram.data(), data, argv[2], dataSize)) return 2;
     recomp::rsp::constants_init();
     recomp::rsp::set_callbacks({selectAudio});
 #ifndef Z64_FIXTURE
+    if (argc == 5) return decode(ram, argv[3], argv[4]) ? 0 : 1;
     if (argc == 4) return transfer(ram, argv[3]) ? 0 : 1;
 #endif
     if (!run(ram, false) || !run(ram, true)) return 1;
