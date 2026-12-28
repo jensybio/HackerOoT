@@ -14,8 +14,8 @@ from elf_reader import require
 import run_task
 
 
-def render(runner, effect, pitch, volume, pan):
-    require(effect and not effect["count"], "Choose a non-looping effect")
+def payload(effect, pitch, volume, pan):
+    require(effect, "Empty effect")
     rate = effect["tuning"] * pitch
     require(0.125 <= rate < 2, "Effective rate (tuning times pitch) must be in [0.125, 2)")
     require(0 <= volume <= 1 and 0 <= pan <= 127, "Expected volume 0..1 and pan 0..127")
@@ -24,11 +24,21 @@ def render(runner, effect, pitch, volume, pan):
     require(effect["order"] == 2 and 1 <= effect["predictors"] <= 8, "Unsupported predictor book")
     require(all(x >> 4 <= 12 and x % 16 < effect["predictors"] for x in sample[::9]), "Bad ADPCM")
     header = struct.pack("<4I2f", len(sample), effect["predictors"], effect["end"], pan, rate, volume)
+    return header, sample + book[8:] + effect["parts"][2][16:].ljust(32, b"\0")
+
+
+def execute(runner, data):
     with tempfile.TemporaryDirectory(dir=decode.BUILD) as tmp:
         packet, result = Path(tmp) / "voice", Path(tmp) / "pcm"
-        packet.write_bytes(header + sample + book[8:])
-        run_task.execute(*runner, packet, result, check=True)
-        pcm = result.read_bytes()
+        packet.write_bytes(data)
+        run_task.execute(*runner, packet, result, check=True, timeout=60)
+        return result.read_bytes()
+
+
+def render(runner, effect, pitch, volume, pan):
+    require(effect and not effect["count"], "Choose a non-looping effect")
+    header, data = payload(effect, pitch, volume, pan)
+    pcm = execute(runner, struct.pack("<5I", 0, 1, 0, 0, 0xffffffff) + header + bytes(16) + data)
     require(len(pcm) % 4 == 0 and pcm, "Missing stereo output")
     expected = effect["end"] * 32768 / int(struct.unpack("<f", header[16:20])[0] * 32768)
     require(expected - 0.01 <= len(pcm)/4 < expected + 184, "Unexpected voice duration")

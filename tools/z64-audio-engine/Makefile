@@ -117,5 +117,11 @@ $(BUILD)/voice.o: rsp/voice.c rsp/voice.h scripts/native_voice.py Makefile \
 PITCH ?= 1
 VOLUME ?= 1
 PAN ?= 64
-render-voice test-voice: $(BUILD)/voice.o $(BUILD)/native_data.o $(BUILD)/task.o
+render-voice test-voice: $(BUILD)/native_effects.o $(BUILD)/voice.o $(BUILD)/native_data.o $(BUILD)/task.o
 	$(PYTHON) -B scripts/voice.py $(if $(filter test-voice,$@),--test,--font "$(FONT)" --effect "$(or $(EFFECT),136)" --pitch "$(PITCH)" --volume "$(VOLUME)" --pan "$(PAN)")
+
+.PHONY: test-timeline render-timeline
+FILE ?= tests/timelines/voice-demo.json
+test-timeline render-timeline: $(BUILD)/native_effects.o $(BUILD)/voice.o $(BUILD)/native_data.o $(BUILD)/task.o
+	$(if $(filter test-timeline,$@),$(PYTHON) -B tests/test_timeline.py)
+	$(PYTHON) -B scripts/timeline.py $(if $(filter test-timeline,$@),--test,"$(FILE)")

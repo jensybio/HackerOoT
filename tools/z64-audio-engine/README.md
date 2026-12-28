@@ -1,8 +1,22 @@
-# Z64 Audio Engine 0.5.1 – Native Synthesis and First Voice
+# Z64 Audio Engine 0.5.2 – Voice Lifecycle, ADSR and Loop
 
 A host-side audio research project for Hero of Blocks. The first playback goal is to
 hear Zoraban Girl's greeting through the same sequence and synthesis logic used by
-the game. Version 0.5.1 synthesizes one dry stereo voice at 32 kHz.
+the game. Version 0.5.2 mixes up to eight dry voices in stereo at 32 kHz.
+
+## Timelines
+
+Use the existing NTSC 1.0 build. From the repository root run
+
+```sh
+make -C tools/z64-audio-engine test-timeline
+make -C tools/z64-audio-engine render-timeline FILE=tests/timelines/voice-demo.json
+```
+
+The test writes eleven listening examples including the demo to
+`tools/z64-audio-engine/build/rendered/timeline/`. The second command
+renders just one timeline. See [events and listening](docs/timeline.md)
+and [0.5.2 results](docs/development-log/2026-12-28-timeline.md).
 
 ## Native synthesis
 

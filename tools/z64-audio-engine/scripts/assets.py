@@ -86,6 +86,9 @@ def reference(data):
             version, order, predictors = struct.unpack(">HHH", span(chunk, 16, 6))
             require(version == 1, "Unsupported codebook")
             chunks["book"] = struct.pack(">II", order, predictors) + chunk[22:]
+        elif tag == b"APPL" and chunk.startswith(b"stoc\x0bVADPCMLOOPS"):
+            require(len(chunk) == 64 and chunk[16:20] == struct.pack(">HH", 1, 1), "Unsupported loop metadata")
+            chunks["loop"] = chunk[20:]
         elif tag == b"SSND":
             offset, _ = struct.unpack(">II", span(chunk, 0, 8))
             chunks["sample"] = span(chunk, 8 + offset, size - 8 - offset)

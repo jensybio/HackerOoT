@@ -1,0 +1,9 @@
+{
+  "duration": 6,
+  "voices": [
+    {"effect": 136, "start": 0, "volume": 0.8, "pan": 32},
+    {"effect": 137, "start": 0.2, "pitch": 0.9, "volume": 0.7, "pan": 96},
+    {"effect": 67, "start": 1, "stop": 5.5, "stopMode": "decay", "volume": 0.4, "loop": true},
+    {"effect": 146, "start": 3.2, "pitch": 0.85, "pan": 48, "volume": 0.55}
+  ]
+}

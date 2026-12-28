@@ -1,14 +1,20 @@
 #ifndef Z64_VOICE_H
 #define Z64_VOICE_H
 enum {
-    VOICE_PCM = 0x6000, VOICE_BOOK = 0x7000, VOICE_STATE = 0x7200,
-    VOICE_DATA = 0x10000, VOICE_LIMIT = 1024 * 1024, VOICE_LIST_SIZE = 2048
+    VOICE_PCM = 0x6000, VOICE_BOOK = 0x7000, VOICE_STATE = 0x8000, VOICE_LOOP = 0x9000,
+    VOICE_TAP = 0xA000, VOICE_DATA = 0x10000, VOICE_STRIDE = 0xE0000,
+    VOICE_LIMIT = VOICE_STRIDE - 64, VOICE_LIST_SIZE = 4096, VOICES = 8
 };
+typedef struct {
+    unsigned start, stop, size, predictors, end, pan;
+    float rate, volume;
+    unsigned loopStart, looping, envelope, decay;
+} VoiceEvent;
 #ifdef __cplusplus
 extern "C" {
 #endif
-int VoiceStart(unsigned bytes, unsigned predictors, unsigned end, float rate, float volume, unsigned pan);
-int VoiceTick(unsigned char* bytes, unsigned frames, int* finished);
+int VoiceStart(const VoiceEvent* event);
+int VoiceTick(unsigned char* bytes, unsigned frames, unsigned tick, unsigned* active, int tap);
 #ifdef __cplusplus
 }
 #endif

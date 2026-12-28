@@ -51,13 +51,13 @@ def compile_runner(source, binary, voice=False):
              source, rsp.BUILD / "task.o"]
     if voice:
         args.extend(["-DZ64_VOICE", "-Wl,-dead_strip" if platform.system() == "Darwin" else "-Wl,--gc-sections"])
-        files.extend([rsp.BUILD / "voice.o", rsp.BUILD / "native_data.o"])
+        files.extend([rsp.BUILD / "voice.o", rsp.BUILD / "native_effects.o", rsp.BUILD / "native_data.o"])
     stamp = binary.with_suffix(".inputs")
     # Include the pinned runtime headers as well as local inputs. Both
     # runners share task.o but use separate binaries and build signatures.
     digest = hashlib.sha256(repr(args).encode())
     digest.update(subprocess.check_output(cmd + ["--version"]))
-    for path in files + [Path(__file__), rsp.ROOT / "rsp/task.h", rsp.ROOT / "rsp/reference.hpp", rsp.ROOT / "rsp/assets.hpp",
+    for path in files + [Path(__file__), rsp.ROOT / "rsp/task.h", rsp.ROOT / "rsp/voice.h", rsp.ROOT / "rsp/reference.hpp", rsp.ROOT / "rsp/assets.hpp",
                          generator / "include/recomp.h", rt / "ultramodern/include/ultramodern/ultra64.h",
                          *sorted((rt / "librecomp/include/librecomp").glob("rsp*.hpp"))]:
         digest.update(path.read_bytes())
@@ -74,7 +74,7 @@ def compile_runner(source, binary, voice=False):
 
 def execute(binary, folder, *extra, **kwargs):
     return subprocess.run([binary, folder / "aspMainText", folder / "aspMainData", *extra],
-                          timeout=10, **kwargs)
+                          timeout=kwargs.pop("timeout", 10), **kwargs)
 
 
 def self_test():

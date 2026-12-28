@@ -49,7 +49,8 @@ bool readAsset(uint8_t* ram, unsigned addr, const char* path, unsigned size) {
     return true;
 }
 
-bool submit(std::vector<uint8_t>& ram, std::vector<uint8_t>& expected, unsigned commandBytes, unsigned voiceBytes = 0) {
+bool submit(std::vector<uint8_t>& ram, std::vector<uint8_t>& expected, unsigned commandBytes, unsigned voiceBytes = 0,
+            unsigned active = 0, bool tap = false) {
     OSTask task{};
     task.t.type = 2;
     task.t.ucode_boot = task.t.ucode = text;
@@ -62,7 +63,12 @@ bool submit(std::vector<uint8_t>& ram, std::vector<uint8_t>& expected, unsigned 
     if (!recomp::rsp::run_task(ram.data(), &task) || result != RspExitReason::Broke) return false;
     if (voiceBytes) {
         // Only the two persistent histories and this tick’s PCM are writable.
-        std::memcpy(expected.data() + VOICE_STATE, ram.data() + VOICE_STATE, 64);
+        for (unsigned i = 0; i < VOICES; ++i) {
+            if (!(active & (1u << i))) continue;
+            unsigned addr = VOICE_STATE + 64*i;
+            std::memcpy(expected.data() + addr, ram.data() + addr, 64);
+        }
+        if (tap) std::memcpy(expected.data() + VOICE_TAP, ram.data() + VOICE_TAP, 256);
         std::memcpy(expected.data() + VOICE_PCM, ram.data() + VOICE_PCM, voiceBytes);
     }
     if (ram == expected) return true;
@@ -103,42 +109,57 @@ bool run(const std::vector<uint8_t>& baseline, bool pattern) {
 bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
     std::ifstream in(path, std::ios::binary);
     std::ofstream out(output, std::ios::binary);
-    // Private little-endian host header, then big-endian RSP data.
-    uint32_t size, predictors, end, pan;
-    float rate, volume;
     auto read = [&](auto& value) {
         return bool(in.read(reinterpret_cast<char*>(&value), sizeof(value)));
     };
-    if (!read(size) || !read(predictors) || !read(end) || !read(pan) ||
-        !read(rate) || !read(volume)) return false;
-    int pitch = VoiceStart(size, predictors, end, rate, volume, pan);
-    if (!pitch) return false;
-    std::vector<uint8_t> data(size + predictors * 32);
-    if (!in.read(reinterpret_cast<char*>(data.data()), data.size()) || in.peek() != EOF) return false;
-    put(ram.data(), VOICE_DATA, data.data(), size);
-    put(ram.data(), VOICE_BOOK, data.data() + size, predictors * 32);
+    static_assert(sizeof(VoiceEvent) == 48 && VOICE_DATA + VOICES * VOICE_STRIDE <= ramSize);
+    uint32_t length, remaining, tap;
+    if (!read(length) || !read(remaining) || !read(tap) || length > 384000 ||
+        !remaining || remaining > 256 || tap > 1) return false;
+    VoiceEvent event{};
+    if (!read(event)) return false;
     auto expected = ram;
-    // NTSC target 544 frames per update, 176 nominal and 184 maximum.
     unsigned total = 0;
-    for (unsigned tick = 0; total < 32000 * 12; ++tick) {
+    for (unsigned tick = 0; total < 384000; ++tick) {
         unsigned frames = tick % 3 == 0 ? 176 : 184;
-        int finished = 0;
+        while (remaining && event.start == tick) {
+            int i = VoiceStart(&event);
+            if (i < 0) {
+                std::fprintf(stderr, "Invalid voice or no free slot at tick %u\n", tick);
+                return false;
+            }
+            unsigned coeff = event.predictors * 32;
+            std::vector<uint8_t> data(event.size + coeff + 32);
+            if (!in.read(reinterpret_cast<char*>(data.data()), data.size())) return false;
+            for (auto mem : {ram.data(), expected.data()}) {
+                unsigned addr = VOICE_DATA + i * VOICE_STRIDE;
+                put(mem, addr, data.data(), event.size);
+                uint8_t zeros[64]{};
+                put(mem, addr + event.size, zeros, 64);
+                put(mem, VOICE_BOOK + 256*i, data.data() + event.size, coeff);
+                put(mem, VOICE_LOOP + 32*i, data.data() + event.size + coeff, 32);
+                put(mem, VOICE_STATE + 64*i, zeros, 64);
+            }
+            if (--remaining && !read(event)) return false;
+        }
+        unsigned active;
         uint8_t bytes[VOICE_LIST_SIZE];
-        int count = VoiceTick(bytes, frames, &finished);
+        int count = VoiceTick(bytes, frames, tick, &active, tap);
         if (!count) return false;
+        if (!length && !active && !remaining) break;
         put(ram.data(), list, bytes, count);
         put(expected.data(), list, bytes, count);
         std::memset(dmem, 0, 4096);
-        if (!submit(ram, expected, count, frames * 4)) return false;
-        for (unsigned i = 0; i < frames * 4; ++i) out.put(char(ram[(VOICE_PCM + i) ^ 3]));
-        total += frames;
-        if (finished) {
-            std::printf("Pitch 0x%04X, %u ticks, %u stereo frames\n", pitch, tick + 1, total);
-            out.close();
-            return bool(out);
-        }
+        if (!submit(ram, expected, count, frames * 4, active, tap)) return false;
+        unsigned n = length && total + frames > length ? length - total : frames;
+        unsigned address = tap ? VOICE_TAP : VOICE_PCM;
+        unsigned size = tap ? n * 5 / 4 : n * 4;
+        for (unsigned i = 0; i < size; ++i) out.put(char(ram[(address + i) ^ 3]));
+        total += n;
+        if (total == length) break;
     }
-    return false;
+    out.close();
+    return bool(out) && !remaining && in.peek() == EOF && (length ? total == length : total < 384000);
 }
 #endif
 
