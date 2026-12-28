@@ -38,4 +38,30 @@ p = (src / "playback.c").read_text()
 for expr in ("playbackState->parentLayer", "gAudioCtx.soundFontList[fontId].drums",
              "gAudioCtx.soundFontList[fontId].soundEffects"):
     p = p.replace("(u32)" + expr, "(__UINTPTR_TYPE__)" + expr)
-(dest / "playback.inc").write_text(p)
+
+# These fixtures only contain native layer pointers. A low host address
+# (e.g. a non-PIE binary) is not evidence of an unrelocated ROM pointer.
+guard = "(__UINTPTR_TYPE__)playbackState->parentLayer < 0x7FFFFFFF"
+if p.count(guard) != 1:
+    raise ValueError("Check playback parent guard")
+(dest / "playback.inc").write_text(p.replace(guard, "playbackState->parentLayer == NULL"))
+
+q = (src / "seqplayer.c").read_text()
+for old, new in [
+    ('#include "audio.h"', '''#include "audio.h"
+#undef IS_SEQUENCE_CHANNEL_VALID
+#define IS_SEQUENCE_CHANNEL_VALID(ptr) ((ptr) != &gAudioCtx.sequenceChannelNone)
+extern void SequenceOp(unsigned kind, SeqScriptState* state);
+extern void SequenceStep(unsigned sub);'''),
+    ("        cmd = AudioSeq_ScriptReadU8(state);\n\n        // To be processed",
+     "        SequenceOp(2, state);\n        cmd = AudioSeq_ScriptReadU8(state);\n\n        // To be processed"),
+    ("u8 cmd = AudioSeq_ScriptReadU8(scriptState);",
+     "SequenceOp(1, scriptState);\n        u8 cmd = AudioSeq_ScriptReadU8(scriptState);"),
+    ("while (true) {\n            cmd = AudioSeq_ScriptReadU8(seqScript);",
+     "while (true) {\n            SequenceOp(0, seqScript);\n            cmd = AudioSeq_ScriptReadU8(seqScript);"),
+    ("    gAudioCtx.noteSubEuOffset =", "    SequenceStep(arg0);\n    gAudioCtx.noteSubEuOffset ="),
+]:
+    if q.count(old) != 1:
+        raise ValueError("Review sequence instrumentation at " + old)
+    q = q.replace(old, new)
+(dest / "seqplayer.c").write_text(q)

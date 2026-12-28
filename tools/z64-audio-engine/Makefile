@@ -109,9 +109,9 @@ render-sample: $(BUILD)/task.o
 
 .PHONY: render-voice test-voice
 $(BUILD)/voice.o: rsp/voice.c rsp/voice.h scripts/native_voice.py Makefile \
-    $(ROOT)/src/audio/internal/playback.c $(ROOT)/src/audio/internal/synthesis.c | $(BUILD)
+    $(ROOT)/src/audio/internal/seqplayer.c $(ROOT)/src/audio/internal/playback.c $(ROOT)/src/audio/internal/synthesis.c | $(BUILD)
 	$(PYTHON) -B scripts/native_voice.py
-	$(CC) $(NATIVE_FLAGS) -I$(BUILD) -MMD -MP -c $< -o $@
+	$(CC) $(NATIVE_FLAGS) -DMML_VERSION=0 -I$(BUILD) -MMD -MP -c $< -o $@
 
 -include $(BUILD)/voice.d
 PITCH ?= 1
@@ -136,3 +136,7 @@ render-instrument test-instrument: $(BUILD)/native_effects.o $(BUILD)/voice.o $(
 .PHONY: test-expression
 test-expression: $(BUILD)/native_effects.o $(BUILD)/voice.o $(BUILD)/native_data.o $(BUILD)/task.o
 	$(PYTHON) -B tests/test_expression.py
+
+.PHONY: test-sequence
+test-sequence: $(BUILD)/native_effects.o $(BUILD)/voice.o $(BUILD)/native_data.o $(BUILD)/task.o
+	$(PYTHON) -B scripts/sequence.py

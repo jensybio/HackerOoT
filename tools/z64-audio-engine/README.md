@@ -1,8 +1,24 @@
-# Z64 Audio Engine 0.5.4 – Expression and Modulation
+# Z64 Audio Engine 0.6.1 – Native Sequence Playback
 
 A host-side audio research project for Hero of Blocks. The first playback goal is to
 hear Zoraban Girl's greeting through the same sequence and synthesis logic used by
-the game. Version 0.5.4 adds pitch expression and a per-voice CSV trace.
+the game. Version 0.6.1 runs small controlled programs through the original
+sequence, channel and layer interpreters.
+
+## Native sequence playback
+
+From an already built NTSC 1.0 checkout run
+
+```sh
+make -C tools/z64-audio-engine test-sequence
+```
+
+Open `build/rendered/sequence` inside the tool. Compare 00 (timeline) and
+01 (sequence), then listen for a shorter gate in 02, longer sustain in 03,
+three attacks in 04 and an overlapping fifth in 05. Compare the spacing in
+06, 04 and 07 at 80, 120 and 160 BPM. Each WAV is 3.06 seconds including
+silence. The CSVs list instruction offsets and active voices by output frame.
+See [scope and verification](docs/development-log/2026-12-28-sequence.md).
 
 ## Expression and modulation
 

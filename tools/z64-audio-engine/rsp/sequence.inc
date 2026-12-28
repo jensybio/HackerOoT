@@ -1,0 +1,121 @@
+// One closed, local instrument fixture per runner process. No user bytecode.
+#include "seqplayer.c"
+
+extern int printf(const char*, ...);
+extern void abort(void);
+
+static SequenceChannel channels[SEQ_NUM_CHANNELS];
+static unsigned channelCount, bufferCount, step, budget;
+static NoteSubEu snapshots[3 * VOICES];
+static float decayTable[256];
+static SoundFont font;
+static Instrument ocarina;
+static Instrument* instruments[53];
+static u8 program[64];
+
+void SequenceStep(unsigned sub) {
+    if (sub != 2 - step % 3) abort();
+    step++;
+    budget = 64;
+}
+
+void SequenceOp(unsigned kind, SeqScriptState* state) {
+    __UINTPTR_TYPE__ pc = (__UINTPTR_TYPE__)state->pc - (__UINTPTR_TYPE__)program;
+    if (!budget-- || pc >= sizeof(program) - 4 || state->depth >= ARRAY_COUNT(state->stack)) abort();
+    printf("op,%u,%u,%u,%u\n", step - 1, kind, (unsigned)pc, (unsigned)*state->pc);
+}
+
+// Only the allocations made by the two original initializers are supported.
+void* AudioHeap_AllocZeroed(AudioAllocPool* pool, u32 size) {
+    if (size != sizeof(SequenceChannel) || channelCount >= SEQ_NUM_CHANNELS) abort();
+    return &channels[channelCount++];
+}
+void* AudioHeap_AllocDmaMemory(AudioAllocPool* pool, u32 size) {
+    if (size != sizeof(NoteSynthesisBuffers) || bufferCount >= VOICES) abort();
+    return &slots[bufferCount++].state;
+}
+s32 AudioLoad_IsFontLoadComplete(s32 id) { return id == 0; }
+s32 AudioLoad_IsSeqLoadComplete(s32 id) { return id == 0; }
+void AudioLoad_SetFontLoadStatus(s32 id, s32 status) { if (id) abort(); }
+void AudioLoad_SetSeqLoadStatus(s32 id, s32 status) { if (id) abort(); }
+void Audio_InvalDCache(void* buf, s32 size) {}
+void* AudioHeap_SearchCaches(s32 type, s32 cache, s32 id) { abort(); return NULL; }
+void AudioHeap_LoadFilter(s16* filter, s32 lo, s32 hi) { abort(); }
+void AudioLoad_ScriptLoad(s32 type, s32 id, s8* status) { abort(); }
+s32 AudioLoad_SlowLoadSample(s32 fontId, s32 id, s8* status) { abort(); return -1; }
+s32 AudioLoad_SlowLoadSeq(s32 id, u8* ram, s8* status) { abort(); return -1; }
+s32 AudioLoad_SyncInitSeqPlayer(s32 player, s32 id, s32 arg) { abort(); return -1; }
+u32 AudioThread_NextRandom(void) { abort(); return 0; }
+
+static void makeProgram(unsigned test) {
+    // All jumps have constant in-bounds targets. One counted loop, no recursion.
+    unsigned repeat = test == 3 || test >= 5;
+    u8 bpm = test == 5 ? 80 : test == 6 ? 160 : 120;
+    u8 duration = test == 2 ? 192 : repeat ? 32 : 96;
+    u8 gate = test == 1 ? 208 : repeat ? 128 : 0;
+    const u8 code[64] = {
+        ASEQ_OP_SEQ_VOL, 127, ASEQ_OP_SEQ_TEMPO, bpm, ASEQ_OP_SEQ_INITCHAN, 0, 1,
+        ASEQ_OP_SEQ_LDCHAN, 0, 16, ASEQ_OP_DELAY, 0x83, 0, ASEQ_OP_END,
+        [16] = ASEQ_OP_CHAN_INSTR, 52, ASEQ_OP_CHAN_NOSHORT, ASEQ_OP_CHAN_LDLAYER, 0, 32,
+        // A second layer either rests or plays a fifth above the first.
+        ASEQ_OP_CHAN_LDLAYER | 1, 0, 48, ASEQ_OP_DELAY, 0x83, 0, ASEQ_OP_END,
+        [32] = ASEQ_OP_LOOP, repeat ? 3 : 1, 39,
+        // Always use the two-byte delay encoding, including for short notes.
+        0x80, duration, 100, gate, ASEQ_OP_LOOPEND, ASEQ_OP_END,
+        [48] = ASEQ_OP_LAYER_LDELAY, 24, 46, 48, 88, 0, ASEQ_OP_END,
+    };
+    for (unsigned i = 0; i < sizeof(program); ++i) program[i] = code[i];
+    if (test != 4) program[50] = ASEQ_OP_END;
+}
+
+int SequenceStart(const VoiceEvent* e, unsigned test) {
+    if (test > 6 || channelCount || e->keyPlusOne != 40 || e->envelope != 3 ||
+        !e->looping || !(e->rate >= 0.5f && e->rate < 1.5f)) return -1;
+    if (loadSample(e) != 0) return -1;
+    ocarina.normalRangeHi = 127;
+    ocarina.normalPitchTunedSample = slots[0].tuned;
+    ocarina.adsrDecayIndex = e->decayIndex;
+    ocarina.envelope = slots[0].points;
+    instruments[52] = &ocarina;
+    font.numInstruments = ARRAY_COUNT(instruments);
+    font.instruments = instruments;
+    gAudioCtx.soundFontList = &font;
+    gAudioCtx.notes = notes;
+    gAudioCtx.numNotes = VOICES;
+    gAudioCtx.noteSubsEu = snapshots;
+    gAudioCtx.soundOutputMode = SOUND_OUTPUT_STEREO;
+    gAudioCtx.audioBufferParameters = (AudioBufferParameters){
+        .ticksPerUpdate = 3, .ticksPerUpdateInv = 1.0f / 3, .ticksPerUpdateScaled = 0.75f,
+        .ticksPerUpdateInvScaled = 1.0f / 768, .numSequencePlayers = 1, .resampleRate = 1,
+        .samplesPerTick = 176, .samplesPerTickMin = 168, .samplesPerTickMax = 184,
+        .samplesPerFrameTarget = 544, .samplingFrequency = 32000
+    };
+    gAudioCtx.maxTempo = (s16)(180000.0f / (1000 * REFRESH_RATE_DEVIATION_NTSC / REFRESH_RATE_NTSC));
+    for (unsigned i = 0; i < 256; ++i) decayTable[i] = decayStep(i);
+    gAudioCtx.adsrDecayTable = decayTable;
+    Audio_NoteInitAll();
+    Audio_InitNoteFreeList();
+    AudioSeq_InitSequencePlayers();
+    AudioSeq_InitSequencePlayerChannels(0);
+    makeProgram(test);
+    SequencePlayer* player = &gAudioCtx.seqPlayers[0];
+    player->seqData = player->scriptState.pc = program;
+    player->enabled = true;
+    return 0;
+}
+
+int SequenceUpdate(u8* bytes, unsigned* active) {
+    Acmd commands[VOICE_LIST_SIZE / 8];
+    s32 count;
+    Acmd* tail = AudioSynth_Update(commands, &count, pcm, 544);
+    if (gAudioCtx.audioErrorFlags || count != tail - commands) return 0;
+    *active = 0;
+    for (unsigned i = 0; i < ARRAY_COUNT(snapshots); ++i) {
+        NoteSubEu* n = &snapshots[i];
+        if (!n->bitField0.enabled) continue;
+        *active |= 1u << (i % VOICES);
+        printf("voice,%u,%u,%u,%u\n", step - 3 + i / VOICES, i % VOICES,
+               (unsigned)n->targetVolLeft, (unsigned)n->resamplingRateFixedPoint);
+    }
+    return serialize(bytes, commands, tail, *active, 0);
+}

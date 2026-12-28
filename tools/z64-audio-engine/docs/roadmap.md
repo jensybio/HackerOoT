@@ -15,8 +15,10 @@ Apple Silicon. Keep changes local to this tool while exploring the port.
 | 0.5.1 | Native synthesis | Verify one dry stereo voice, pitch, volume and pan. Linux passed and Mac listening confirmed. |
 | 0.5.2 | Voice lifecycle | Verify ADSR, loop state at effect 67, explicit stop and overlapping voices. Linux passed and Mac listening confirmed. |
 | 0.5.3 | First instrument | Verify pitch, envelope pairs and polyphony with instrument 52. Linux tests and Mac listening passed. |
-| 0.5.4 | Expression and modulation | Verify bends, vibrato, non-tempo glide and transparent trace. Linux passed, Mac listening pending. |
-| 0.6 | Sequence engine | Trigger a note using the interpreter and verify timing across buffer boundaries. |
+| 0.5.4 | Expression and modulation | Verify bends, vibrato, non-tempo glide and transparent trace. Linux passed and Mac listening confirmed. |
+| 0.6.1 | Native sequence playback | Seven dry ocarina fixtures and exact timeline control on Linux. Mac listening pending. |
+| 0.6.2 | Sequence expression and timing | Verify modulation, tempo changes and interacting channels over longer runs. |
+| 0.6.3 | Sequence 0 | Verify bounded execution, mutable data, channel setup and a controlled voice trigger before ID dispatch. |
 | 0.7 | SFX engine | Play 0x6880 by ID and test shared dispatch, layered sounds and stopping loops. |
 | 0.8 | Reverb and authenticity | Compare centered playback with controlled game references and record deviations. |
 | 0.9 | Dialogue Editor | Preview by ID while preserving the existing raw sample fallback. |

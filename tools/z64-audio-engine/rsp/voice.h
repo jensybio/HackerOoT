@@ -28,6 +28,8 @@ typedef struct {
 #ifdef __cplusplus
 extern "C" {
 #endif
+int SequenceStart(const VoiceEvent* event, unsigned test);
+int SequenceUpdate(unsigned char* bytes, unsigned* active);
 int VoiceStart(const VoiceEvent* event, const Expression* expression);
 extern VoiceTrace voiceTrace[VOICES];
 int VoiceTick(unsigned char* bytes, unsigned frames, unsigned tick, unsigned* active, int tap);

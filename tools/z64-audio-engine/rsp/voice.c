@@ -21,13 +21,14 @@ typedef struct {
     TunedSample tuned;
 } Slot;
 static Slot slots[VOICES];
-static s16 pcm[184 * 2];
+static s16 pcm[544 * 2];
 static _Alignas(16) u8 compressed[VOICES][VOICE_STRIDE];
 static int invalid;
 static EnvelopePoint attack[] = { { 60, 32000 }, { ADSR_HANG, 0 } };
 
 static u32 VoiceAddress(const void* ptr) {
-    if (ptr == pcm) return VOICE_PCM;
+    __UINTPTR_TYPE__ delta = (__UINTPTR_TYPE__)ptr - (__UINTPTR_TYPE__)pcm;
+    if (delta < sizeof(pcm)) return VOICE_PCM + delta;
     for (unsigned i = 0; i < VOICES; i++) {
         Slot* s = slots + i;
         __UINTPTR_TYPE__ offset = (__UINTPTR_TYPE__)ptr - (__UINTPTR_TYPE__)compressed[i];
@@ -59,15 +60,7 @@ static float decayStep(unsigned index) {
     return (1.0f / 3) / scale;
 }
 
-int VoiceStart(const VoiceEvent* e, const Expression* x) {
-    if (x->range > 1 || x->delay > 255 || x->target > 127 || x->time > 255 ||
-        x->count > 16 || (x->time && !e->keyPlusOne)) return -1;
-    for (unsigned j = 0; j < x->count; ++j) {
-        const Control* c = x->controls + j;
-        if (c->bend < -128 || c->bend > 127 || c->depth > 255 || c->rate > 255 ||
-            c->ramp > 255 || c->tick > 2200 ||
-            (j ? c->tick <= x->controls[j-1].tick : c->tick != e->start)) return -1;
-    }
+static int loadSample(const VoiceEvent* e) {
     if (e->keyPlusOne > 128 || e->decayIndex > 255) return -1;
     float rate = e->rate;
     if (e->keyPlusOne) rate *= gPitchFrequencies[e->keyPlusOne - 1];
@@ -96,6 +89,31 @@ int VoiceStart(const VoiceEvent* e, const Expression* x) {
     s->sample.book = &s->book;
     s->tuned.sample = &s->sample;
     s->tuned.tuning = e->rate;
+    if (e->envelope == 3) {
+        EnvelopePoint* points = s->points;
+        for (unsigned j = 0; j < 8; ++j) {
+            points[j].delay = e->points[j][0];
+            points[j].arg = e->points[j][1];
+            if (points[j].delay == ADSR_HANG || points[j].delay == ADSR_DISABLE) break;
+            if (points[j].delay < 0 || points[j].arg < 0 || j == 7) return -1;
+        }
+    }
+    return i;
+}
+
+int VoiceStart(const VoiceEvent* e, const Expression* x) {
+    if (x->range > 1 || x->delay > 255 || x->target > 127 || x->time > 255 ||
+        x->count > 16 || (x->time && !e->keyPlusOne)) return -1;
+    for (unsigned j = 0; j < x->count; ++j) {
+        const Control* c = x->controls + j;
+        if (c->bend < -128 || c->bend > 127 || c->depth > 255 || c->rate > 255 ||
+            c->ramp > 255 || c->tick > 2200 ||
+            (j ? c->tick <= x->controls[j-1].tick : c->tick != e->start)) return -1;
+    }
+    int i = loadSample(e);
+    if (i < 0) return -1;
+    Slot* s = &slots[i];
+    float rate = s->event.rate;
     Note* n = &notes[i];
     *n = (Note){ 0 };
     n->synthesisState.synthesisBuffers = &s->state;
@@ -122,15 +140,7 @@ int VoiceStart(const VoiceEvent* e, const Expression* x) {
     Audio_NoteVibratoInit(n);
     AdsrState* a = &n->playbackState.adsr;
     EnvelopePoint* points = e->envelope == 2 ? attack : gDefaultEnvelope;
-    if (e->envelope == 3) {
-        points = s->points;
-        for (unsigned j = 0; j < 8; ++j) {
-            points[j].delay = e->points[j][0];
-            points[j].arg = e->points[j][1];
-            if (points[j].delay == ADSR_HANG || points[j].delay == ADSR_DISABLE) break;
-            if (points[j].delay < 0 || points[j].arg < 0 || j == 7) return -1;
-        }
-    }
+    if (e->envelope == 3) points = s->points;
     Audio_AdsrInit(a, points, NULL);
     a->action.s.state = ADSR_STATE_INITIAL;
     return i;
@@ -193,6 +203,8 @@ static void prepare(unsigned i, unsigned tick) {
     n->noteSubEu.bitField0.needsInit = false;
 }
 
+static int serialize(u8*, Acmd*, Acmd*, unsigned, int);
+
 int VoiceTick(u8* bytes, unsigned frames, unsigned tick, unsigned* active, int tap) {
     Acmd commands[VOICE_LIST_SIZE / 8];
     if (frames != 176 && frames != 184) return 0;
@@ -215,6 +227,17 @@ int VoiceTick(u8* bytes, unsigned frames, unsigned tick, unsigned* active, int t
         }
     }
     Acmd* tail = AudioSynth_DoOneAudioUpdate(pcm, frames, commands, 0);
+    int count = serialize(bytes, commands, tail, *active, tap);
+    for (unsigned i = 0; i < VOICES; i++) {
+        Note* n = &notes[i];
+        if (n->noteSubEu.bitField0.finished ||
+            (slots[i].event.envelope && n->playbackState.adsr.action.s.state == ADSR_STATE_DISABLED))
+            n->noteSubEu.bitField0.enabled = false;
+    }
+    return count;
+}
+
+static int serialize(u8* bytes, Acmd* commands, Acmd* tail, unsigned active, int tap) {
     if (invalid || tail <= commands || tail >= commands + VOICE_LIST_SIZE / 8) return 0;
     unsigned count = 0;
     for (Acmd* p = commands; p < tail; p++) {
@@ -226,7 +249,7 @@ int VoiceTick(u8* bytes, unsigned frames, unsigned tick, unsigned* active, int t
         }
         // Diagnostic single-voice capture, immediately before final resampling.
         if (tap && op == A_SETBUFF && p + 1 < tail && (p[1].words.w0 >> 24) == A_RESAMPLE) {
-            if (*active != 1) return 0;
+            if (active != 1) return 0;
             Acmd save;
             aSaveBuffer(&save, p->words.w0 & 0xFFFF, VOICE_TAP, 256);
             Z64_WriteCommand(bytes + count, &save);
@@ -235,11 +258,7 @@ int VoiceTick(u8* bytes, unsigned frames, unsigned tick, unsigned* active, int t
         Z64_WriteCommand(bytes + count, p);
         count += 8;
     }
-    for (unsigned i = 0; i < VOICES; i++) {
-        Note* n = &notes[i];
-        if (n->noteSubEu.bitField0.finished ||
-            (slots[i].event.envelope && n->playbackState.adsr.action.s.state == ADSR_STATE_DISABLED))
-            n->noteSubEu.bitField0.enabled = false;
-    }
     return count;
 }
+
+#include "sequence.inc"
