@@ -97,10 +97,21 @@ static void makeProgram(unsigned test) {
 }
 
 #endif
-void SequenceSeed(unsigned seed) {
+int SequenceFinished(void) {
+#ifdef Z64_SEQ0
+    extern int ManagerFinished(void);
+    return ManagerFinished();
+#else
+    return 0;
+#endif
+}
+
+void SequenceSeed(unsigned seed, unsigned stopTask) {
 #ifdef Z64_SEQ0
     extern void ManagerSeed(u32);
+    extern void ManagerStopAt(unsigned);
     ManagerSeed(seed);
+    ManagerStopAt(stopTask);
 #endif
 }
 

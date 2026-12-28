@@ -59,12 +59,24 @@ void Audio_SetSfxProperties(u8 bank, u8 index, u8 channel) {
     AUDIOCMD_CHANNEL_SET_IO(SEQ_PLAYER_SFX, channel, 3, 0);
 }
 
+static unsigned stopTask;
+static int started, live;
+
+void ManagerStopAt(unsigned task) { stopTask = task; }
+int ManagerFinished(void) { return started && !live; }
+
 void ManagerStep(unsigned step, u16 id, unsigned mode) {
     tick = step - 1;
     if (step == 12 || (mode == 4 && step == 195)) {
         SFX_PLAY_CENTERED(id);
     }
-    if ((mode == 5 && step == 30) || (id == 0x2857 && step == 360)) Audio_StopSfxById(id);
+    if ((mode == 5 && step == 30) || (mode == 6 && live && step / 3 == stopTask)) {
+        Audio_StopSfxById(id);
+        if (mode == 6) printf("stop,%u\n", step / 3);
+    }
     Audio_ProcessSfxRequests();
     func_800F8F88();
+    // The isolated preview owns exactly one request in its bank.
+    live = gSfxBanks[SFX_BANK(id)][0].next != 0xFF;
+    started |= live;
 }

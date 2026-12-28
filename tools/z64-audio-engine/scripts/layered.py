@@ -40,12 +40,12 @@ def zones(font, slots):
 
 
 def packet(ident, slots, tasks, seed):
-    return pack(ident, list(zones(int(ident in ENEMIES), slots)), tasks, seed)
+    return pack(ident, list(zones(int(ident in ENEMIES), slots)), tasks, seed, 120 if ident == 0x2857 else 0)
 
 
-def pack(ident, entries, tasks, seed):
+def pack(ident, entries, tasks, seed, stop_task=0):
     require(len(entries) <= 12, "Too many sample zones")
-    out = bytearray(struct.pack("<4I", tasks*544, len(entries) or 1, 29, seed))
+    out = bytearray(struct.pack("<5I", tasks*544, len(entries) or 1, 29, seed, stop_task))
     if not entries:
         return out + struct.pack("<II", 0, ident) + bytes(80+4+32)
     for index, inst, part, sample in entries:
@@ -68,6 +68,8 @@ def render(runner, ident, name, seed=0x12345678):
     for line in trace.splitlines():
         kind, *args = line.split(",")
         fields = tuple(map(int, args))
+        if kind == "stop":
+            continue
         if kind == "source":
             t, slot, instrument, split, part, gain = fields
             sources[t, slot] = instrument, split, part, gain

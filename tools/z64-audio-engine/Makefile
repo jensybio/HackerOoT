@@ -169,7 +169,7 @@ $(BUILD)/params.o: $(GAME_SRC)/sfx_params.c Makefile | $(BUILD)
 ID ?= 0x6880
 .PHONY: test-layered
 test-layered test-sfx render-sfx: $(BUILD)/native_effects.o $(BUILD)/seq0_voice.o $(BUILD)/native_data.o $(BUILD)/task.o $(BUILD)/manager.o $(BUILD)/params.o
-	$(PYTHON) -B scripts/sfx.py $(if $(filter test-layered,$@),--layered,$(if $(filter test-sfx,$@),--test,--id "$(ID)" $(if $(SEED),--seed "$(SEED)")))
+	$(PYTHON) -B scripts/sfx.py $(if $(filter test-layered,$@),--layered,$(if $(filter test-sfx,$@),--test,--id "$(ID)" $(if $(STOP),--stop "$(STOP)") $(if $(SEED),--seed "$(SEED)")))
 
 .PHONY: test-small-adpcm test-enemy
 test-small-adpcm: $(BUILD)/task.o
@@ -178,10 +178,12 @@ test-small-adpcm: $(BUILD)/task.o
 test-enemy: test-small-adpcm $(BUILD)/native_effects.o $(BUILD)/seq0_voice.o $(BUILD)/native_data.o $(BUILD)/task.o $(BUILD)/manager.o $(BUILD)/params.o
 	$(PYTHON) -B scripts/sfx.py --enemy
 
-.PHONY: test-coverage scan-sfx
-test-coverage scan-sfx: $(BUILD)/native_effects.o $(BUILD)/seq0_voice.o $(BUILD)/native_data.o $(BUILD)/task.o $(BUILD)/manager.o $(BUILD)/params.o
+.PHONY: test-coverage scan-sfx test-lifecycle
+test-lifecycle test-coverage scan-sfx: $(BUILD)/native_effects.o $(BUILD)/seq0_voice.o $(BUILD)/native_data.o $(BUILD)/task.o $(BUILD)/manager.o $(BUILD)/params.o
 test-coverage:
 	$(PYTHON) -B scripts/sfx.py --demos
+test-lifecycle:
+	$(PYTHON) -B scripts/lifecycle.py
 scan-sfx:
 	$(PYTHON) -B scripts/sfx_scan.py
 

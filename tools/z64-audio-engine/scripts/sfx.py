@@ -69,6 +69,7 @@ def main():
     choice.add_argument("--demos", action="store_true")
     choice.add_argument("--enemy", action="store_true")
     choice.add_argument("--layered", action="store_true")
+    parser.add_argument("--stop", type=float, help="Stop at 0.1–9 seconds from preview start")
     parser.add_argument("--seed", type=lambda s: int(s, 0), default=0x12345678)
     args = parser.parse_args()
     require(0 <= args.seed <= 0xffffffff, "Seed must be an unsigned 32-bit integer")
@@ -78,21 +79,15 @@ def main():
         return layered.enemy_suite(run_task.prepare_runner("seq0"))
     if args.layered:
         return layered.suite(run_task.prepare_runner("seq0"))
-    if args.id in layered.CASES or args.id in layered.ENEMIES:
-        timeline.OUTPUT = decode.BUILD / "rendered" / "sfx"
-        layered.render(run_task.prepare_runner("seq0"), args.id, f"sfx-{args.id:04X}", args.seed)
-        return
-    if not args.test and args.id not in SLOTS:
+    if args.id is not None:
         if args.id not in sfx_scan.catalog():
             parser.error("Expected a non-dummy catalog ID including the 0x800 flag")
         timeline.OUTPUT = decode.BUILD / "rendered" / "sfx"
-        return sfx_scan.render(run_task.prepare_runner("seq0"), args.id, f"sfx-{args.id:04X}", args.seed)
+        return sfx_scan.render(run_task.prepare_runner("seq0"), args.id, f"sfx-{args.id:04X}",
+                               args.seed, args.stop)
     effects = assets.load()
     runner = run_task.prepare_runner("seq0")
     timeline.OUTPUT = decode.BUILD / "rendered" / "sfx"
-    if not args.test:
-        render(runner, effects, args.id, f"sfx-{args.id:04X}")
-        return
     single = render(runner, effects, 0x6880, CASES[0x6880])
     double = render(runner, effects, 0x6880, "06-hello-twice", 4)
     stop = render(runner, effects, 0x6880, "07-hello-stop", 5)

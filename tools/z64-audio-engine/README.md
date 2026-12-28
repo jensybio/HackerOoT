@@ -1,10 +1,31 @@
-# Z64 Audio Engine 0.7.5 – Expanded SFX and oscillator demos
+# Z64 Audio Engine 0.7.6 – SFX playback lifecycle
 
 A host-side audio research project for Hero of Blocks. Dry centered SFX
 previews now start with a message SFX ID and pass through the game's
 request queue, channel selection, Sequence 0 and recompiled audio processor.
 
-## Listening tests
+## Duration and stop controls
+
+From a built Hero of Blocks NTSC 1.0 checkout, run
+
+```sh
+make -C tools/z64-audio-engine test-lifecycle
+code -n tools/z64-audio-engine/build/rendered/lifecycle/
+```
+
+The first five examples include long sequences and pauses. Compare files
+06–09 with their short counterparts to hear the original release after stop.
+
+```sh
+make -C tools/z64-audio-engine render-sfx ID=0x2857 STOP=1.5
+```
+
+STOP is optional (0.1–9 seconds from file start). By default the renderer
+waits for natural completion. Sequences still active after 11.985 seconds
+are replayed with a stop near four seconds. The release can extend beyond
+the stop time. See [policy and CSV fields](docs/development-log/2026-12-28-lifecycle.md).
+
+## Oscillator listening tests
 
 With a built NTSC 1.0 checkout, run
 
@@ -20,7 +41,7 @@ rate. The individual files follow the same order. Run just this part with
 The expansion folder contains ten dry in-engine SFX examples and source
 traces. Listen for a triangle in Message Woman and a sawtooth in Message Man.
 Cow Cry starts about 2.77 seconds in. Rain, Sword Charge and Warp Hole
-reach the preview boundary. See [coverage and playback notes](docs/development-log/2026-12-28-expansion.md).
+use the default stop and release. See [coverage and playback notes](docs/development-log/2026-12-28-expansion.md).
 
 ## Catalog previews and Shared with
 
@@ -42,9 +63,9 @@ code -n tools/z64-audio-engine/build/coverage/
 
 The scan takes several minutes. It renders temporary PCM for the 1,153
 non-dummy IDs, retaining only coverage.csv and shared-with.csv. Filter the
-latter by sample symbol to find related IDs. The scan uses a 2.04 s window and retries silent previews for up to
-11.985 s unless the pinned channel is known to be empty. A tail flag means audio was present in the last quarter second.
-See [coverage and limitations](docs/development-log/2026-12-28-coverage.md).
+latter by sample symbol to find related IDs. The scan reports natural endings,
+controlled stops, empty routes and blocked requests. It includes timing
+and late sources from the longer observation pass.
 
 ## Enemy SFX
 
@@ -57,8 +78,8 @@ code -n tools/z64-audio-engine/build/rendered/enemy/
 
 This checks Small ADPCM against an independent decoder and produces five
 WAV/CSV pairs. Run `make -C tools/z64-audio-engine render-sfx ID=0x3900`
-for Dead Hand Bite alone. The 60 reviewed IDs still use explicit asset
-selection. See [enemy tests and limits](docs/development-log/2026-12-28-enemy.md).
+for Dead Hand Bite alone. The earlier regression fixtures retain explicit asset
+selection. Single-ID rendering uses the catalog path. See [enemy tests and limits](docs/development-log/2026-12-28-enemy.md).
 
 ## Instrument and layered SFX
 

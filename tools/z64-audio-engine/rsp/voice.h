@@ -28,7 +28,8 @@ typedef struct {
 #ifdef __cplusplus
 extern "C" {
 #endif
-void SequenceSeed(unsigned seed);
+void SequenceSeed(unsigned seed, unsigned stopTask);
+int SequenceFinished(void);
 void WaveBank(unsigned char* dest);
 int SequenceAsset(const VoiceEvent* event, unsigned slot, const unsigned char zone[4]);
 int SequenceStart(const VoiceEvent* event, unsigned test, const short* alternate);

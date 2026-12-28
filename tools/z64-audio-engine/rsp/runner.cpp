@@ -132,10 +132,12 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
     tap &= 1;
     std::ofstream trace;
     if (tracing) trace.open(std::string(output) + ".trace", std::ios::binary);
+    bool lifecycle = false;
     if (sequence && test == 21) {
-        uint32_t seed;
-        if (!read(seed)) return false;
-        SequenceSeed(seed);
+        uint32_t seed, stopTask;
+        if (!read(seed) || !read(stopTask)) return false;
+        lifecycle = (stopTask & 0x80000000u) != 0;
+        SequenceSeed(seed, stopTask & 0x7fffffffu);
     }
     VoiceEvent event{};
     if (!read(event) || (sequence && event.start != 0)) return false;
@@ -212,6 +214,15 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
         unsigned size = tap ? n * 5 / 4 : n * 4;
         for (unsigned i = 0; i < size; ++i) out.put(char(ram[(address + i) ^ 3]));
         total += n;
+        // Fixed regression fixtures retain their full requested length.
+        if (lifecycle && !active && SequenceFinished()) {
+            bool silent = true;
+            for (unsigned j = 0; j < size; ++j) silent &= ram[address + j] == 0;
+            if (silent) {
+                std::printf("finished,%u\n", total);
+                length = total;
+            }
+        }
         if (total == length) break;
     }
     out.close();

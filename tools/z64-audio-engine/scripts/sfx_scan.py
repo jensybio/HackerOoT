@@ -63,13 +63,17 @@ def lookup(ident, font, kind, index):
     return [(256 + index, dict(lo=0, hi=127, points=[(-1, 0)], decay=0), 1, table[index])]
 
 
-def probe(runner, ident, seed=0x12345678, tasks=120):
+TASKS = 705
+TASK_SECONDS = 544 / 32000
+
+
+def probe(runner, ident, seed=0x12345678, stop_task=0):
     entries = []
     with tempfile.TemporaryDirectory(dir=decode.BUILD) as tmp:
         source, result = Path(tmp) / "sequence", Path(tmp) / "pcm"
         while True:
-            source.write_bytes(layered.pack(ident, entries, tasks, seed))
-            proc = run_task.execute(*runner, source, result, stdout=-1, stderr=-1, timeout=30)
+            source.write_bytes(layered.pack(ident, entries, TASKS, seed, 0x80000000 | stop_task))
+            proc = run_task.execute(*runner, source, result, stdout=-1, stderr=-1, timeout=60)
             lines = proc.stdout.decode().splitlines()
             if proc.returncode != 42:
                 break
@@ -84,13 +88,13 @@ def probe(runner, ident, seed=0x12345678, tasks=120):
         require(proc.returncode == 0, proc.stderr.decode().split(" at tick")[0].strip()[:90]
                 or f"Runner exit {proc.returncode}")
         pcm = result.read_bytes()
-    require(len(pcm) == tasks*544*4, "Incomplete PCM")
+    finished = f"finished,{len(pcm)//4}" in lines
+    stopped = stop_task > 0 and f"stop,{stop_task}" in lines
+    require(len(pcm) % (544*4) == 0 and (finished or len(pcm) == TASKS*544*4), "Incomplete PCM")
     if not any(pcm):
         if ident in (0x38FE, 0x6840, 0x6841, 0x6842) and not any(
                 line.startswith("source,") for line in lines):
             raise ValueError("Empty channel")
-        if tasks == 120:
-            return probe(runner, ident, seed, 705)
         raise ValueError("Silent after extended probe")
     labels = {(i, part): s["sample"] for i, _, part, s in entries}
     for wave in range(8):
@@ -101,16 +105,35 @@ def probe(runner, ident, seed=0x12345678, tasks=120):
             tick, slot, inst, split, part, gain = map(int, line.split(",")[1:])
             rows.append((tick, slot, inst, part, gain, labels[inst, part]))
     require(rows, "No sources")
-    return pcm, rows
+    return pcm, rows, finished, stopped
+
+
+def playback(runner, ident, seed=0x12345678, stop=None):
+    if stop is not None:
+        require(0.1 <= stop <= 9, "STOP must be 0.1 to 9 seconds from preview start")
+    task = 0 if stop is None else round(stop / TASK_SECONDS)
+    pcm, rows, finished, stopped = probe(runner, ident, seed, task)
+    sources = {r[-1] for r in rows}
+    if not finished and stop is None:
+        # Keep late source links from the observation pass, even for shorter previews.
+        task = round(4 / TASK_SECONDS)
+        reference = pcm
+        pcm, rows, finished, stopped = probe(runner, ident, seed, task)
+        prefix = (task - 1) * 544 * 4
+        require(stopped and pcm[:prefix] == reference[:prefix], "Stop replay diverged")
+        sources.update(r[-1] for r in rows)
+    require(finished, "Release exceeded preview limit")
+    last = (len(pcm.rstrip(bytes(1))) + 3) // 4
+    return pcm, rows, sorted(sources), last / 32000, timeline.frame(3 * task - 1) / 32000 if stopped else 0
 
 
 def scan(runner, ident):
     try:
-        pcm, rows = probe(runner, ident)
-        return ("tail" if any(pcm[-32000:]) else "rendered", "", sorted({r[-1] for r in rows}))
+        pcm, _, sources, last, stop = playback(runner, ident)
+        return ("stopped" if stop else "natural", "", sources, last, stop or "", len(pcm)/128000)
     except (ValueError, subprocess.TimeoutExpired) as exc:
         reason = "Timeout" if isinstance(exc, subprocess.TimeoutExpired) else str(exc)
-        return ("empty" if reason in ("Empty channel", "Empty effect") else "blocked"), reason, []
+        return ("empty" if reason in ("Empty channel", "Empty effect") else "blocked"), reason, [], "", "", ""
 
 
 DEMOS = {
@@ -120,23 +143,23 @@ DEMOS = {
 }
 
 
-def render(runner, ident, name, seed=0x12345678):
-    pcm, rows = probe(runner, ident, seed)
-    if any(pcm[-32000:]):
-        print(f"Warning: {name} has audio near the end of the {len(pcm)/128000:.2f} s preview")
+def render(runner, ident, name, seed=0x12345678, stop=None):
+    pcm, rows, sources, last, when = playback(runner, ident, seed, stop)
+    action = f"stop at {when:.3f}s" if when else "natural"
+    print(f"{ident:#06x} {action}, last sound {last:.3f}s")
     timeline.save(name, pcm)
     with (timeline.OUTPUT / (name + ".csv")).open("w", newline="") as out:
         writer = csv.writer(out)
         writer.writerow(["step", "voice", "source_id", "zone", "gain", "sample", "id", "font"])
         writer.writerows((*row, f"0x{ident:04X}", int(ident >> 12 == 3)) for row in rows)
-    return {r[-1] for r in rows}
+    return {row[-1] for row in rows}
 
 
 def demos(runner):
     timeline.OUTPUT = decode.BUILD / "rendered" / "coverage"
     sources = {i: render(runner, i, name) for i, name in DEMOS.items()}
     for a, b in [(0x0800, 0x0810), (0x0808, 0x0806), (0x2803, 0x2804)]:
-        require((sources[a] & sources[b]) - {"synthetic"}, "Missing shared sample")
+        require((sources[a] & sources[b]) - {f"wave-{w}" for w in range(8)}, "Missing shared sample")
     require(sources[0x0800] < sources[0x0810], "Missing jump layers")
     print("[PASS] Three shared sample pairs")
 
@@ -148,16 +171,17 @@ def report(names, results):
     links = {}
     with (folder / "coverage.csv").open("w", newline="") as out:
         writer = csv.writer(out)
-        writer.writerow(["id", "name", "status", "reason", "sources"])
-        for ident, (status, reason, samples) in zip(names, results):
+        writer.writerow(["id", "name", "status", "reason", "sources", "last_audio_s", "stop_s", "preview_s"])
+        for ident, (status, reason, samples, *timing) in zip(names, results):
             counts[status] += 1
             if reason:
                 reasons[reason] += 1
             key = f"0x{ident:04X}"
-            writer.writerow([key, names[ident], status, reason, "|".join(samples)])
+            writer.writerow([key, names[ident], status, reason, "|".join(samples), *timing])
             for sample in samples:
                 if not sample.startswith("wave-"):
                     links.setdefault(sample, []).append((key, names[ident], status))
+            out.flush()
             if sum(counts.values()) % 100 == 0:
                 print(f"{sum(counts.values())}/{len(names)}", flush=True)
     require(sum(counts.values()) == len(names), "Incomplete scan")
