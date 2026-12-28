@@ -54,7 +54,7 @@ void* AudioHeap_AllocDmaMemory(AudioAllocPool* pool, u32 size) {
     if (size != sizeof(NoteSynthesisBuffers) || bufferCount >= VOICES) abort();
     return &slots[bufferCount++].state;
 }
-s32 AudioLoad_IsFontLoadComplete(s32 id) { return id == 0; }
+s32 AudioLoad_IsFontLoadComplete(s32 id) { return id == 0 || id == 1; }
 s32 AudioLoad_IsSeqLoadComplete(s32 id) { return id == 0; }
 void AudioLoad_SetFontLoadStatus(s32 id, s32 status) { if (id) abort(); }
 void AudioLoad_SetSeqLoadStatus(s32 id, s32 status) { if (id) abort(); }
@@ -104,9 +104,9 @@ void SequenceSeed(unsigned seed) {
 #endif
 }
 
-int SequenceAsset(const VoiceEvent* e, unsigned slot) {
+int SequenceAsset(const VoiceEvent* e, unsigned slot, const unsigned char zone[4]) {
 #ifdef Z64_SEQ0
-    return loadInstrument(e, slot);
+    return loadInstrument(e, slot, zone);
 #else
     return -1;
 #endif
@@ -195,14 +195,19 @@ int SequenceUpdate(u8* bytes, unsigned* active) {
 #ifdef Z64_SEQ0
         if (mode == 6) {
             unsigned instrument = 131;
+            unsigned zone = 1;
             if (!n->bitField1.isSyntheticWave) {
                 for (instrument = 0; instrument < ARRAY_COUNT(byId); ++instrument) {
-                    if (byId[instrument] && n->tunedSample == &byId[instrument]->normalPitchTunedSample) break;
+                    Instrument* inst = byId[instrument];
+                    if (!inst) continue;
+                    if (n->tunedSample == &inst->normalPitchTunedSample) break;
+                    if (n->tunedSample == &inst->lowPitchTunedSample) { zone = 0; break; }
+                    if (n->tunedSample == &inst->highPitchTunedSample) { zone = 2; break; }
                 }
                 if (instrument == ARRAY_COUNT(byId)) return 0;
             }
-            printf("source,%u,%u,%u,%u\n", step - 3 + i / VOICES, i % VOICES, instrument,
-                   (unsigned)n->bitField1.hasTwoParts);
+            printf("source,%u,%u,%u,%u,%u,%u\n", step - 3 + i / VOICES, i % VOICES, instrument,
+                   (unsigned)n->bitField1.hasTwoParts, zone, (unsigned)n->gain);
         }
 #endif
         printf("voice,%u,%u,%u,%u,%u\n", step - 3 + i / VOICES, i % VOICES,

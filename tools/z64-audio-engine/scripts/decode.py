@@ -17,22 +17,26 @@ import run_task
 BUILD = assets.ROOT / "build"
 
 
-def reference(sample, book):
+def reference(sample, book, small=False):
     """Scalar order-two VADPCM, signed residuals and Q11 coefficients."""
     order, count = struct.unpack(">II", book[:8])
     require(order == 2 and 1 <= count <= 8 and len(book) == 8 + count * 32,
             "Unsupported predictor book")
-    require(sample and len(sample) % 9 == 0, "Incomplete ADPCM blocks")
+    stride = 5 if small else 9
+    require(sample and len(sample) % stride == 0, "Incomplete ADPCM blocks")
     tables = list(struct.iter_unpack(">16h", book[8:]))
     history = [0, 0]
     output = bytearray()
-    for pos in range(0, len(sample), 9):
+    for pos in range(0, len(sample), stride):
         scale, index = divmod(sample[pos], 16)
-        require(scale <= 12 and index < count, f"Bad block at byte {pos}")
+        require(scale <= (14 if small else 12) and index < count, f"Bad block at byte {pos}")
         coeff = tables[index]
-        for offset in (pos + 1, pos + 5):
-            residual = [(x if x < 8 else x - 16) << scale
-                        for byte in sample[offset:offset+4] for x in divmod(byte, 16)]
+        bits = 2 if small else 4
+        sign = 1 << (bits - 1)
+        for offset in (pos + 1, pos + 1 + bits):
+            codes = [(byte >> shift) & (2 * sign - 1)
+                     for byte in sample[offset:offset+bits] for shift in range(8-bits, -1, -bits)]
+            residual = [((code ^ sign) - sign) << scale for code in codes]
             group = []
             for i, value in enumerate(residual):
                 prediction = history[0] * coeff[i] + history[1] * coeff[8+i]
@@ -43,14 +47,16 @@ def reference(sample, book):
     return bytes(output)
 
 
-def render(runner, sample, book, oracle, batch):
+def render(runner, sample, book, oracle, batch, small=False):
+    stride = 5 if small else 9
+    require(1 <= batch <= 32, "Invalid batch size")
     with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
         packet, result = Path(tmp) / "input", Path(tmp) / "pcm"
         with packet.open("wb") as stream:
-            stream.write(struct.pack(">BBI", batch, (len(book)-8)//32, len(sample)//9))
+            stream.write(struct.pack(">BBI", batch | (128 if small else 0), (len(book)-8)//32, len(sample)//stride))
             stream.write(book[8:])
-            for pos in range(0, len(sample)//9, batch):
-                stream.write(sample[pos*9:(pos+batch)*9])
+            for pos in range(0, len(sample)//stride, batch):
+                stream.write(sample[pos*stride:(pos+batch)*stride])
                 stream.write(oracle[pos*32:(pos+batch)*32])
         run_task.execute(*runner, packet, result, check=True)
         pcm = result.read_bytes()
@@ -70,7 +76,12 @@ def write_wav(path, rate, pcm):
     print(path)
 
 
-def unpad(sample):
+def unpad(sample, small=False):
+    if small:
+        if len(sample) % 10 == 6 and sample[-1] == 0:
+            return sample[:-1]
+        require(len(sample) % 5 == 0, "Invalid small ADPCM padding")
+        return sample
     # sampleconv pads an odd number of nine-byte blocks to even length.
     if len(sample) % 18 == 10 and sample[-1] == 0:
         return sample[:-1]

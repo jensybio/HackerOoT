@@ -11,25 +11,49 @@ static Instrument loaded[3];
 static Instrument* byId[92];
 static unsigned loadedCount;
 
-static int loadInstrument(const VoiceEvent* e, unsigned slot) {
+static int loadInstrument(const VoiceEvent* e, unsigned slot, const u8 zone[4]) {
     if (slot != loadedCount || slot >= 3) return -1;
     if (e->stop == 0x4809) return slot == 0 && !e->size && !e->predictors ? 0 : -1;
     unsigned id = e->keyPlusOne;
-    if (id >= ARRAY_COUNT(byId) || byId[id] || e->envelope != 3) return -1;
+    unsigned lo = zone[0], hi = zone[1], part = zone[2], codec = zone[3];
+    if (id >= ARRAY_COUNT(byId) || e->envelope != 3 || lo > hi || hi >= 128 ||
+        part > 2 || (codec != CODEC_ADPCM && codec != CODEC_SMALL_ADPCM)) return -1;
     VoiceEvent data = *e;
     data.keyPlusOne = 0;
-    if (mapSample(&data, slot) < 0) return -1;
-    Instrument* inst = &loaded[loadedCount++];
-    inst->normalRangeHi = 127;
-    inst->adsrDecayIndex = e->decayIndex;
-    inst->envelope = slots[slot].points;
-    inst->normalPitchTunedSample = slots[slot].tuned;
-    byId[id] = inst;
+    if (mapSample(&data, slot, codec == CODEC_SMALL_ADPCM) < 0) return -1;
+    Instrument* inst = byId[id];
+    if (!inst) {
+        inst = byId[id] = &loaded[slot];
+        inst->normalRangeLo = lo;
+        inst->normalRangeHi = hi;
+        inst->adsrDecayIndex = e->decayIndex;
+        inst->envelope = slots[slot].points;
+    }
+    if (lo != inst->normalRangeLo || hi != inst->normalRangeHi) return -1;
+    TunedSample* dest = part == 0 ? &inst->lowPitchTunedSample :
+                        part == 1 ? &inst->normalPitchTunedSample : &inst->highPitchTunedSample;
+    if (dest->sample) return -1;
+    *dest = slots[slot].tuned;
+    loadedCount++;
     return slot;
 }
 
 static int validSet(unsigned id) {
+    for (unsigned j = 0; j < ARRAY_COUNT(byId); j++) {
+        Instrument* inst = byId[j];
+        if (!inst) continue;
+        if (!inst->normalPitchTunedSample.sample ||
+            (inst->normalRangeLo && !inst->lowPitchTunedSample.sample) ||
+            (inst->normalRangeHi < 127 && !inst->highPitchTunedSample.sample)) return 0;
+    }
+    if (byId[45] && (Audio_GetInstrumentTunedSample(byId[45], 62)->sample != byId[45]->normalPitchTunedSample.sample ||
+                     Audio_GetInstrumentTunedSample(byId[45], 63)->sample != byId[45]->highPitchTunedSample.sample)) return 0;
     switch (id) {
+        case 0x3801: return loadedCount == 1 && byId[1];
+        case 0x38FF: return loadedCount == 1 && byId[10];
+        case 0x3900: return loadedCount == 3 && byId[45] && byId[5];
+        case 0x3901: return loadedCount == 1 && byId[5];
+        case 0x3902: return loadedCount == 3 && byId[45] && byId[6];
         case 0x1801: return loadedCount == 1 && byId[27];
         case 0x4808: return loadedCount == 1 && byId[84];
         case 0x4809: return loadedCount == 0;
@@ -42,7 +66,7 @@ static int validSet(unsigned id) {
 static void initZero(void) {
     for (unsigned i = 0; i < sizeof(program); ++i) program[i] = original[i];
     // Native ADSR reads signed halfwords. Only convert reviewed envelopes.
-    static const unsigned offsets[] = {0x65F0, 0x6680, 0x6694, 0x6714, 0x67F8, 0x6828};
+    static const unsigned offsets[] = {0x65F0, 0x6680, 0x6694, 0x6714, 0x67F8, 0x6828, 0x698C, 0x6A9C};
     for (unsigned j = 0; j < ARRAY_COUNT(offsets); ++j) {
         for (unsigned i = offsets[j]; ; i += 4) {
             if (i >= offsets[j]+32) abort();
@@ -53,8 +77,9 @@ static void initZero(void) {
             if (original[i] == 255) break;
         }
     }
-    fonts[0].instruments = byId;
-    fonts[0].numInstruments = ARRAY_COUNT(byId);
+    unsigned font = (requestId >> 12) == 3;
+    fonts[font].instruments = byId;
+    fonts[font].numInstruments = font ? 51 : ARRAY_COUNT(byId);
     static u16 table[] = { 2, 0x0102, 0 };
     gAudioCtx.sequenceFontTable = (u8*)table;
     gAudioCtx.unk_2870 = 180.0f / 32000 / gAudioCtx.maxTempo;

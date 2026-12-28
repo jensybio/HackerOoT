@@ -170,3 +170,10 @@ ID ?= 0x6880
 .PHONY: test-layered
 test-layered test-sfx render-sfx: $(BUILD)/native_effects.o $(BUILD)/seq0_voice.o $(BUILD)/native_data.o $(BUILD)/task.o $(BUILD)/manager.o $(BUILD)/params.o
 	$(PYTHON) -B scripts/sfx.py $(if $(filter test-layered,$@),--layered,$(if $(filter test-sfx,$@),--test,--id "$(ID)" $(if $(SEED),--seed "$(SEED)")))
+
+.PHONY: test-small-adpcm test-enemy
+test-small-adpcm: $(BUILD)/task.o
+	$(PYTHON) -B scripts/small_adpcm.py
+
+test-enemy: test-small-adpcm $(BUILD)/native_effects.o $(BUILD)/seq0_voice.o $(BUILD)/native_data.o $(BUILD)/task.o $(BUILD)/manager.o $(BUILD)/params.o
+	$(PYTHON) -B scripts/sfx.py --enemy

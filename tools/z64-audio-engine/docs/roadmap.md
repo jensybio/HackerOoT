@@ -20,8 +20,9 @@ Apple Silicon. Keep changes local to this tool while exploring the port.
 | 0.6.2 | Sequence expression and timing | Eight dry fixtures passed on Linux including 24 pulses across two tempo changes. Mac listening passed. |
 | 0.6.3 | Sequence 0 | Reviewed object, 16 channels, sequence writes and controlled greeting passed on Linux. Mac listening passed. |
 | 0.7.1 | Native SFX manager | 50 centered voice IDs, shared dispatch and explicit stop passed on Linux. Mac listening passed. |
-| 0.7.2 | Instrument and layered SFX | Five additional IDs, synthetic square wave, seeded variation and sustained wind stop passed on Linux. Mac listening pending. |
-| 0.7.3 | Soundfont 1 and coverage | Verify small ADPCM, large indices and report supported routes. |
+| 0.7.2 | Instrument and layered SFX | Five additional IDs, synthetic square wave, seeded variation and sustained wind stop passed on Linux. Mac listening confirmed Decide and Cursor. Sword and wind comparisons remain tentative. |
+| 0.7.3 | Soundfont 1 and Small ADPCM | Five enemy IDs across the index boundary and 86 streams passed on Linux. Mac listening pending. |
+| 0.7.4 | SFX coverage | Generalize asset selection and classify supported and unsupported routes across the 1,153 non-dummy IDs. |
 | 0.8 | Reverb and authenticity | Compare centered playback with controlled game references and record deviations. |
 | 0.9 | Dialogue Editor | Preview by ID while preserving the existing raw sample fallback. |
 | 1.0 | Stable engine | Reproduce documented builds and tests on Apple Silicon and Linux x86-64. |

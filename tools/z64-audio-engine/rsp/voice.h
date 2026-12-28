@@ -30,7 +30,7 @@ extern "C" {
 #endif
 void SequenceSeed(unsigned seed);
 void SquareWave(unsigned char* dest);
-int SequenceAsset(const VoiceEvent* event, unsigned slot);
+int SequenceAsset(const VoiceEvent* event, unsigned slot, const unsigned char zone[4]);
 int SequenceStart(const VoiceEvent* event, unsigned test, const short* alternate);
 int SequenceUpdate(unsigned char* bytes, unsigned* active);
 int VoiceStart(const VoiceEvent* event, const Expression* expression);

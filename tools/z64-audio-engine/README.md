@@ -1,8 +1,22 @@
-# Z64 Audio Engine 0.7.2 – Instrument and Layered SFX
+# Z64 Audio Engine 0.7.3 – Soundfont 1 and Small ADPCM
 
-A host-side audio research project for Hero of Blocks. Dry centered voice
+A host-side audio research project for Hero of Blocks. Dry centered SFX
 previews now start with a message SFX ID and pass through the game's
 request queue, channel selection, Sequence 0 and recompiled audio processor.
+
+## Enemy SFX
+
+With the NTSC 1.0 build available, including Soundfont_1.o, run
+
+```sh
+make -C tools/z64-audio-engine test-enemy
+code -n tools/z64-audio-engine/build/rendered/enemy/
+```
+
+This checks Small ADPCM against an independent decoder and produces five
+WAV/CSV pairs. Run `make -C tools/z64-audio-engine render-sfx ID=0x3900`
+for Dead Hand Bite alone. The 60 reviewed IDs still use explicit asset
+selection. See [enemy tests and limits](docs/development-log/2026-12-28-enemy.md).
 
 ## Instrument and layered SFX
 

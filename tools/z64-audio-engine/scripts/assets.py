@@ -25,7 +25,7 @@ def local(path):
     return candidate
 
 
-def read_effect(font, targets, bank, pos):
+def read_effect(font, targets, bank, pos, allow_small=False):
     header, tuning = struct.unpack(">If", span(font, pos, 8))
     if not header:
         require(tuning == 0 and pos not in targets, "Invalid empty slot")
@@ -34,18 +34,21 @@ def read_effect(font, targets, bank, pos):
     require(header % 4 == 0 and pos in targets, "Invalid sample pointer")
     flags, offset, loop, book = struct.unpack(">4I", span(font, header, 16))
     size = flags & 0xffffff
-    require(flags >> 28 == 0 and size > 0, "Expected ADPCM")
+    require((flags >> 28 == 0 or (allow_small and flags >> 28 == 3)) and size > 0, "Expected ADPCM")
     sample = targets[header + 4]
     require(sample.startswith("SampleBank_0_") and sample.endswith("_Off"), "Invalid sample")
     require(book and loop and not (book % 4 or loop % 4), "Invalid book or loop")
     order, predictors = struct.unpack(">II", span(font, book, 8))
     require(order and predictors, "Empty ADPCM book")
     start, end, count, _ = struct.unpack(">4I", span(font, loop, 16))
-    # Some non-looping NTSC entries mark the end one frame beyond complete blocks.
-    require(start <= end <= (size // 9) * 16 + (count == 0), "Invalid loop interval")
+    # NTSC endpoint metadata can include the even-byte padding.
+    small = flags >> 28 == 3
+    stride = 5 if small else 9
+    extra = (3 if small else 1) if not count else 0
+    require(start <= end <= (size // stride) * 16 + extra, "Invalid loop interval")
     parts = (span(bank, offset, size), span(font, book, 8 + order * predictors * 16),
              span(font, loop, 48 if count else 16))
-    return dict(header=header, sample=sample, offset=offset, size=size, tuning=tuning,
+    return dict(small=small, header=header, sample=sample, offset=offset, size=size, tuning=tuning,
                 book=book, book_name=targets[header + 12], order=order, predictors=predictors,
                 loop=loop, loop_name=targets[header + 8], start=start, end=end, count=count,
                 parts=parts)

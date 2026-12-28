@@ -17,12 +17,12 @@ def semitone(name):
     return key % 128
 
 
-@lru_cache(maxsize=1)
-def catalog():
-    sf = Object(assets.local("soundfonts/Soundfont_0.o").read_bytes())
+@lru_cache(maxsize=3)
+def catalog(font_id=0, allow_small=False):
+    sf = Object(assets.local(f"soundfonts/Soundfont_{font_id}.o").read_bytes())
     bank = Object(assets.local("samplebanks/SampleBank_0.o").read_bytes())
     font, targets = sf.relocate(bank)
-    base, size = sf.absolute["SF0_INSTRUMENT_PTR_LIST"]
+    base, size = sf.absolute[f"SF{font_id}_INSTRUMENT_PTR_LIST"]
     require(size % 4 == 0, "Invalid instrument list")
     result = []
     for pos in range(base, base + size, 4):
@@ -44,12 +44,12 @@ def catalog():
             header, tuning = struct.unpack(">If", span(font, entry, 8))
             require(header and entry in targets, "Missing sample")
             codec = span(font, header, 1)[0] >> 4
-            if codec:
+            if codec and not (allow_small and codec == 3):
                 sample = dict(codec=codec, sample=targets[header+4], tuning=tuning)
             else:
-                sample = assets.read_effect(font, targets, bank.payload, entry)
+                sample = assets.read_effect(font, targets, bank.payload, entry, allow_small)
             zones.append((low, high, sample))
-        result.append(dict(name=targets[pos], label=label, points=points, decay=decay, zones=zones))
+        result.append(dict(lo=lo, hi=hi, name=targets[pos], label=label, points=points, decay=decay, zones=zones))
     return result
 
 

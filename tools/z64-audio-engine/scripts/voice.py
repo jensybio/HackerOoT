@@ -20,9 +20,11 @@ def payload(effect, pitch, volume, pan, instrument=False):
     require((0 < rate < 64 if instrument else 0.125 <= rate < 2), "Effective rate (tuning times pitch) must be in [0.125, 2)")
     require(0 <= volume <= 1 and 0 <= pan <= 127, "Expected volume 0..1 and pan 0..127")
     sample, book, _ = effect["parts"]
-    sample = decode.unpad(sample)
+    small = effect.get("small", False)
+    stride = 5 if small else 9
+    sample = decode.unpad(sample, small)
     require(effect["order"] == 2 and 1 <= effect["predictors"] <= 8, "Unsupported predictor book")
-    require(all(x >> 4 <= 12 and x % 16 < effect["predictors"] for x in sample[::9]), "Bad ADPCM")
+    require(all(x >> 4 <= (14 if small else 12) and x % 16 < effect["predictors"] for x in sample[::stride]), "Bad ADPCM")
     header = struct.pack("<4I2f", len(sample), effect["predictors"], effect["end"], pan, rate, volume)
     return header, sample + book[8:] + effect["parts"][2][16:].ljust(32, b"\0")
 

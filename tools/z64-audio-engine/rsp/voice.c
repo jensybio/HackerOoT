@@ -74,13 +74,14 @@ static float decayStep(unsigned index) {
     return (1.0f / 3) / scale;
 }
 
-static int mapSample(const VoiceEvent* e, unsigned i) {
+static int mapSample(const VoiceEvent* e, unsigned i, int small) {
+    unsigned stride = small ? 5 : 9;
     if (e->keyPlusOne > 128 || e->decayIndex > 255) return -1;
     float rate = e->rate;
     if (e->keyPlusOne) rate *= gPitchFrequencies[e->keyPlusOne - 1];
-    if (!e->size || e->size > VOICE_LIMIT || e->size % 9 || !e->end ||
-        e->end > e->size / 9 * 16 + 1 || e->predictors < 1 || e->predictors > 8 ||
-        !(rate >= 0.125f && rate < 2) || !(e->volume >= 0 && e->volume <= 1) ||
+    if (!e->size || e->size > VOICE_LIMIT || e->size % stride || !e->end ||
+        e->end > e->size / stride * 16 + (small ? 3 : 1) || e->predictors < 1 || e->predictors > 8 ||
+        !(rate >= (small ? 0.03125f : 0.125f) && rate < 2) || !(e->volume >= 0 && e->volume <= 1) ||
         e->pan > 127 || e->envelope > 3 || e->decay > 1 || e->looping > 1 ||
         (e->looping && (e->loopStart >= e->end || e->end - e->loopStart < 512))) return -1;
     if (i == VOICES) return -1;
@@ -95,7 +96,7 @@ static int mapSample(const VoiceEvent* e, unsigned i) {
     s->loop.header.count = e->looping ? 0xFFFFFFFFu : 0;
     s->sample.size = e->size;
     s->sample.medium = MEDIUM_RAM;
-    s->sample.codec = CODEC_ADPCM;
+    s->sample.codec = small ? CODEC_SMALL_ADPCM : CODEC_ADPCM;
     s->sample.sampleAddr = compressed[i];
     s->sample.loop = &s->loop;
     s->sample.book = &s->book;
@@ -116,7 +117,7 @@ static int mapSample(const VoiceEvent* e, unsigned i) {
 static int loadSample(const VoiceEvent* e) {
     unsigned i = 0;
     while (i < VOICES && notes[i].noteSubEu.bitField0.enabled) ++i;
-    return mapSample(e, i);
+    return mapSample(e, i, 0);
 }
 
 void SquareWave(u8* dest) {

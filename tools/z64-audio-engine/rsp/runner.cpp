@@ -156,7 +156,9 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
             if (sequence && test == 13 && !read(alternate)) return false;
             int i;
             if (sequence && test == 21) {
-                i = SequenceAsset(&event, asset++);
+                uint8_t zone[4];
+                if (!read(zone)) return false;
+                i = SequenceAsset(&event, asset++, zone);
                 if (remaining == 1 && SequenceStart(&event, test, alternate) < 0) return false;
             } else {
                 i = sequence ? SequenceStart(&event, test, alternate) : VoiceStart(&event, &expression);
@@ -226,7 +228,9 @@ bool decode(std::vector<uint8_t>& ram, const char* path, const char* output) {
     };
     uint8_t header[6], book[256];
     if (!read(header, 6)) return false;
-    unsigned batch = header[0], predictors = header[1], blocks = 0;
+    bool small = header[0] & 128;
+    unsigned stride = small ? 5 : 9;
+    unsigned batch = header[0] & 127, predictors = header[1], blocks = 0;
     for (int i = 2; i < 6; ++i) blocks = blocks * 256 + header[i];
     if (!batch || batch > 32 || !predictors || predictors > 8 || !blocks ||
         blocks > 262144 || !read(book, predictors * 32)) return false;
@@ -237,11 +241,11 @@ bool decode(std::vector<uint8_t>& ram, const char* path, const char* output) {
         unsigned n = blocks - pos < batch ? blocks - pos : batch;
         unsigned size = n * 32;
         uint8_t input[288]{}, commands[40], pcm[1024];
-        if (!read(input, n * 9) || !read(pcm, size)) return false;
+        if (!read(input, n * stride) || !read(pcm, size)) return false;
         for (unsigned i = 0; i < n; ++i) {
-            if ((input[i * 9] & 15) >= predictors || input[i * 9] >> 4 > 12) return false;
+            if ((input[i * stride] & 15) >= predictors || input[i * stride] >> 4 > (small ? 14 : 12)) return false;
         }
-        Z64_BuildDecode(commands, n, predictors * 32, pos == 0);
+        Z64_BuildDecode(commands, n, predictors * 32, pos == 0, small);
         for (auto mem : {ram.data(), expected.data()}) {
             put(mem, list, commands, sizeof(commands));
             put(mem, Z64_INPUT, input, sizeof(input));
