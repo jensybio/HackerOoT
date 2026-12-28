@@ -125,7 +125,7 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
     bool sequence = tap >= 8;
     unsigned test = tap - 8;
     if (sequence) {
-        if ((test == 21 ? remaining > 3 : remaining != 1) || !length || length % 544) return false;
+        if ((test == 21 ? remaining > VOICES : remaining != 1) || !length || length % 544) return false;
         tap = 0;
     }
     bool extended = tap & 2, tracing = tap & 4;

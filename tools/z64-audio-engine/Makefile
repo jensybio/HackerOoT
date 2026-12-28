@@ -177,3 +177,10 @@ test-small-adpcm: $(BUILD)/task.o
 
 test-enemy: test-small-adpcm $(BUILD)/native_effects.o $(BUILD)/seq0_voice.o $(BUILD)/native_data.o $(BUILD)/task.o $(BUILD)/manager.o $(BUILD)/params.o
 	$(PYTHON) -B scripts/sfx.py --enemy
+
+.PHONY: test-coverage scan-sfx
+test-coverage scan-sfx: $(BUILD)/native_effects.o $(BUILD)/seq0_voice.o $(BUILD)/native_data.o $(BUILD)/task.o $(BUILD)/manager.o $(BUILD)/params.o
+test-coverage:
+	$(PYTHON) -B scripts/sfx.py --demos
+scan-sfx:
+	$(PYTHON) -B scripts/sfx_scan.py

@@ -35,7 +35,10 @@ u32 AudioThread_NextRandom(void) {
     return randomState;
 }
 
-void Audio_SetVolumeScale(u8 player, u8 index, u8 volume, u8 timer) { abort(); }
+void Audio_SetVolumeScale(u8 player, u8 index, u8 volume, u8 timer) {
+    // No background players to duck during a centered timer preview.
+    if (player != SEQ_PLAYER_BGM_MAIN && player != SEQ_PLAYER_BGM_SUB) abort();
+}
 
 void AudioThread_QueueCmdS8(u32 op, s8 value) {
     unsigned channel = (op >> 8) & 255, port = op & 255;

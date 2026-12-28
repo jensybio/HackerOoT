@@ -29,6 +29,8 @@ def generate():
     lines = [",".join(map(str, data[i:i+32])) for i in range(0, len(data), 32)]
     target = decode.BUILD / "seq0.h"
     text = "static const unsigned char original[] = {\n" + ",\n".join(lines) + "\n};\n"
+    from sfx_catalog import catalog
+    text += "static const unsigned short knownIds[] = {" + ",".join(map(str, catalog())) + "};\n"
     if not target.exists() or target.read_text() != text:
         target.write_text(text)
 

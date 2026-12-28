@@ -1,8 +1,32 @@
-# Z64 Audio Engine 0.7.3 – Soundfont 1 and Small ADPCM
+# Z64 Audio Engine 0.7.4 – SFX coverage and shared samples
 
 A host-side audio research project for Hero of Blocks. Dry centered SFX
 previews now start with a message SFX ID and pass through the game's
 request queue, channel selection, Sequence 0 and recompiled audio processor.
+
+## Catalog previews and Shared with
+
+From a built Hero of Blocks NTSC 1.0 checkout, run the short listening test.
+
+```sh
+make -C tools/z64-audio-engine test-coverage
+code -n tools/z64-audio-engine/build/rendered/coverage/
+```
+
+Compare the six dry previews in pairs. Each pair shares a sample.
+For one ID or the full scan, use
+
+```sh
+make -C tools/z64-audio-engine render-sfx ID=0x0810
+make -C tools/z64-audio-engine scan-sfx
+code -n tools/z64-audio-engine/build/coverage/
+```
+
+The scan takes several minutes. It renders temporary PCM for the 1,153
+non-dummy IDs, retaining only coverage.csv and shared-with.csv. Filter the
+latter by sample symbol to find related IDs. The scan uses a fixed 2.04 s
+window. A tail flag means audio was present in the last quarter second.
+See [coverage and limitations](docs/development-log/2026-12-28-coverage.md).
 
 ## Enemy SFX
 

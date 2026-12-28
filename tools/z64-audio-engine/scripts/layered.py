@@ -40,10 +40,13 @@ def zones(font, slots):
 
 
 def packet(ident, slots, tasks, seed):
-    entries = list(zones(int(ident in ENEMIES), slots))
-    require(len(entries) <= 3, "Too many sample zones")
+    return pack(ident, list(zones(int(ident in ENEMIES), slots)), tasks, seed)
+
+
+def pack(ident, entries, tasks, seed):
+    require(len(entries) <= 8, "Too many sample zones")
     out = bytearray(struct.pack("<4I", tasks*544, len(entries) or 1, 29, seed))
-    if not slots:
+    if not entries:
         return out + struct.pack("<II", 0, ident) + bytes(80+4+32)
     for index, inst, part, sample in entries:
         header, data = voice.payload(sample, 1, 1, 64, True)

@@ -79,9 +79,15 @@ static int mapSample(const VoiceEvent* e, unsigned i, int small) {
     if (e->keyPlusOne > 128 || e->decayIndex > 255) return -1;
     float rate = e->rate;
     if (e->keyPlusOne) rate *= gPitchFrequencies[e->keyPlusOne - 1];
+    // Sequence instruments store base tuning, before pitch and resampling.
+#ifdef Z64_SEQ0
+    int validRate = e->envelope == 3 ? rate > 0 && rate < 64 : rate >= 0.125f && rate < 2;
+#else
+    int validRate = rate >= (small ? 0.03125f : 0.125f) && rate < 2;
+#endif
     if (!e->size || e->size > VOICE_LIMIT || e->size % stride || !e->end ||
         e->end > e->size / stride * 16 + (small ? 3 : 1) || e->predictors < 1 || e->predictors > 8 ||
-        !(rate >= (small ? 0.03125f : 0.125f) && rate < 2) || !(e->volume >= 0 && e->volume <= 1) ||
+        !validRate || !(e->volume >= 0 && e->volume <= 1) ||
         e->pan > 127 || e->envelope > 3 || e->decay > 1 || e->looping > 1 ||
         (e->looping && (e->loopStart >= e->end || e->end - e->loopStart < 512))) return -1;
     if (i == VOICES) return -1;

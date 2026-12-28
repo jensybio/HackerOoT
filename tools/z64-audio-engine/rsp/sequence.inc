@@ -186,7 +186,10 @@ int SequenceUpdate(u8* bytes, unsigned* active) {
     Acmd commands[VOICE_LIST_SIZE / 8 * 3];
     s32 count;
     Acmd* tail = AudioSynth_Update(commands, &count, pcm, 544);
-    if (gAudioCtx.audioErrorFlags || count != tail - commands) return 0;
+    if (gAudioCtx.audioErrorFlags || count != tail - commands) {
+        printf("unsupported,Audio error %u or command count mismatch\n", (unsigned)gAudioCtx.audioErrorFlags);
+        return 0;
+    }
     *active = 0;
     for (unsigned i = 0; i < ARRAY_COUNT(snapshots); ++i) {
         NoteSubEu* n = &snapshots[i];
@@ -204,7 +207,15 @@ int SequenceUpdate(u8* bytes, unsigned* active) {
                     if (n->tunedSample == &inst->lowPitchTunedSample) { zone = 0; break; }
                     if (n->tunedSample == &inst->highPitchTunedSample) { zone = 2; break; }
                 }
-                if (instrument == ARRAY_COUNT(byId)) return 0;
+                if (instrument == ARRAY_COUNT(byId)) {
+                    unsigned j = 0;
+                    while (j < ARRAY_COUNT(effects) && n->tunedSample != &effects[j].tunedSample) ++j;
+                    if (j == ARRAY_COUNT(effects)) {
+                        printf("unsupported,Unmapped note source\n");
+                        return 0;
+                    }
+                    instrument = 256 + j;
+                }
             }
             printf("source,%u,%u,%u,%u,%u,%u\n", step - 3 + i / VOICES, i % VOICES, instrument,
                    (unsigned)n->bitField1.hasTwoParts, zone, (unsigned)n->gain);
@@ -214,5 +225,7 @@ int SequenceUpdate(u8* bytes, unsigned* active) {
                (unsigned)n->targetVolLeft, (unsigned)n->resamplingRateFixedPoint,
                (unsigned)n->targetVolRight);
     }
-    return serialize(bytes, commands, tail, *active, 0);
+    int size = serialize(bytes, commands, tail, *active, 0);
+    if (!size) printf("unsupported,%s\n", invalid ? "Unmapped synthesis address" : "Command or sample bounds");
+    return size;
 }

@@ -68,4 +68,18 @@ extern void SequenceStep(unsigned sub);'''),
     if q.count(old) != 1:
         raise ValueError("Review sequence instrumentation at " + old)
     q = q.replace(old, new)
+# Observe real lookups before a missing asset changes the script path.
+for token, kind, arg in [("Audio_GetInstrumentInner(channel->fontId, instId)", 0, "instId"),
+                         ("Audio_GetSoundEffect(channel->fontId, sfxId)", 1, "sfxId"),
+                         ("Audio_GetDrum(channel->fontId, semitone)", 2, "semitone")]:
+    if q.count(token) != 1:
+        raise ValueError("Review lookup " + token)
+    q = q.replace(token, f"(CHECK_ASSET(channel->fontId, {kind}, {arg}), {token})")
+q = """#ifdef Z64_SEQ0
+static void checkAsset(unsigned, unsigned, unsigned);
+#define CHECK_ASSET checkAsset
+#else
+#define CHECK_ASSET(...) ((void)0)
+#endif
+""" + q
 (dest / "seqplayer.c").write_text(q)
