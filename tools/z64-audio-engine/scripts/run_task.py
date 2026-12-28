@@ -1,5 +1,6 @@
 """Build the isolated audio task and run it with a process timeout."""
 import argparse
+import hashlib
 import os
 from pathlib import Path
 import platform
@@ -31,7 +32,7 @@ def compile_runner(source, binary):
     rt = checkout("N64ModernRuntime", RUNTIME, "librecomp/src/rsp.cpp")
     generator = checkout("N64Recomp", rsp.REV, "include/recomp.h")
     includes = [rt / "librecomp/include", rt / "librecomp/include/librecomp",
-                rt / "ultramodern/include", generator / "include", rsp.ROOT / "rsp"]
+                rt / "ultramodern/include", generator / "include"]
     flags = ["-std=c++20", "-O0", "-g", "-UNDEBUG", "-include", "cstring"]
     arch = platform.machine().lower()
     if arch == "x86_64":
@@ -40,11 +41,32 @@ def compile_runner(source, binary):
         includes.append(rt / "thirdparty/sse2neon")
     else:
         raise ValueError(f"Untested RSP vector architecture: {arch}")
-    print(f"Compiling {source.name} with {RUNTIME[:9]} on {arch}", flush=True)
+    if source.name == "rsp_fixture.cpp":
+        flags.append("-DZ64_FIXTURE")
     cmd = shlex.split(os.environ.get("CXX") or "c++")
-    subprocess.run(cmd + flags + ["-I" + str(p) for p in includes] +
-                   [rsp.ROOT / "rsp/runner.cpp", rt / "librecomp/src/rsp.cpp",
-                    source, rsp.BUILD / "task.o", "-o", binary], check=True)
+    args = cmd + flags + ["-I" + str(rsp.ROOT / "rsp")]
+    for directory in includes:
+        args.extend(["-isystem", str(directory)])
+    files = [rsp.ROOT / "rsp/runner.cpp", rt / "librecomp/src/rsp.cpp",
+             source, rsp.BUILD / "task.o"]
+    stamp = binary.with_suffix(".inputs")
+    # Include the pinned runtime headers as well as local inputs. Both
+    # runners share task.o but use separate binaries and build signatures.
+    digest = hashlib.sha256(repr(args).encode())
+    digest.update(subprocess.check_output(cmd + ["--version"]))
+    for path in files + [Path(__file__), rsp.ROOT / "rsp/task.h", rsp.ROOT / "rsp/reference.hpp",
+                         generator / "include/recomp.h", rt / "ultramodern/include/ultramodern/ultra64.h",
+                         *sorted((rt / "librecomp/include/librecomp").glob("rsp*.hpp"))]:
+        digest.update(path.read_bytes())
+    if arch in ("arm64", "aarch64"):
+        digest.update((rt / "thirdparty/sse2neon/sse2neon.h").read_bytes())
+    if binary.is_file() and stamp.is_file() and stamp.read_text() == digest.hexdigest():
+        print(f"Reusing {binary.name} on {arch}", flush=True)
+        return
+    print(f"Compiling {source.name} with {RUNTIME[:9]} on {arch}", flush=True)
+    stamp.unlink(missing_ok=True)
+    subprocess.run(args + files + ["-o", binary], check=True)
+    stamp.write_text(digest.hexdigest())
 
 
 def execute(binary, folder, **kwargs):
@@ -90,7 +112,7 @@ def main():
     binary = rsp.BUILD / "rsp_task"
     compile_runner(source, binary)
     execute(binary, folder, check=True)
-    print("[PASS] First RSP execution: generated aspMain completed both tasks")
+    print("[PASS] RSP verification: 8 commands, 44 tasks, all buffers matched")
 
 
 if __name__ == "__main__":

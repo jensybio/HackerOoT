@@ -19,10 +19,10 @@ build/dependencies. Review upstream licenses before distributing binaries.
 The driver checks the extract sizes and jump table. It regenerates on a
 missing source, missing or different TOML, or newer text extract. Force
 regeneration with make rsp-recomp if files were replaced preserving mtimes.
-The executable is rebuilt each run. After changing compilers, remove
+The driver caches each runner by build inputs and compiler version. After changing compilers, remove
 build/task.o before retrying. A full clean also deletes dependency caches.
 
-## Execution
+## Initial two tasks
 
 - Stage text at RDRAM 0x1000 and data at 0x2000, with zero padding.
 - Store three 8-byte commands at 0x4000. Convert big-endian byte streams
@@ -43,7 +43,7 @@ not transient writes or reads. This is a diagnostic runner, not a sandbox.
 
 ## What counts as a pass
 
-Only the final generated aspMain success message confirms both real tasks.
+The final verification message covers these tasks and the [extended suite](rsp-verification.md).
 A numeric exit diagnostic of 1 means Broke in the pinned runtime, which is
 a normal microcode stop. A process timeout, signal, unexpected exit or byte
 mismatch fails the target. For a byte mismatch report the first physical

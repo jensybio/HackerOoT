@@ -7,6 +7,7 @@
 #include <vector>
 #include "librecomp/rsp.hpp"
 #include "task.h"
+#include "reference.hpp"
 
 extern RspUcodeFunc aspMain;
 static_assert(std::endian::native == std::endian::little);
@@ -22,7 +23,7 @@ static_assert(Z64_OUTPUT + Z64_LENGTH <= ramSize);
 RspExitReason result;
 RspExitReason dispatch(uint8_t* ram, uint32_t address) {
     result = aspMain(ram, address);
-    std::fprintf(stderr, "aspMain exit %d (Broke=%d)\n", int(result), int(RspExitReason::Broke));
+    if (result != RspExitReason::Broke) std::fprintf(stderr, "aspMain exit %d (Broke=%d)\n", int(result), int(RspExitReason::Broke));
     return result;
 }
 
@@ -46,6 +47,28 @@ bool readAsset(uint8_t* ram, unsigned addr, const char* path, unsigned size) {
     return true;
 }
 
+bool submit(std::vector<uint8_t>& ram, const std::vector<uint8_t>& expected, unsigned commandBytes) {
+    OSTask task{};
+    task.t.type = 2;
+    task.t.ucode_boot = task.t.ucode = text;
+    task.t.ucode_boot_size = task.t.ucode_size = 0x1000;
+    task.t.ucode_data = data;
+    task.t.ucode_data_size = dataSize - 1;
+    task.t.data_ptr = list;
+    task.t.data_size = commandBytes;
+    result = RspExitReason::Invalid;
+    if (!recomp::rsp::run_task(ram.data(), &task) || result != RspExitReason::Broke) return false;
+    if (ram == expected) return true;
+    for (unsigned i = 0; i < ram.size(); ++i) {
+        if (ram[i ^ 3] != expected[i ^ 3]) {
+            std::fprintf(stderr, "RDRAM 0x%08X expected %02X got %02X\n", i,
+                         unsigned(expected[i ^ 3]), unsigned(ram[i ^ 3]));
+            return false;
+        }
+    }
+    return false;
+}
+
 bool run(const std::vector<uint8_t>& baseline, bool pattern) {
     auto ram = baseline;
     std::memset(dmem, 0, 4096);
@@ -61,27 +84,47 @@ bool run(const std::vector<uint8_t>& baseline, bool pattern) {
         expected[(Z64_OUTPUT + i) ^ 3] = clear ? 0 : ram[(Z64_INPUT + i) ^ 3];
     }
 
-    OSTask task{};
-    task.t.type = 2;
-    task.t.ucode_boot = task.t.ucode = text;
-    task.t.ucode_boot_size = task.t.ucode_size = 0x1000;
-    task.t.ucode_data = data;
-    task.t.ucode_data_size = dataSize - 1;
-    task.t.data_ptr = list;
-    task.t.data_size = sizeof(commands);
-    result = RspExitReason::Invalid;
-    if (!recomp::rsp::run_task(ram.data(), &task) || result != RspExitReason::Broke) return false;
-    for (unsigned i = 0; i < ram.size(); ++i) {
-        if (ram[i ^ 3] != expected[i ^ 3]) {
-            std::fprintf(stderr, "RDRAM 0x%08X expected %02X got %02X\n", i,
-                         unsigned(expected[i ^ 3]), unsigned(ram[i ^ 3]));
-            return false;
-        }
-    }
+    if (!submit(ram, expected, sizeof(commands))) return false;
     std::printf("[PASS] %s: 32 preserved / 288 cleared / 32 preserved, other RAM unchanged\n",
                 pattern ? "pattern" : "uniform");
     return true;
 }
+
+#ifndef Z64_FIXTURE
+bool verify(std::vector<uint8_t>& ram) {
+    struct Case { const char* name; Operation op; int parameter; };
+    const Case cases[] = {
+        {"DMEMMove", MOVE, 32}, {"DMEMMove", MOVE, 192},
+        {"Duplicate", DUPLICATE, 1}, {"Duplicate", DUPLICATE, 3},
+        {"Stereo interleave", INTERLEAVE, 0}, {"Saturating addition", ADD, 0},
+        {"Mix", MIX, 0}, {"Mix", MIX, 8192}, {"Mix", MIX, 16384},
+        {"Mix", MIX, 24576}, {"Mix", MIX, 32767}, {"Mix", MIX, -16384},
+        {"Mix", MIX, -32768}, {"Stereo pipeline", PIPELINE, 16384}
+    };
+    for (int pass = 0; pass < 3; ++pass) {
+        if (pass != 1) std::memset(dmem, 0, 4096);
+        for (auto test : cases) {
+            reference::Window input{};
+            auto output = reference::prepare(input, test.op, test.parameter);
+            uint8_t bytes[Z64_MAX_COMMANDS * 8];
+            unsigned count = Z64_BuildVerification(bytes, test.op, test.parameter);
+            put(ram.data(), list, bytes, count);
+            put(ram.data(), Z64_INPUT, input.data(), input.size());
+            std::memset(ram.data() + Z64_OUTPUT, 0x55, Z64_WINDOW);
+            auto expected = ram;
+            put(expected.data(), Z64_OUTPUT, output.data(), output.size());
+            if (!submit(ram, expected, count)) {
+                std::fprintf(stderr, "[FAIL] %s parameter=%d pass=%d\n", test.name, test.parameter, pass+1);
+                return false;
+            }
+            if (pass == 0) std::printf("[PASS] %s (%d)\n", test.name, test.parameter);
+        }
+    }
+    std::puts("[PASS] Repeated tasks and explicit DMEM reset");
+    return true;
+}
+#endif
+
 }
 
 int main(int argc, char** argv) {
@@ -94,5 +137,10 @@ int main(int argc, char** argv) {
                   || !readAsset(ram.data(), data, argv[2], dataSize)) return 2;
     recomp::rsp::constants_init();
     recomp::rsp::set_callbacks({selectAudio});
-    return run(ram, false) && run(ram, true) ? 0 : 1;
+    if (!run(ram, false) || !run(ram, true)) return 1;
+#ifdef Z64_FIXTURE
+    return 0;
+#else
+    return verify(ram) ? 0 : 1;
+#endif
 }
