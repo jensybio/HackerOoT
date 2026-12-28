@@ -1,13 +1,13 @@
 # Roadmap
 
-Each row names the evidence needed to close the milestone. Only 0.0 has
-been exercised. Keep changes local to this tool while exploring the port.
+Each row names the evidence needed to close the milestone. 0.1 passes on Linux x86-64.
+The Apple Silicon rerun is pending. Keep changes local to this tool while exploring the port.
 
 | Version | Milestone | Exit test |
 | --- | --- | --- |
 | 0.0 | Research and project foundation | Compile effects.c separately, inventory missing symbols and measure host sizes. |
 | 0.1 | Native foundation | Verify widths and serialized layouts, then run one isolated effects calculation against a reference. |
-| 0.2 | RSP feasibility | Run a guarded command-buffer test through one backend, trying RSPRecomp first. |
+| 0.2 | RSP feasibility | Try RSPRecomp first. Run a guarded load, clear and save test with the verified command byte order. |
 | 0.3 | Memory and assets | Resolve greeting sample and font offsets, reject out-of-range references. |
 | 0.4 | First sound | Decode a local sample through the processor and verify PCM length and content. |
 | 0.5 | Sequence engine | Trigger a note using the interpreter and verify timing across buffer boundaries. |

@@ -1,10 +1,25 @@
-# Z64 Audio Engine 0.0
+# Z64 Audio Engine 0.1
 
 A host-side audio research project for Hero of Blocks. The first playback goal is to
 hear Zoraban Girl's greeting through the same sequence and synthesis logic used by
-the game. This release measures portability. It does not play audio yet.
+the game. This release executes the original portamento calculation. It does not play audio yet.
 
-## Run the probe
+## Run the tests
+
+Use GNU Make and GCC or Clang on a Unix host. Run from the repository root.
+No extracted assets are required.
+
+```sh
+make -C tools/z64-audio-engine clean
+make -C tools/z64-audio-engine layout test
+```
+
+The layout report is descriptive. The tests fail on a broken invariant.
+Run one group with `test-types`, `test-commands` or `test-effects`.
+See [native foundation](docs/native-foundation.md), [function coverage](docs/function-coverage.md)
+and [0.1 results](docs/development-log/2026-12-28-native.md).
+
+## Compare with the 0.0 probe
 
 From the repository root, with GNU Make, a native C11 compiler and `nm` on PATH:
 

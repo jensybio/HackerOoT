@@ -1,7 +1,7 @@
 # Source dependencies
 
-Static inspection of Hero of Blocks NTSC 1.0. Only the effects object has been
-compiled here. These are candidate boundaries, not a complete link graph.
+Static inspection of Hero of Blocks NTSC 1.0. The 0.1 tests compile effects.c and data.c.
+See [function coverage](function-coverage.md) for what runs. These are candidate boundaries, not a complete link graph.
 
 | Source under src/audio | Retain | Isolation work |
 | --- | --- | --- |

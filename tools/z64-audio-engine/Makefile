@@ -27,3 +27,38 @@ $(BUILD)/layout: probes/layout.c Makefile | $(BUILD)
 
 clean:
 	$(RM) -r build
+
+# Use separate objects so probe still measures the unmodified SDK aliases.
+NATIVE_FLAGS := $(HOST_FLAGS) -include include/platform/native_types.h \
+    -ffunction-sections -fdata-sections -ffp-contract=off $(CPPFLAGS) $(CFLAGS)
+ifeq ($(shell uname -s),Darwin)
+STRIP_UNUSED := -Wl,-dead_strip
+else
+STRIP_UNUSED := -Wl,--gc-sections
+endif
+
+.PHONY: layout test test-types test-commands test-effects
+layout: $(BUILD)/native_layout
+	@$<
+
+test: test-types test-commands test-effects
+test-types: $(BUILD)/test_types
+	@$<
+test-commands: $(BUILD)/test_commands
+	@$<
+test-effects: $(BUILD)/test_effects
+	@$<
+
+$(BUILD)/native_layout: probes/layout.c Makefile | $(BUILD)
+	$(CC) $(NATIVE_FLAGS) -MMD -MP -MF $@.d $< $(LDFLAGS) -o $@
+
+$(BUILD)/native_%.o: $(ROOT)/src/audio/internal/%.c Makefile | $(BUILD)
+	$(CC) $(NATIVE_FLAGS) -MMD -MP -c $< -o $@
+
+$(BUILD)/test_effects: $(BUILD)/native_effects.o $(BUILD)/native_data.o
+
+$(BUILD)/test_%: tests/test_%.c Makefile | $(BUILD)
+	$(CC) $(NATIVE_FLAGS) -MMD -MP -MF $@.d $< $(filter %.o,$^) $(LDFLAGS) $(STRIP_UNUSED) -o $@
+
+-include $(BUILD)/native_layout.d $(BUILD)/native_effects.d $(BUILD)/native_data.d \
+    $(BUILD)/test_types.d $(BUILD)/test_commands.d $(BUILD)/test_effects.d

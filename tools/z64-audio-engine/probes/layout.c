@@ -13,10 +13,15 @@ int main(void) {
     REPORT(s32, 4);
     REPORT(u32, 4);
     REPORT(void*, 4);
+    REPORT(Portamento, 12);
     REPORT(TunedSample, 8);
     REPORT(AudioCmd, 8);
     REPORT(Acmd, 8);
     REPORT(SequencePlayer, 0x160);
     REPORT(AudioContext, 0x6450);
+    printf("Field offsets (host / N64)\n");
+    printf("TunedSample.tuning %u / 4\n", (unsigned)offsetof(TunedSample, tuning));
+    printf("AudioCmd.data      %u / 4\n", (unsigned)offsetof(AudioCmd, data));
+    printf("Awords.w1          %u / 4\n", (unsigned)offsetof(Awords, w1));
     return 0;
 }
