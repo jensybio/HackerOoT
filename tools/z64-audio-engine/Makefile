@@ -167,5 +167,6 @@ $(BUILD)/params.o: $(GAME_SRC)/sfx_params.c Makefile | $(BUILD)
 -include $(BUILD)/manager.d $(BUILD)/params.d
 .PHONY: render-sfx test-sfx
 ID ?= 0x6880
-test-sfx render-sfx: $(BUILD)/native_effects.o $(BUILD)/seq0_voice.o $(BUILD)/native_data.o $(BUILD)/task.o $(BUILD)/manager.o $(BUILD)/params.o
-	$(PYTHON) -B scripts/sfx.py $(if $(filter test-sfx,$@),--test,--id "$(ID)")
+.PHONY: test-layered
+test-layered test-sfx render-sfx: $(BUILD)/native_effects.o $(BUILD)/seq0_voice.o $(BUILD)/native_data.o $(BUILD)/task.o $(BUILD)/manager.o $(BUILD)/params.o
+	$(PYTHON) -B scripts/sfx.py $(if $(filter test-layered,$@),--layered,$(if $(filter test-sfx,$@),--test,--id "$(ID)" $(if $(SEED),--seed "$(SEED)")))

@@ -5,6 +5,7 @@ import subprocess
 import sys
 
 import assets
+import layered
 import decode
 from elf_reader import require
 import run_task
@@ -64,9 +65,18 @@ def main():
     choice = parser.add_mutually_exclusive_group(required=True)
     choice.add_argument("--id", type=lambda value: int(value, 0))
     choice.add_argument("--test", action="store_true")
+    choice.add_argument("--layered", action="store_true")
+    parser.add_argument("--seed", type=lambda s: int(s, 0), default=0x12345678)
     args = parser.parse_args()
+    require(0 <= args.seed <= 0xffffffff, "Seed must be an unsigned 32-bit integer")
+    if args.layered:
+        return layered.suite(run_task.prepare_runner("seq0"))
+    if args.id in layered.CASES:
+        timeline.OUTPUT = decode.BUILD / "rendered" / "sfx"
+        layered.render(run_task.prepare_runner("seq0"), args.id, f"sfx-{args.id:04X}", args.seed)
+        return
     if not args.test and args.id not in SLOTS:
-        parser.error("Supported IDs: 0x6850..0x6876 and 0x6880..0x688A")
+        parser.error("Supported IDs: 0x087A, 0x1801, 0x2857, 0x4808, 0x4809, 0x6850..0x6876 and 0x6880..0x688A")
     effects = assets.load()
     runner = run_task.prepare_runner("seq0")
     timeline.OUTPUT = decode.BUILD / "rendered" / "sfx"

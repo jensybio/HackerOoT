@@ -120,20 +120,31 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
     static_assert(sizeof(VoiceEvent) == 88 && VOICE_DATA + VOICES * VOICE_STRIDE <= ramSize);
     uint32_t length, remaining, tap;
     if (!read(length) || !read(remaining) || !read(tap) || length > 384000 ||
-        !remaining || remaining > 256 || tap > 28) return false;
+        !remaining || remaining > 256 || tap > 29) return false;
     static_assert(sizeof(Expression) == 344 && sizeof(VoiceTrace) == 40);
     bool sequence = tap >= 8;
     unsigned test = tap - 8;
     if (sequence) {
-        if (remaining != 1 || !length || length % 544) return false;
+        if ((test == 21 ? remaining > 3 : remaining != 1) || !length || length % 544) return false;
         tap = 0;
     }
     bool extended = tap & 2, tracing = tap & 4;
     tap &= 1;
     std::ofstream trace;
     if (tracing) trace.open(std::string(output) + ".trace", std::ios::binary);
+    if (sequence && test == 21) {
+        uint32_t seed;
+        if (!read(seed)) return false;
+        SequenceSeed(seed);
+    }
     VoiceEvent event{};
-    if (!read(event)) return false;
+    if (!read(event) || (sequence && event.start != 0)) return false;
+    if (sequence && test == 21) {
+        uint8_t wave[512];
+        SquareWave(wave);
+        put(ram.data(), VOICE_WAVE, wave, sizeof(wave));
+    }
+    unsigned asset = 0;
     auto expected = ram;
     unsigned total = 0;
     for (unsigned tick = 0; total < 384000; ++tick) {
@@ -143,7 +154,13 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
             if (extended && !read(expression)) return false;
             short alternate[17]{};
             if (sequence && test == 13 && !read(alternate)) return false;
-            int i = sequence ? SequenceStart(&event, test, alternate) : VoiceStart(&event, &expression);
+            int i;
+            if (sequence && test == 21) {
+                i = SequenceAsset(&event, asset++);
+                if (remaining == 1 && SequenceStart(&event, test, alternate) < 0) return false;
+            } else {
+                i = sequence ? SequenceStart(&event, test, alternate) : VoiceStart(&event, &expression);
+            }
             if (i < 0) {
                 std::fprintf(stderr, "Invalid voice or no free slot at tick %u\n", tick);
                 return false;
@@ -166,6 +183,7 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
                 }
             }
             if (--remaining && !read(event)) return false;
+            if (remaining && sequence && event.start != 0) return false;
         }
         unsigned active;
         uint8_t bytes[VOICE_LIST_SIZE];

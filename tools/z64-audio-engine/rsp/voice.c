@@ -31,6 +31,9 @@ static const void* voiceFilter;
 #endif
 static u32 VoiceAddress(const void* ptr) {
 #ifdef Z64_SEQ0
+    for (unsigned h = 0; h < 4; ++h) {
+        if (ptr == &gWaveSamples[3][64*h]) return VOICE_WAVE + h*128;
+    }
     if (voiceFilter && ptr == voiceFilter) return VOICE_FILTER;
     for (unsigned i = 0; i < VOICES; ++i) {
         // On release the game moves the identity filter into note-owned storage.
@@ -71,7 +74,7 @@ static float decayStep(unsigned index) {
     return (1.0f / 3) / scale;
 }
 
-static int loadSample(const VoiceEvent* e) {
+static int mapSample(const VoiceEvent* e, unsigned i) {
     if (e->keyPlusOne > 128 || e->decayIndex > 255) return -1;
     float rate = e->rate;
     if (e->keyPlusOne) rate *= gPitchFrequencies[e->keyPlusOne - 1];
@@ -80,8 +83,6 @@ static int loadSample(const VoiceEvent* e) {
         !(rate >= 0.125f && rate < 2) || !(e->volume >= 0 && e->volume <= 1) ||
         e->pan > 127 || e->envelope > 3 || e->decay > 1 || e->looping > 1 ||
         (e->looping && (e->loopStart >= e->end || e->end - e->loopStart < 512))) return -1;
-    unsigned i = 0;
-    while (i < VOICES && notes[i].noteSubEu.bitField0.enabled) ++i;
     if (i == VOICES) return -1;
     Slot* s = &slots[i];
     *s = (Slot){ 0 };
@@ -110,6 +111,20 @@ static int loadSample(const VoiceEvent* e) {
         }
     }
     return i;
+}
+
+static int loadSample(const VoiceEvent* e) {
+    unsigned i = 0;
+    while (i < VOICES && notes[i].noteSubEu.bitField0.enabled) ++i;
+    return mapSample(e, i);
+}
+
+void SquareWave(u8* dest) {
+    for (unsigned j = 0; j < 256; j++) {
+        u16 sample = gWaveSamples[3][j];
+        dest[2*j] = sample >> 8;
+        dest[2*j+1] = sample;
+    }
 }
 
 int VoiceStart(const VoiceEvent* e, const Expression* x) {
@@ -253,7 +268,8 @@ static int serialize(u8* bytes, Acmd* commands, Acmd* tail, unsigned active, int
     unsigned count = 0;
     for (Acmd* p = commands; p < tail; p++) {
         unsigned op = p->words.w0 >> 24;
-        if (op == A_LOADBUFF) {
+        if (op == A_LOADBUFF && !(p->words.w1 >= VOICE_WAVE && p->words.w1 < VOICE_WAVE + 512 &&
+                                  ((p->words.w0 >> 16) & 255) == 8)) {
             unsigned off = p->words.w1 - VOICE_DATA, i = off / VOICE_STRIDE;
             if (i >= VOICES || off % VOICE_STRIDE + ((p->words.w0 >> 16) & 255) * 16 >
                 slots[i].sample.size + 64) return 0;

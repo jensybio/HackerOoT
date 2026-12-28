@@ -19,8 +19,8 @@ Apple Silicon. Keep changes local to this tool while exploring the port.
 | 0.6.1 | Native sequence playback | Seven dry ocarina fixtures and exact timeline control on Linux. Mac listening passed. |
 | 0.6.2 | Sequence expression and timing | Eight dry fixtures passed on Linux including 24 pulses across two tempo changes. Mac listening passed. |
 | 0.6.3 | Sequence 0 | Reviewed object, 16 channels, sequence writes and controlled greeting passed on Linux. Mac listening passed. |
-| 0.7.1 | Native SFX manager | 50 centered voice IDs, shared dispatch and explicit stop passed on Linux. Mac listening pending. |
-| 0.7.2 | Instrument and layered SFX | Verify instrument selection, simultaneous layers and stopping sustained sounds. |
+| 0.7.1 | Native SFX manager | 50 centered voice IDs, shared dispatch and explicit stop passed on Linux. Mac listening passed. |
+| 0.7.2 | Instrument and layered SFX | Five additional IDs, synthetic square wave, seeded variation and sustained wind stop passed on Linux. Mac listening pending. |
 | 0.7.3 | Soundfont 1 and coverage | Verify small ADPCM, large indices and report supported routes. |
 | 0.8 | Reverb and authenticity | Compare centered playback with controlled game references and record deviations. |
 | 0.9 | Dialogue Editor | Preview by ID while preserving the existing raw sample fallback. |

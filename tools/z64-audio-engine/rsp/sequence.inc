@@ -97,14 +97,32 @@ static void makeProgram(unsigned test) {
 }
 
 #endif
+void SequenceSeed(unsigned seed) {
+#ifdef Z64_SEQ0
+    extern void ManagerSeed(u32);
+    ManagerSeed(seed);
+#endif
+}
+
+int SequenceAsset(const VoiceEvent* e, unsigned slot) {
+#ifdef Z64_SEQ0
+    return loadInstrument(e, slot);
+#else
+    return -1;
+#endif
+}
+
 int SequenceStart(const VoiceEvent* e, unsigned test, const short* alternate) {
 #ifdef Z64_SEQ0
-    if (test < 15 || test > 20 || channelCount || e->looping || e->keyPlusOne || e->envelope ||
-        (test < 18 && e->size != 1998) || loadSample(e) != 0) return -1;
+    if (test < 15 || test > 21 || channelCount) return -1;
+    if (test != 21 && (e->looping || e->keyPlusOne || e->envelope ||
+        (test < 18 && e->size != 1998) || loadSample(e) != 0)) return -1;
     mode = test - 15;
     if (mode >= 3) {
         requestId = e->stop;
-        if (requestId >= 0x6880 && requestId <= 0x688A) effectIndex = 136 + requestId - 0x6880;
+        if (mode == 6) {
+            if (!validSet(requestId)) return -1;
+        } else if (requestId >= 0x6880 && requestId <= 0x688A) effectIndex = 136 + requestId - 0x6880;
         else if (requestId >= 0x6850 && requestId <= 0x6876) effectIndex = 89 + requestId - 0x6850;
         else return -1;
         playerIndex = SEQ_PLAYER_SFX;
@@ -165,7 +183,7 @@ int SequenceStart(const VoiceEvent* e, unsigned test, const short* alternate) {
 }
 
 int SequenceUpdate(u8* bytes, unsigned* active) {
-    Acmd commands[VOICE_LIST_SIZE / 8];
+    Acmd commands[VOICE_LIST_SIZE / 8 * 3];
     s32 count;
     Acmd* tail = AudioSynth_Update(commands, &count, pcm, 544);
     if (gAudioCtx.audioErrorFlags || count != tail - commands) return 0;
@@ -174,6 +192,19 @@ int SequenceUpdate(u8* bytes, unsigned* active) {
         NoteSubEu* n = &snapshots[i];
         if (!n->bitField0.enabled) continue;
         *active |= 1u << (i % VOICES);
+#ifdef Z64_SEQ0
+        if (mode == 6) {
+            unsigned instrument = 131;
+            if (!n->bitField1.isSyntheticWave) {
+                for (instrument = 0; instrument < ARRAY_COUNT(byId); ++instrument) {
+                    if (byId[instrument] && n->tunedSample == &byId[instrument]->normalPitchTunedSample) break;
+                }
+                if (instrument == ARRAY_COUNT(byId)) return 0;
+            }
+            printf("source,%u,%u,%u,%u\n", step - 3 + i / VOICES, i % VOICES, instrument,
+                   (unsigned)n->bitField1.hasTwoParts);
+        }
+#endif
         printf("voice,%u,%u,%u,%u,%u\n", step - 3 + i / VOICES, i % VOICES,
                (unsigned)n->targetVolLeft, (unsigned)n->resamplingRateFixedPoint,
                (unsigned)n->targetVolRight);

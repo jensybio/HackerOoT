@@ -1,10 +1,30 @@
-# Z64 Audio Engine 0.7.1 – Native SFX Manager
+# Z64 Audio Engine 0.7.2 – Instrument and Layered SFX
 
 A host-side audio research project for Hero of Blocks. Dry centered voice
 previews now start with a message SFX ID and pass through the game's
 request queue, channel selection, Sequence 0 and recompiled audio processor.
 
-## Centered SFX previews
+## Instrument and layered SFX
+
+From a built Hero of Blocks NTSC 1.0 checkout run
+
+```sh
+make -C tools/z64-audio-engine test-layered
+code -n tools/z64-audio-engine/build/rendered/layered/
+```
+
+The six WAV/CSV pairs cover Sword Swing, Decide, Cursor, Wind Trap,
+Magic Wind Normal and a second Sword Swing with a different seed.
+The same five IDs work with the single-ID renderer, for example
+
+```sh
+make -C tools/z64-audio-engine render-sfx ID=0x1801 SEED=42
+```
+
+Individual results go to build/rendered/sfx. SEED controls the deterministic
+pitch variation for Sword Swing. See [IDs, scope and listening notes](docs/development-log/2026-12-28-layered.md).
+
+## Centered voice previews
 
 From a built NTSC 1.0 checkout run
 
@@ -15,7 +35,7 @@ make -C tools/z64-audio-engine render-sfx ID=0x688A
 ```
 
 The test renders 50 IDs and saves seven WAV/CSV pairs. The single-ID
-command accepts 0x6850–0x6876 or 0x6880–0x688A and writes sfx-XXXX.wav
+command also accepts 0x6850–0x6876 or 0x6880–0x688A and writes sfx-XXXX.wav
 and its CSV to the same directory. Other routes are rejected. See
 [scope and listening notes](docs/development-log/2026-12-28-manager.md).
 

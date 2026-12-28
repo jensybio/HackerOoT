@@ -27,6 +27,8 @@ static u8 sAudioBaseFilter2, sAudioExtraFilter2;
 static unsigned tick;
 static u32 randomState = 0x12345678;
 
+void ManagerSeed(u32 seed) { randomState = seed; }
+
 // Reproducible offline clock instead of osGetCount.
 u32 AudioThread_NextRandom(void) {
     randomState = (tick + 0x1234567u) * (randomState + tick / 3);
@@ -47,7 +49,7 @@ void AudioThread_QueueCmdS8(u32 op, s8 value) {
 void Audio_SetSfxProperties(u8 bank, u8 index, u8 channel) {
     SfxBankEntry* entry = &gSfxBanks[bank][index];
     SequenceChannel* c = gAudioCtx.seqPlayers[SEQ_PLAYER_SFX].channels[channel];
-    if (bank != BANK_VOICE || entry->posX != &gSfxDefaultPos.x || entry->dist != 0) abort();
+    if (entry->posX != &gSfxDefaultPos.x || entry->dist != 0) abort();
     c->freqScale = Audio_ComputeSfxFreqScale(bank, index) * *entry->freqScale;
     c->changes.s.freqScale = true;
     AUDIOCMD_CHANNEL_SET_IO(SEQ_PLAYER_SFX, channel, 2, (s8)(127 * *entry->vol));
@@ -59,7 +61,7 @@ void ManagerStep(unsigned step, u16 id, unsigned mode) {
     if (step == 12 || (mode == 4 && step == 195)) {
         SFX_PLAY_CENTERED(id);
     }
-    if (mode == 5 && step == 30) Audio_StopSfxById(id);
+    if ((mode == 5 && step == 30) || (id == 0x2857 && step == 360)) Audio_StopSfxById(id);
     Audio_ProcessSfxRequests();
     func_800F8F88();
 }
