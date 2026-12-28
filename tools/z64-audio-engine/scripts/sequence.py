@@ -14,8 +14,14 @@ from elf_reader import require
 def render(runner, test):
     _, sample, envelope, details = instruments.parameters({"instrument": 52, "note": "C4"})
     header, data = voice.payload(sample, 1, 1, 64, True)
-    packet = struct.pack("<5I", 544 * 180, 1, 8 + test, 0, 0xffffffff) + header
-    packet += struct.pack("<4I", sample["start"], 1, envelope, 1) + details + data
+    packet = struct.pack("<5I", 544 * (640 if test == 14 else 180), 1, 8 + test, 0, 0xffffffff) + header
+    packet += struct.pack("<4I", sample["start"], 1, envelope, 1) + details
+    if test == 13:
+        alt, _, other = instruments.select(53, "C4")
+        require(other == sample and len(alt["points"]) <= 8, "Instrument 53 must share sample and tuning")
+        packet += struct.pack("<h", alt["decay"]) + b"".join(
+            struct.pack("<hh", *p) for p in alt["points"]).ljust(32, b"\0")
+    packet += data
     with tempfile.TemporaryDirectory(dir=decode.BUILD) as tmp:
         source, result = Path(tmp) / "sequence", Path(tmp) / "pcm"
         source.write_bytes(packet)
@@ -36,30 +42,41 @@ CASES = (
 )
 
 
-def check(test, pcm, log):
-    name, starts, end = CASES[test]
-    require(len(pcm) == 544 * 180 * 4 and any(pcm) and not any(pcm[-32000:]), name + " PCM")
+def inspect(pcm, log, name, tasks):
+    voices, routes = {}, []
+    require(len(pcm) == 544 * tasks * 4 and any(pcm) and not any(pcm[-32000:]), name + " PCM")
     require(not any(pcm[:176 * 4]), "Note started before first tempo crossing")
     notes, ends, levels = [], [], set()
     rates = set()
-    rows = ["type,step,frame,level,pc,opcode,slot,left_target,rate_q15"]
+    rows = ["type,step,frame,level,pc,opcode,slot,left_target,rate_q15,channel,layer,right_target"]
     for line in log.splitlines():
         kind, *fields = line.split(",")
-        step, index, a, b = map(int, fields)
+        step, index, a, b, *extra = map(int, fields)
         frame = timeline.frame(step)
         if kind == "op":
+            channel, layer = extra
+            require((channel >= 0) == (index >= 1) and (layer >= 0) == (index == 2), "Unknown route")
             levels.add(index)
             if index == 2 and b in (39, 46):
                 notes.append(step)
+                routes.append((channel, layer))
             if index == 2 and a == 40 and b == 255:
                 ends.append(step)
-            rows.append(f"op,{step},{frame},{('sequence','channel','layer')[index]},{a},{b},,,")
+            rows.append(f"op,{step},{frame},{('sequence','channel','layer')[index]},{a},{b},,,,{channel if channel >= 0 else ''},{layer if layer >= 0 else ''},")
         else:
             require(kind == "voice" and 0 <= index < 8 and 0 < b < 65536, "Invalid snapshot")
+            voices.setdefault(step, []).append((a, extra[0], b))
             if step == 50:
                 rates.add(b)
-            rows.append(f"voice,{step},{frame},,,,{index},{a},{b}")
-    require(levels == {0, 1, 2} and notes == starts and ends == [end],
+            rows.append(f"voice,{step},{frame},,,,{index},{a},{b},,,{extra[0]}")
+    require(levels == {0, 1, 2}, "Missing interpreter level")
+    return notes, ends, rates, routes, voices, rows
+
+
+def check(test, pcm, log):
+    name, starts, end = CASES[test]
+    notes, ends, rates, _, _, rows = inspect(pcm, log, name, 180)
+    require(notes == starts and ends == [end],
             f"{name} timing: {notes}, end {ends}")
     if test == 4:
         require(len(rates) == 2, "Two pitches must overlap")

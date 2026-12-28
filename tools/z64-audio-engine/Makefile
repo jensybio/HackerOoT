@@ -140,3 +140,7 @@ test-expression: $(BUILD)/native_effects.o $(BUILD)/voice.o $(BUILD)/native_data
 .PHONY: test-sequence
 test-sequence: $(BUILD)/native_effects.o $(BUILD)/voice.o $(BUILD)/native_data.o $(BUILD)/task.o
 	$(PYTHON) -B scripts/sequence.py
+
+.PHONY: test-sequence-expression
+test-sequence-expression: $(BUILD)/native_effects.o $(BUILD)/voice.o $(BUILD)/native_data.o $(BUILD)/task.o
+	$(PYTHON) -B scripts/sequence_expression.py

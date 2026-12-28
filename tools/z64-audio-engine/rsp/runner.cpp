@@ -116,7 +116,7 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
     static_assert(sizeof(VoiceEvent) == 88 && VOICE_DATA + VOICES * VOICE_STRIDE <= ramSize);
     uint32_t length, remaining, tap;
     if (!read(length) || !read(remaining) || !read(tap) || length > 384000 ||
-        !remaining || remaining > 256 || tap > 14) return false;
+        !remaining || remaining > 256 || tap > 22) return false;
     static_assert(sizeof(Expression) == 344 && sizeof(VoiceTrace) == 40);
     bool sequence = tap >= 8;
     unsigned test = tap - 8;
@@ -137,7 +137,9 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
         while (remaining && event.start == tick) {
             Expression expression{};
             if (extended && !read(expression)) return false;
-            int i = sequence ? SequenceStart(&event, test) : VoiceStart(&event, &expression);
+            short alternate[17]{};
+            if (sequence && test == 13 && !read(alternate)) return false;
+            int i = sequence ? SequenceStart(&event, test, alternate) : VoiceStart(&event, &expression);
             if (i < 0) {
                 std::fprintf(stderr, "Invalid voice or no free slot at tick %u\n", tick);
                 return false;

@@ -10,8 +10,8 @@ static NoteSubEu snapshots[3 * VOICES];
 static float decayTable[256];
 static SoundFont font;
 static Instrument ocarina;
-static Instrument* instruments[53];
-static u8 program[64];
+static Instrument* instruments[54];
+static u8 program[192];
 
 void SequenceStep(unsigned sub) {
     if (sub != 2 - step % 3) abort();
@@ -22,7 +22,18 @@ void SequenceStep(unsigned sub) {
 void SequenceOp(unsigned kind, SeqScriptState* state) {
     __UINTPTR_TYPE__ pc = (__UINTPTR_TYPE__)state->pc - (__UINTPTR_TYPE__)program;
     if (!budget-- || pc >= sizeof(program) - 4 || state->depth >= ARRAY_COUNT(state->stack)) abort();
-    printf("op,%u,%u,%u,%u\n", step - 1, kind, (unsigned)pc, (unsigned)*state->pc);
+    int channel = -1, layer = -1;
+    for (int i = 0; kind && i < SEQ_NUM_CHANNELS; ++i) {
+        SequenceChannel* c = gAudioCtx.seqPlayers[0].channels[i];
+        if (kind == 1 && state == &c->scriptState) channel = i;
+        for (int j = 0; kind == 2 && j < ARRAY_COUNT(c->layers); ++j) {
+            if (c->layers[j] && state == &c->layers[j]->scriptState) {
+                channel = i;
+                layer = j;
+            }
+        }
+    }
+    printf("op,%u,%u,%u,%u,%d,%d\n", step - 1, kind, (unsigned)pc, (unsigned)*state->pc, channel, layer);
 }
 
 // Only the allocations made by the two original initializers are supported.
@@ -47,7 +58,10 @@ s32 AudioLoad_SlowLoadSeq(s32 id, u8* ram, s8* status) { abort(); return -1; }
 s32 AudioLoad_SyncInitSeqPlayer(s32 player, s32 id, s32 arg) { abort(); return -1; }
 u32 AudioThread_NextRandom(void) { abort(); return 0; }
 
+#include "modulation.inc"
+
 static void makeProgram(unsigned test) {
+    if (test >= BEND) { modulationProgram(test); return; }
     // All jumps have constant in-bounds targets. One counted loop, no recursion.
     unsigned repeat = test == 3 || test >= 5;
     u8 bpm = test == 5 ? 80 : test == 6 ? 160 : 120;
@@ -68,8 +82,8 @@ static void makeProgram(unsigned test) {
     if (test != 4) program[50] = ASEQ_OP_END;
 }
 
-int SequenceStart(const VoiceEvent* e, unsigned test) {
-    if (test > 6 || channelCount || e->keyPlusOne != 40 || e->envelope != 3 ||
+int SequenceStart(const VoiceEvent* e, unsigned test, const short* alternate) {
+    if (test > TEMPO || channelCount || e->keyPlusOne != 40 || e->envelope != 3 ||
         !e->looping || !(e->rate >= 0.5f && e->rate < 1.5f)) return -1;
     if (loadSample(e) != 0) return -1;
     ocarina.normalRangeHi = 127;
@@ -77,6 +91,19 @@ int SequenceStart(const VoiceEvent* e, unsigned test) {
     ocarina.adsrDecayIndex = e->decayIndex;
     ocarina.envelope = slots[0].points;
     instruments[52] = &ocarina;
+    if (test == SWITCH) {
+        static Instrument second;
+        static EnvelopePoint env[8];
+        second = ocarina;
+        second.envelope = env;
+        second.adsrDecayIndex = alternate[0];
+        for (unsigned i = 0; i < 8; ++i) {
+            env[i] = (EnvelopePoint){alternate[1 + i*2], alternate[2 + i*2]};
+            if (env[i].delay == ADSR_HANG) break;
+            if (env[i].delay <= 0 || env[i].arg < 0 || i == 7) return -1;
+        }
+        instruments[53] = &second;
+    }
     font.numInstruments = ARRAY_COUNT(instruments);
     font.instruments = instruments;
     gAudioCtx.soundFontList = &font;
@@ -114,8 +141,9 @@ int SequenceUpdate(u8* bytes, unsigned* active) {
         NoteSubEu* n = &snapshots[i];
         if (!n->bitField0.enabled) continue;
         *active |= 1u << (i % VOICES);
-        printf("voice,%u,%u,%u,%u\n", step - 3 + i / VOICES, i % VOICES,
-               (unsigned)n->targetVolLeft, (unsigned)n->resamplingRateFixedPoint);
+        printf("voice,%u,%u,%u,%u,%u\n", step - 3 + i / VOICES, i % VOICES,
+               (unsigned)n->targetVolLeft, (unsigned)n->resamplingRateFixedPoint,
+               (unsigned)n->targetVolRight);
     }
     return serialize(bytes, commands, tail, *active, 0);
 }
