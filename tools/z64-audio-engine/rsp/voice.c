@@ -26,7 +26,13 @@ static _Alignas(16) u8 compressed[VOICES][VOICE_STRIDE];
 static int invalid;
 static EnvelopePoint attack[] = { { 60, 32000 }, { ADSR_HANG, 0 } };
 
+#ifdef Z64_SEQ0
+static const void* voiceFilter;
+#endif
 static u32 VoiceAddress(const void* ptr) {
+#ifdef Z64_SEQ0
+    if (voiceFilter && ptr == voiceFilter) return VOICE_FILTER;
+#endif
     __UINTPTR_TYPE__ delta = (__UINTPTR_TYPE__)ptr - (__UINTPTR_TYPE__)pcm;
     if (delta < sizeof(pcm)) return VOICE_PCM + delta;
     for (unsigned i = 0; i < VOICES; i++) {
@@ -34,6 +40,7 @@ static u32 VoiceAddress(const void* ptr) {
         __UINTPTR_TYPE__ offset = (__UINTPTR_TYPE__)ptr - (__UINTPTR_TYPE__)compressed[i];
         if (offset < s->sample.size + 64) return VOICE_DATA + i * VOICE_STRIDE + offset;
         if (ptr == s->book.book) return VOICE_BOOK + 256 * i;
+        if (ptr == s->state.mixEnvelopeState) return VOICE_HISTORY + 64*i;
         if (ptr == s->state.adpcmdecState) return VOICE_STATE + 64 * i;
         if (ptr == s->state.finalResampleState) return VOICE_STATE + 64 * i + 32;
         if (ptr == s->loop.predictorState) return VOICE_LOOP + 32 * i;

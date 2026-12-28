@@ -22,7 +22,7 @@ def string(table, pos):
 
 
 class Object:
-    def __init__(self, data):
+    def __init__(self, data, payload_section='.rodata'):
         require(span(data, 0, 7) == b'\x7fELF\x01\x02\x01', "Expected big-endian ELF32")
         kind, machine, version, _, _, start, _, size, _, _, stride, count, names = (
             struct.unpack(">HHIIIIIHHHHHH", span(data, 16, 36)))
@@ -36,7 +36,7 @@ class Object:
             name = string(strings, header[0])
             require(name not in self.index, "Duplicate section " + name)
             self.index[name] = i
-        self.ro = self.index['.rodata']
+        self.ro = self.index[payload_section]
         self.payload = self.section(self.ro, 1)
         table = self.index['.symtab']
         symbols = self.section(table, 2, 16)

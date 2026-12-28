@@ -44,7 +44,11 @@ for expr in ("playbackState->parentLayer", "gAudioCtx.soundFontList[fontId].drum
 guard = "(__UINTPTR_TYPE__)playbackState->parentLayer < 0x7FFFFFFF"
 if p.count(guard) != 1:
     raise ValueError("Check playback parent guard")
-(dest / "playback.inc").write_text(p.replace(guard, "playbackState->parentLayer == NULL"))
+p = p.replace(guard, "playbackState->parentLayer == NULL")
+p = p.replace("(__UINTPTR_TYPE__)gAudioCtx.soundFontList[fontId].soundEffects < AUDIO_RELOCATED_ADDRESS_START",
+              "gAudioCtx.soundFontList[fontId].soundEffects == NULL")
+(dest / "playback.inc").write_text(p)
+
 
 q = (src / "seqplayer.c").read_text()
 for old, new in [

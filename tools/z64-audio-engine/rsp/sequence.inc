@@ -11,12 +11,20 @@ static float decayTable[256];
 static SoundFont font;
 static Instrument ocarina;
 static Instrument* instruments[54];
+#ifdef Z64_SEQ0
+#include "zero.inc"
+#else
 static u8 program[192];
+#endif
 
 void SequenceStep(unsigned sub) {
     if (sub != 2 - step % 3) abort();
     step++;
     budget = 64;
+#ifdef Z64_SEQ0
+    budget = 1024;
+    trigger();
+#endif
 }
 
 void SequenceOp(unsigned kind, SeqScriptState* state) {
@@ -50,14 +58,17 @@ s32 AudioLoad_IsSeqLoadComplete(s32 id) { return id == 0; }
 void AudioLoad_SetFontLoadStatus(s32 id, s32 status) { if (id) abort(); }
 void AudioLoad_SetSeqLoadStatus(s32 id, s32 status) { if (id) abort(); }
 void Audio_InvalDCache(void* buf, s32 size) {}
+#ifndef Z64_SEQ0
 void* AudioHeap_SearchCaches(s32 type, s32 cache, s32 id) { abort(); return NULL; }
 void AudioHeap_LoadFilter(s16* filter, s32 lo, s32 hi) { abort(); }
+#endif
 void AudioLoad_ScriptLoad(s32 type, s32 id, s8* status) { abort(); }
 s32 AudioLoad_SlowLoadSample(s32 fontId, s32 id, s8* status) { abort(); return -1; }
 s32 AudioLoad_SlowLoadSeq(s32 id, u8* ram, s8* status) { abort(); return -1; }
 s32 AudioLoad_SyncInitSeqPlayer(s32 player, s32 id, s32 arg) { abort(); return -1; }
 u32 AudioThread_NextRandom(void) { abort(); return 0; }
 
+#ifndef Z64_SEQ0
 #include "modulation.inc"
 
 static void makeProgram(unsigned test) {
@@ -82,7 +93,13 @@ static void makeProgram(unsigned test) {
     if (test != 4) program[50] = ASEQ_OP_END;
 }
 
+#endif
 int SequenceStart(const VoiceEvent* e, unsigned test, const short* alternate) {
+#ifdef Z64_SEQ0
+    if (test < 15 || test > 17 || channelCount || e->looping || e->keyPlusOne || e->envelope ||
+        e->size != 1998 || loadSample(e) != 0) return -1;
+    mode = test - 15;
+#else
     if (test > TEMPO || channelCount || e->keyPlusOne != 40 || e->envelope != 3 ||
         !e->looping || !(e->rate >= 0.5f && e->rate < 1.5f)) return -1;
     if (loadSample(e) != 0) return -1;
@@ -107,6 +124,7 @@ int SequenceStart(const VoiceEvent* e, unsigned test, const short* alternate) {
     font.numInstruments = ARRAY_COUNT(instruments);
     font.instruments = instruments;
     gAudioCtx.soundFontList = &font;
+#endif
     gAudioCtx.notes = notes;
     gAudioCtx.numNotes = VOICES;
     gAudioCtx.noteSubsEu = snapshots;
@@ -124,7 +142,11 @@ int SequenceStart(const VoiceEvent* e, unsigned test, const short* alternate) {
     Audio_InitNoteFreeList();
     AudioSeq_InitSequencePlayers();
     AudioSeq_InitSequencePlayerChannels(0);
+#ifdef Z64_SEQ0
+    initZero();
+#else
     makeProgram(test);
+#endif
     SequencePlayer* player = &gAudioCtx.seqPlayers[0];
     player->seqData = player->scriptState.pc = program;
     player->enabled = true;

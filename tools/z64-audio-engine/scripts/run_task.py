@@ -51,7 +51,7 @@ def compile_runner(source, binary, voice=False):
              source, rsp.BUILD / "task.o"]
     if voice:
         args.extend(["-DZ64_VOICE", "-Wl,-dead_strip" if platform.system() == "Darwin" else "-Wl,--gc-sections"])
-        files.extend([rsp.BUILD / "voice.o", rsp.BUILD / "native_effects.o", rsp.BUILD / "native_data.o"])
+        files.extend([rsp.BUILD / ("seq0_voice.o" if voice == "seq0" else "voice.o"), rsp.BUILD / "native_effects.o", rsp.BUILD / "native_data.o"])
     stamp = binary.with_suffix(".inputs")
     # Include the pinned runtime headers as well as local inputs. Both
     # runners share task.o but use separate binaries and build signatures.
@@ -123,7 +123,7 @@ def prepare_runner(voice=False):
         rsp.translate(rsp.toolchain(), directory, settings)
     else:
         print("Reusing", source)
-    binary = rsp.BUILD / ("rsp_voice" if voice else "rsp_task")
+    binary = rsp.BUILD / ("rsp_seq0" if voice == "seq0" else "rsp_voice" if voice else "rsp_task")
     compile_runner(source, binary, voice)
     return binary, folder
 

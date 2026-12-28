@@ -1,9 +1,22 @@
-# Z64 Audio Engine 0.6.2 – Sequence Expression and Timing
+# Z64 Audio Engine 0.6.3 – Sequence 0
 
 A host-side audio research project for Hero of Blocks. The first playback goal is to
 hear Zoraban Girl's greeting through the same sequence and synthesis logic used by
 the game. Version 0.6.1 runs small controlled programs through the original
 sequence, channel and layer interpreters.
+
+## Sequence 0
+
+From a built Hero of Blocks NTSC 1.0 checkout run
+
+```sh
+make -C tools/z64-audio-engine test-sequence-zero
+code -n tools/z64-audio-engine/build/rendered/sequence-zero/
+```
+
+Listen for one dry greeting in 01 and two matching greetings in 02. Each WAV
+has a CSV of interpreter events and active voices. The isolated test supplies
+the voice channel and IO values directly. See [scope and verification](docs/development-log/2026-12-28-sequence-zero.md).
 
 ## Sequence expression and timing
 

@@ -144,3 +144,14 @@ test-sequence: $(BUILD)/native_effects.o $(BUILD)/voice.o $(BUILD)/native_data.o
 .PHONY: test-sequence-expression
 test-sequence-expression: $(BUILD)/native_effects.o $(BUILD)/voice.o $(BUILD)/native_data.o $(BUILD)/task.o
 	$(PYTHON) -B scripts/sequence_expression.py
+
+.PHONY: test-sequence-zero seq0-image
+seq0-image: | $(BUILD)
+	$(PYTHON) -B scripts/sequence_zero.py generate
+
+$(BUILD)/seq0_voice.o: $(BUILD)/voice.o seq0-image
+	$(CC) $(NATIVE_FLAGS) -DMML_VERSION=0 -DZ64_SEQ0 -I$(BUILD) -MMD -MP -c rsp/voice.c -o $@
+
+-include $(BUILD)/seq0_voice.d
+test-sequence-zero: $(BUILD)/native_effects.o $(BUILD)/seq0_voice.o $(BUILD)/native_data.o $(BUILD)/task.o
+	$(PYTHON) -B scripts/sequence_zero.py

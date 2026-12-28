@@ -51,7 +51,7 @@ bool readAsset(uint8_t* ram, unsigned addr, const char* path, unsigned size) {
 }
 
 bool submit(std::vector<uint8_t>& ram, std::vector<uint8_t>& expected, unsigned commandBytes, unsigned voiceBytes = 0,
-            unsigned active = 0, bool tap = false) {
+            unsigned active = 0, bool tap = false, bool filter = false) {
     OSTask task{};
     task.t.type = 2;
     task.t.ucode_boot = task.t.ucode = text;
@@ -68,6 +68,10 @@ bool submit(std::vector<uint8_t>& ram, std::vector<uint8_t>& expected, unsigned 
             if (!(active & (1u << i))) continue;
             unsigned addr = VOICE_STATE + 64*i;
             std::memcpy(expected.data() + addr, ram.data() + addr, 64);
+            if (filter) {
+                unsigned history = VOICE_HISTORY + 64*i;
+                std::memcpy(expected.data() + history, ram.data() + history, 64);
+            }
         }
         if (tap) std::memcpy(expected.data() + VOICE_TAP, ram.data() + VOICE_TAP, 256);
         std::memcpy(expected.data() + VOICE_PCM, ram.data() + VOICE_PCM, voiceBytes);
@@ -116,7 +120,7 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
     static_assert(sizeof(VoiceEvent) == 88 && VOICE_DATA + VOICES * VOICE_STRIDE <= ramSize);
     uint32_t length, remaining, tap;
     if (!read(length) || !read(remaining) || !read(tap) || length > 384000 ||
-        !remaining || remaining > 256 || tap > 22) return false;
+        !remaining || remaining > 256 || tap > 25) return false;
     static_assert(sizeof(Expression) == 344 && sizeof(VoiceTrace) == 40);
     bool sequence = tap >= 8;
     unsigned test = tap - 8;
@@ -155,6 +159,11 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
                 put(mem, VOICE_BOOK + 256*i, data.data() + event.size, coeff);
                 put(mem, VOICE_LOOP + 32*i, data.data() + event.size + coeff, 32);
                 put(mem, VOICE_STATE + 64*i, zeros, 64);
+                if (sequence && test >= 15) {
+                    uint8_t identity[16]{0, 0, 0, 0, 0, 0, 127, 255};
+                    put(mem, VOICE_FILTER, identity, 16);
+                    for (unsigned j = 0; j < VOICES; j++) put(mem, VOICE_HISTORY + j*64, zeros, 64);
+                }
             }
             if (--remaining && !read(event)) return false;
         }
@@ -177,7 +186,7 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
         put(ram.data(), list, bytes, count);
         put(expected.data(), list, bytes, count);
         std::memset(dmem, 0, 4096);
-        if (!submit(ram, expected, count, frames * 4, active, tap)) return false;
+        if (!submit(ram, expected, count, frames * 4, active, tap, sequence && test >= 15)) return false;
         unsigned n = length && total + frames > length ? length - total : frames;
         unsigned address = tap ? VOICE_TAP : VOICE_PCM;
         unsigned size = tap ? n * 5 / 4 : n * 4;

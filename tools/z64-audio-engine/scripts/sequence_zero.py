@@ -1,0 +1,82 @@
+"""Controlled dispatch through the reviewed HoB Sequence 0 object."""
+import hashlib
+import struct
+import sys
+import tempfile
+from pathlib import Path
+
+import assets
+import decode
+from elf_reader import Object, require
+import run_task
+from sequence import inspect
+import timeline
+import voice
+
+DIGEST = "0ba876f9337c37db2c537306fe6c872c93b155a447050bc1862c92a5cbd991f7"
+
+
+def image():
+    obj = Object(assets.local("sequences/seq_0.prg.o").read_bytes(), ".data")
+    require(obj.section(obj.index[".note.fonts"], 7) == bytes([1, 0]), "Unexpected font order")
+    require(hashlib.sha256(obj.payload).hexdigest() == DIGEST,
+            "Unreviewed Sequence 0. Check the HoB NTSC 1.0 build and review changes before execution.")
+    return obj.payload
+
+
+def generate():
+    data = image()
+    lines = [",".join(map(str, data[i:i+32])) for i in range(0, len(data), 32)]
+    target = decode.BUILD / "seq0.h"
+    text = "static const unsigned char original[] = {\n" + ",\n".join(lines) + "\n};\n"
+    if not target.exists() or target.read_text() != text:
+        target.write_text(text)
+
+
+def run(runner, effect, mode):
+    header, data = voice.payload(effect, 1, 1, 64)
+    packet = struct.pack("<5I", 120 * 544, 1, 23 + mode, 0, 0xffffffff) + header + bytes(56) + data
+    with tempfile.TemporaryDirectory(dir=decode.BUILD) as tmp:
+        source, result = Path(tmp) / "sequence", Path(tmp) / "pcm"
+        source.write_bytes(packet)
+        proc = run_task.execute(*runner, source, result, check=True, timeout=60, stdout=-1)
+        return result.read_bytes(), proc.stdout.decode()
+
+
+def main():
+    name, effect = assets.load()[136]
+    assets.verify(name, effect)
+    runner = run_task.prepare_runner("seq0")
+    silent, idle = run(runner, effect, 0)
+    require(not any(silent) and "voice," not in idle, "Unrequested audio")
+    started = {int(row.split(",")[5]) for row in idle.splitlines() if row.startswith("op,1,1,")}
+    require(started == set(range(16)), "Expected all 16 channel scripts")
+    print("[PASS] Sequence 0 initialized all 16 channels and stayed silent without a trigger")
+
+    timeline.OUTPUT = decode.BUILD / "rendered" / "sequence-zero"
+    single, trace = run(runner, effect, 1)
+    repeated, second = run(runner, effect, 2)
+    require(run(runner, effect, 1) == (single, trace), "Clean restart changed audio or trace")
+    # Keep both starts on the same sub-update within the 544-frame task.
+    distance = 61 * 544 * 4
+    require(not any(single[distance:]) and repeated == single[:distance] + single[:-distance],
+            "Retrigger changed audio")
+    for title, pcm, log, starts in (("01-hello", single, trace, [11]),
+                                    ("02-hello-twice", repeated, second, [11, 194])):
+        *_, voices, rows = inspect(pcm, log, title, 120)
+        events = [tuple(map(int, row.split(",")[1:])) for row in log.splitlines()
+                  if row.startswith("op,")]
+        for level, pc, op, layer in ((1, 0x5FD9, 0xE4, -1), (1, 0x6AA4, 0x88, -1),
+                                     (2, 0x6AA8, 0xC2, 0), (2, 0x6AAC, 0x48, 0)):
+            actual = [t for t, *data in events if data == [level, pc, op, 14, layer]]
+            require(actual == starts, f"Unexpected routing at {pc:#x}: {actual}")
+        require(set(voices) == {s+i for s in starts for i in range(53)} and
+                all(len(v) == 1 and v[0][2] == 12288 for v in voices.values()),
+                "Expected one 12 kHz voice at each greeting")
+        timeline.save(title, pcm)
+        (timeline.OUTPUT / (title + ".csv")).write_text("\n".join(rows) + "\n")
+    print("[PASS] Channel 14 / layer 0 / effect 136, sequence writes, repeated trigger and clean restart")
+
+
+if __name__ == "__main__":
+    generate() if sys.argv[1:] == ["generate"] else main()
