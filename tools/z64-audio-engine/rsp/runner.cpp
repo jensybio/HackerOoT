@@ -120,7 +120,7 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
     static_assert(sizeof(VoiceEvent) == 88 && VOICE_DATA + VOICES * VOICE_STRIDE <= ramSize);
     uint32_t length, remaining, tap;
     if (!read(length) || !read(remaining) || !read(tap) || length > 384000 ||
-        !remaining || remaining > 256 || tap > 25) return false;
+        !remaining || remaining > 256 || tap > 28) return false;
     static_assert(sizeof(Expression) == 344 && sizeof(VoiceTrace) == 40);
     bool sequence = tap >= 8;
     unsigned test = tap - 8;

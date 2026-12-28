@@ -1,7 +1,9 @@
 // Fixed, reviewed NTSC object. Never dispatch arbitrary bytecode.
 #include "seq0.h"
 static _Alignas(16) u8 program[sizeof(original)];
-static unsigned mode;
+static unsigned mode, requestId, effectIndex = 136;
+void ManagerStep(unsigned step, u16 id, unsigned mode);
+void Audio_ResetSfx(void);
 static SoundEffect effects[147];
 static SoundFont fonts[2];
 
@@ -16,13 +18,17 @@ static void initZero(void) {
     static u16 table[] = { 2, 0x0102, 0 };
     gAudioCtx.sequenceFontTable = (u8*)table;
     gAudioCtx.unk_2870 = 180.0f / 32000 / gAudioCtx.maxTempo;
-    effects[136].tunedSample = slots[0].tuned;
+    effects[effectIndex].tunedSample = slots[0].tuned;
     fonts[0].soundEffects = effects;
     fonts[0].numSfx = ARRAY_COUNT(effects);
     gAudioCtx.soundFontList = fonts;
 }
 
 static void trigger(void) {
+    if (mode >= 3) {
+        if (step % 3 == 0) ManagerStep(step, requestId, mode);
+        return;
+    }
     // The handler writes the filter operand at 0x5FE0 via STSEQ.
     if (step == 1 && program[0x5FE0] != 15) abort();
     if (step == 13 && program[0x5FE0] != (mode ? 0 : 15)) abort();

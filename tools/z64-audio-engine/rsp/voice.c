@@ -32,6 +32,10 @@ static const void* voiceFilter;
 static u32 VoiceAddress(const void* ptr) {
 #ifdef Z64_SEQ0
     if (voiceFilter && ptr == voiceFilter) return VOICE_FILTER;
+    for (unsigned i = 0; i < VOICES; ++i) {
+        // On release the game moves the identity filter into note-owned storage.
+        if (voiceFilter && ptr == notes[i].playbackState.attributes.filterBuf) return VOICE_FILTER;
+    }
 #endif
     __UINTPTR_TYPE__ delta = (__UINTPTR_TYPE__)ptr - (__UINTPTR_TYPE__)pcm;
     if (delta < sizeof(pcm)) return VOICE_PCM + delta;

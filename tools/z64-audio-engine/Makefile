@@ -153,5 +153,19 @@ $(BUILD)/seq0_voice.o: $(BUILD)/voice.o seq0-image
 	$(CC) $(NATIVE_FLAGS) -DMML_VERSION=0 -DZ64_SEQ0 -I$(BUILD) -MMD -MP -c rsp/voice.c -o $@
 
 -include $(BUILD)/seq0_voice.d
-test-sequence-zero: $(BUILD)/native_effects.o $(BUILD)/seq0_voice.o $(BUILD)/native_data.o $(BUILD)/task.o
+test-sequence-zero: $(BUILD)/manager.o $(BUILD)/params.o $(BUILD)/native_effects.o $(BUILD)/seq0_voice.o $(BUILD)/native_data.o $(BUILD)/task.o
 	$(PYTHON) -B scripts/sequence_zero.py
+
+GAME_SRC ?= $(ROOT)/src/audio/game
+$(BUILD)/manager.o: rsp/manager.c scripts/native_sfx.py $(GAME_SRC)/sfx.c $(GAME_SRC)/general.c Makefile | $(BUILD)
+	$(PYTHON) -B scripts/native_sfx.py $(GAME_SRC)
+	$(CC) $(NATIVE_FLAGS) -I$(BUILD) -MMD -MP -c $< -o $@
+
+$(BUILD)/params.o: $(GAME_SRC)/sfx_params.c Makefile | $(BUILD)
+	$(CC) $(NATIVE_FLAGS) -MMD -MP -c $< -o $@
+
+-include $(BUILD)/manager.d $(BUILD)/params.d
+.PHONY: render-sfx test-sfx
+ID ?= 0x6880
+test-sfx render-sfx: $(BUILD)/native_effects.o $(BUILD)/seq0_voice.o $(BUILD)/native_data.o $(BUILD)/task.o $(BUILD)/manager.o $(BUILD)/params.o
+	$(PYTHON) -B scripts/sfx.py $(if $(filter test-sfx,$@),--test,--id "$(ID)")

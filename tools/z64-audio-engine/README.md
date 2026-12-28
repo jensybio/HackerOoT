@@ -1,9 +1,23 @@
-# Z64 Audio Engine 0.6.3 – Sequence 0
+# Z64 Audio Engine 0.7.1 – Native SFX Manager
 
-A host-side audio research project for Hero of Blocks. The first playback goal is to
-hear Zoraban Girl's greeting through the same sequence and synthesis logic used by
-the game. Version 0.6.1 runs small controlled programs through the original
-sequence, channel and layer interpreters.
+A host-side audio research project for Hero of Blocks. Dry centered voice
+previews now start with a message SFX ID and pass through the game's
+request queue, channel selection, Sequence 0 and recompiled audio processor.
+
+## Centered SFX previews
+
+From a built NTSC 1.0 checkout run
+
+```sh
+make -C tools/z64-audio-engine test-sfx
+code -n tools/z64-audio-engine/build/rendered/sfx/
+make -C tools/z64-audio-engine render-sfx ID=0x688A
+```
+
+The test renders 50 IDs and saves seven WAV/CSV pairs. The single-ID
+command accepts 0x6850–0x6876 or 0x6880–0x688A and writes sfx-XXXX.wav
+and its CSV to the same directory. Other routes are rejected. See
+[scope and listening notes](docs/development-log/2026-12-28-manager.md).
 
 ## Sequence 0
 

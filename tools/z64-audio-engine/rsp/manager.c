@@ -1,0 +1,65 @@
+// Original queue, bank lists, priority selection and channel allocation.
+#include "ultra64.h"
+#include "audio.h"
+#include "sfx.h"
+#include "audiothread_cmd.h"
+#undef IS_SEQUENCE_CHANNEL_VALID
+#define IS_SEQUENCE_CHANNEL_VALID(ptr) ((ptr) != &gAudioCtx.sequenceChannelNone)
+#include "sfx_manager.inc"
+
+extern void abort(void);
+extern int printf(const char*, ...);
+Vec3f gSfxDefaultPos;
+f32 gSfxDefaultFreqAndVolScale = 1.0f;
+s8 gSfxDefaultReverb;
+u8 gSfxRequestWriteIndex, gSfxRequestReadIndex, gSfxChannelLayout;
+u16 D_801333D0;
+SfxBankEntry* gSfxBanks[7] = {
+    D_8016BAD0, D_8016BC80, D_8016BEC0, D_8016C2E0, D_8016C6A0, D_8016C820, D_8016C8B0
+};
+u8 gSfxBankSizes[] = {
+    ARRAY_COUNT(D_8016BAD0), ARRAY_COUNT(D_8016BC80), ARRAY_COUNT(D_8016BEC0),
+    ARRAY_COUNT(D_8016C2E0), ARRAY_COUNT(D_8016C6A0), ARRAY_COUNT(D_8016C820), ARRAY_COUNT(D_8016C8B0)
+};
+static u8 sAudioBaseFilter2, sAudioExtraFilter2;
+#include "sfx_data.inc"
+
+static unsigned tick;
+static u32 randomState = 0x12345678;
+
+// Reproducible offline clock instead of osGetCount.
+u32 AudioThread_NextRandom(void) {
+    randomState = (tick + 0x1234567u) * (randomState + tick / 3);
+    return randomState;
+}
+
+void Audio_SetVolumeScale(u8 player, u8 index, u8 volume, u8 timer) { abort(); }
+
+void AudioThread_QueueCmdS8(u32 op, s8 value) {
+    unsigned channel = (op >> 8) & 255, port = op & 255;
+    if (op >> 24 != AUDIOCMD_OP_CHANNEL_SET_IO || ((op >> 16) & 255) != SEQ_PLAYER_SFX ||
+        channel >= SEQ_NUM_CHANNELS || port >= 8) abort();
+    gAudioCtx.seqPlayers[SEQ_PLAYER_SFX].channels[channel]->seqScriptIO[port] = value;
+    printf("io,%u,%u,%u,%d\n", tick, channel, port, (int)value);
+}
+
+// Only the dry centered message path. Commands are applied synchronously.
+void Audio_SetSfxProperties(u8 bank, u8 index, u8 channel) {
+    SfxBankEntry* entry = &gSfxBanks[bank][index];
+    SequenceChannel* c = gAudioCtx.seqPlayers[SEQ_PLAYER_SFX].channels[channel];
+    if (bank != BANK_VOICE || entry->posX != &gSfxDefaultPos.x || entry->dist != 0) abort();
+    c->freqScale = Audio_ComputeSfxFreqScale(bank, index) * *entry->freqScale;
+    c->changes.s.freqScale = true;
+    AUDIOCMD_CHANNEL_SET_IO(SEQ_PLAYER_SFX, channel, 2, (s8)(127 * *entry->vol));
+    AUDIOCMD_CHANNEL_SET_IO(SEQ_PLAYER_SFX, channel, 3, 0);
+}
+
+void ManagerStep(unsigned step, u16 id, unsigned mode) {
+    tick = step - 1;
+    if (step == 12 || (mode == 4 && step == 195)) {
+        SFX_PLAY_CENTERED(id);
+    }
+    if (mode == 5 && step == 30) Audio_StopSfxById(id);
+    Audio_ProcessSfxRequests();
+    func_800F8F88();
+}

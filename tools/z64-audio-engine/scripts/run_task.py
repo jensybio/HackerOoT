@@ -52,6 +52,8 @@ def compile_runner(source, binary, voice=False):
     if voice:
         args.extend(["-DZ64_VOICE", "-Wl,-dead_strip" if platform.system() == "Darwin" else "-Wl,--gc-sections"])
         files.extend([rsp.BUILD / ("seq0_voice.o" if voice == "seq0" else "voice.o"), rsp.BUILD / "native_effects.o", rsp.BUILD / "native_data.o"])
+        if voice == "seq0":
+            files.extend([rsp.BUILD / "manager.o", rsp.BUILD / "params.o"])
     stamp = binary.with_suffix(".inputs")
     # Include the pinned runtime headers as well as local inputs. Both
     # runners share task.o but use separate binaries and build signatures.

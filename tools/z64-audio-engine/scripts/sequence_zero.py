@@ -33,9 +33,9 @@ def generate():
         target.write_text(text)
 
 
-def run(runner, effect, mode):
+def run(runner, effect, mode, request_id=0xffffffff, tasks=120):
     header, data = voice.payload(effect, 1, 1, 64)
-    packet = struct.pack("<5I", 120 * 544, 1, 23 + mode, 0, 0xffffffff) + header + bytes(56) + data
+    packet = struct.pack("<5I", tasks * 544, 1, 23 + mode, 0, request_id) + header + bytes(56) + data
     with tempfile.TemporaryDirectory(dir=decode.BUILD) as tmp:
         source, result = Path(tmp) / "sequence", Path(tmp) / "pcm"
         source.write_bytes(packet)

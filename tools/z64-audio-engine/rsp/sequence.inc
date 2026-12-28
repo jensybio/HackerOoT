@@ -5,6 +5,7 @@ extern int printf(const char*, ...);
 extern void abort(void);
 
 static SequenceChannel channels[SEQ_NUM_CHANNELS];
+static unsigned playerIndex;
 static unsigned channelCount, bufferCount, step, budget;
 static NoteSubEu snapshots[3 * VOICES];
 static float decayTable[256];
@@ -32,7 +33,7 @@ void SequenceOp(unsigned kind, SeqScriptState* state) {
     if (!budget-- || pc >= sizeof(program) - 4 || state->depth >= ARRAY_COUNT(state->stack)) abort();
     int channel = -1, layer = -1;
     for (int i = 0; kind && i < SEQ_NUM_CHANNELS; ++i) {
-        SequenceChannel* c = gAudioCtx.seqPlayers[0].channels[i];
+        SequenceChannel* c = gAudioCtx.seqPlayers[playerIndex].channels[i];
         if (kind == 1 && state == &c->scriptState) channel = i;
         for (int j = 0; kind == 2 && j < ARRAY_COUNT(c->layers); ++j) {
             if (c->layers[j] && state == &c->layers[j]->scriptState) {
@@ -66,7 +67,9 @@ void AudioLoad_ScriptLoad(s32 type, s32 id, s8* status) { abort(); }
 s32 AudioLoad_SlowLoadSample(s32 fontId, s32 id, s8* status) { abort(); return -1; }
 s32 AudioLoad_SlowLoadSeq(s32 id, u8* ram, s8* status) { abort(); return -1; }
 s32 AudioLoad_SyncInitSeqPlayer(s32 player, s32 id, s32 arg) { abort(); return -1; }
+#ifndef Z64_SEQ0
 u32 AudioThread_NextRandom(void) { abort(); return 0; }
+#endif
 
 #ifndef Z64_SEQ0
 #include "modulation.inc"
@@ -96,9 +99,17 @@ static void makeProgram(unsigned test) {
 #endif
 int SequenceStart(const VoiceEvent* e, unsigned test, const short* alternate) {
 #ifdef Z64_SEQ0
-    if (test < 15 || test > 17 || channelCount || e->looping || e->keyPlusOne || e->envelope ||
-        e->size != 1998 || loadSample(e) != 0) return -1;
+    if (test < 15 || test > 20 || channelCount || e->looping || e->keyPlusOne || e->envelope ||
+        (test < 18 && e->size != 1998) || loadSample(e) != 0) return -1;
     mode = test - 15;
+    if (mode >= 3) {
+        requestId = e->stop;
+        if (requestId >= 0x6880 && requestId <= 0x688A) effectIndex = 136 + requestId - 0x6880;
+        else if (requestId >= 0x6850 && requestId <= 0x6876) effectIndex = 89 + requestId - 0x6850;
+        else return -1;
+        playerIndex = SEQ_PLAYER_SFX;
+        Audio_ResetSfx();
+    }
 #else
     if (test > TEMPO || channelCount || e->keyPlusOne != 40 || e->envelope != 3 ||
         !e->looping || !(e->rate >= 0.5f && e->rate < 1.5f)) return -1;
@@ -131,7 +142,7 @@ int SequenceStart(const VoiceEvent* e, unsigned test, const short* alternate) {
     gAudioCtx.soundOutputMode = SOUND_OUTPUT_STEREO;
     gAudioCtx.audioBufferParameters = (AudioBufferParameters){
         .ticksPerUpdate = 3, .ticksPerUpdateInv = 1.0f / 3, .ticksPerUpdateScaled = 0.75f,
-        .ticksPerUpdateInvScaled = 1.0f / 768, .numSequencePlayers = 1, .resampleRate = 1,
+        .ticksPerUpdateInvScaled = 1.0f / 768, .numSequencePlayers = playerIndex + 1, .resampleRate = 1,
         .samplesPerTick = 176, .samplesPerTickMin = 168, .samplesPerTickMax = 184,
         .samplesPerFrameTarget = 544, .samplingFrequency = 32000
     };
@@ -141,13 +152,13 @@ int SequenceStart(const VoiceEvent* e, unsigned test, const short* alternate) {
     Audio_NoteInitAll();
     Audio_InitNoteFreeList();
     AudioSeq_InitSequencePlayers();
-    AudioSeq_InitSequencePlayerChannels(0);
+    AudioSeq_InitSequencePlayerChannels(playerIndex);
 #ifdef Z64_SEQ0
     initZero();
 #else
     makeProgram(test);
 #endif
-    SequencePlayer* player = &gAudioCtx.seqPlayers[0];
+    SequencePlayer* player = &gAudioCtx.seqPlayers[playerIndex];
     player->seqData = player->scriptState.pc = program;
     player->enabled = true;
     return 0;
