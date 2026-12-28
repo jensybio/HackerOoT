@@ -44,7 +44,7 @@ def packet(ident, slots, tasks, seed):
 
 
 def pack(ident, entries, tasks, seed):
-    require(len(entries) <= 8, "Too many sample zones")
+    require(len(entries) <= 12, "Too many sample zones")
     out = bytearray(struct.pack("<4I", tasks*544, len(entries) or 1, 29, seed))
     if not entries:
         return out + struct.pack("<II", 0, ident) + bytes(80+4+32)

@@ -1,8 +1,26 @@
-# Z64 Audio Engine 0.7.4 – SFX coverage and shared samples
+# Z64 Audio Engine 0.7.5 – Expanded SFX and oscillator demos
 
 A host-side audio research project for Hero of Blocks. Dry centered SFX
 previews now start with a message SFX ID and pass through the game's
 request queue, channel selection, Sequence 0 and recompiled audio processor.
+
+## Listening tests
+
+With a built NTSC 1.0 checkout, run
+
+```sh
+make -C tools/z64-audio-engine test-expansion
+code -n tools/z64-audio-engine/build/rendered/synth/ tools/z64-audio-engine/build/rendered/expansion/
+```
+
+Open 00-all-waves.wav for the eight oscillator tables at a common cycle
+rate. The individual files follow the same order. Run just this part with
+`make -C tools/z64-audio-engine demo-synth`.
+
+The expansion folder contains ten dry in-engine SFX examples and source
+traces. Listen for a triangle in Message Woman and a sawtooth in Message Man.
+Cow Cry starts about 2.77 seconds in. Rain, Sword Charge and Warp Hole
+reach the preview boundary. See [coverage and playback notes](docs/development-log/2026-12-28-expansion.md).
 
 ## Catalog previews and Shared with
 
@@ -24,8 +42,8 @@ code -n tools/z64-audio-engine/build/coverage/
 
 The scan takes several minutes. It renders temporary PCM for the 1,153
 non-dummy IDs, retaining only coverage.csv and shared-with.csv. Filter the
-latter by sample symbol to find related IDs. The scan uses a fixed 2.04 s
-window. A tail flag means audio was present in the last quarter second.
+latter by sample symbol to find related IDs. The scan uses a 2.04 s window and retries silent previews for up to
+11.985 s unless the pinned channel is known to be empty. A tail flag means audio was present in the last quarter second.
 See [coverage and limitations](docs/development-log/2026-12-28-coverage.md).
 
 ## Enemy SFX

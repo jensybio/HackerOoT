@@ -1,5 +1,6 @@
 """Probe trusted Sequence 0 IDs in separate, bounded native processes."""
 import csv
+import struct
 import subprocess
 import tempfile
 from collections import Counter
@@ -26,6 +27,25 @@ def effects(font):
             for i in range(base, base + length, 8)]
 
 
+@lru_cache(None)
+def drum(index):
+    sf = Object(assets.local("soundfonts/Soundfont_0.o").read_bytes())
+    bank = Object(assets.local("samplebanks/SampleBank_0.o").read_bytes())
+    data, targets = sf.relocate(bank)
+    base, length = sf.absolute["SF0_DRUMS_PTR_LIST"]
+    require(length == 16 and 0 <= index < 4, "Unknown drum")
+    pos = base + 4 * index
+    addr, = struct.unpack_from(">I", data, pos)
+    require(sf.absolute[targets[pos]] == (addr, 16), "Invalid drum")
+    decay, pan = data[addr:addr+2]
+    offset, size = sf.absolute[targets[addr+12]]
+    require(0 < size <= 32 and size % 4 == 0 and pan < 128, "Invalid drum envelope or pan")
+    points = list(struct.iter_unpack(">hh", data[offset:offset+size]))
+    sample = assets.read_effect(data, targets, bank.payload, addr + 4, True)
+    # Drums have no key split. Reuse the low boundary byte for drum pan.
+    return [(192 + index, dict(lo=pan, hi=127, points=points, decay=decay), 1, sample)]
+
+
 def lookup(ident, font, kind, index):
     require(font == int(ident >> 12 == 3), "Alternate font")
     if kind == 0:
@@ -34,7 +54,9 @@ def lookup(ident, font, kind, index):
         entries = list(layered.zones(font, [index]))
         require(all("parts" in s for _, _, _, s in entries), "Unsupported codec")
         return entries
-    require(kind == 1, "Drum")
+    if kind == 2 and not font:
+        return drum(index)
+    require(kind == 1, "Unsupported drum")
     table = effects(font)
     require(index < len(table) and table[index], "Empty effect")
     # Effects use the sequence ADSR. The private packet still needs a terminator.
@@ -62,9 +84,17 @@ def probe(runner, ident, seed=0x12345678, tasks=120):
         require(proc.returncode == 0, proc.stderr.decode().split(" at tick")[0].strip()[:90]
                 or f"Runner exit {proc.returncode}")
         pcm = result.read_bytes()
-    require(len(pcm) == tasks*544*4 and any(pcm), "Silent or incomplete")
+    require(len(pcm) == tasks*544*4, "Incomplete PCM")
+    if not any(pcm):
+        if ident in (0x38FE, 0x6840, 0x6841, 0x6842) and not any(
+                line.startswith("source,") for line in lines):
+            raise ValueError("Empty channel")
+        if tasks == 120:
+            return probe(runner, ident, seed, 705)
+        raise ValueError("Silent after extended probe")
     labels = {(i, part): s["sample"] for i, _, part, s in entries}
-    labels[131, 1] = "synthetic"
+    for wave in range(8):
+        labels[128 + wave, 1] = f"wave-{wave}"
     rows = []
     for line in lines:
         if line.startswith("source,"):
@@ -79,7 +109,8 @@ def scan(runner, ident):
         pcm, rows = probe(runner, ident)
         return ("tail" if any(pcm[-32000:]) else "rendered", "", sorted({r[-1] for r in rows}))
     except (ValueError, subprocess.TimeoutExpired) as exc:
-        return "blocked", "Timeout" if isinstance(exc, subprocess.TimeoutExpired) else str(exc), []
+        reason = "Timeout" if isinstance(exc, subprocess.TimeoutExpired) else str(exc)
+        return ("empty" if reason in ("Empty channel", "Empty effect") else "blocked"), reason, []
 
 
 DEMOS = {
@@ -92,7 +123,7 @@ DEMOS = {
 def render(runner, ident, name, seed=0x12345678):
     pcm, rows = probe(runner, ident, seed)
     if any(pcm[-32000:]):
-        print(f"Warning: {name} has audio near the end of the 2.04 s preview")
+        print(f"Warning: {name} has audio near the end of the {len(pcm)/128000:.2f} s preview")
     timeline.save(name, pcm)
     with (timeline.OUTPUT / (name + ".csv")).open("w", newline="") as out:
         writer = csv.writer(out)
@@ -125,7 +156,7 @@ def report(names, results):
             key = f"0x{ident:04X}"
             writer.writerow([key, names[ident], status, reason, "|".join(samples)])
             for sample in samples:
-                if sample != "synthetic":
+                if not sample.startswith("wave-"):
                     links.setdefault(sample, []).append((key, names[ident], status))
             if sum(counts.values()) % 100 == 0:
                 print(f"{sum(counts.values())}/{len(names)}", flush=True)

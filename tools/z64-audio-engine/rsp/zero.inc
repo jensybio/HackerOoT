@@ -7,14 +7,17 @@ void Audio_ResetSfx(void);
 static SoundEffect effects[147];
 static SoundFont fonts[2];
 
-static Instrument loaded[VOICES];
+static Instrument loaded[ASSET_SLOTS];
+static Drum drums[4];
+static Drum* drumList[4];
 static Instrument* byId[92];
 static unsigned loadedCount;
 
 extern void exit(int);
 static void checkAsset(unsigned fontId, unsigned kind, unsigned id) {
     if (mode != 6) return;
-    if (fontId != ((requestId >> 12) == 3) || kind == 2 ||
+    if (fontId != ((requestId >> 12) == 3) ||
+        (kind == 2 && (fontId || id >= 4 || !drumList[id])) ||
         (!kind && (id >= ARRAY_COUNT(byId) || !byId[id])) ||
         (kind == 1 && (id >= ARRAY_COUNT(effects) || !effects[id].tunedSample.sample))) {
         printf("need,%u,%u,%u\n", fontId, kind, id);
@@ -23,15 +26,23 @@ static void checkAsset(unsigned fontId, unsigned kind, unsigned id) {
 }
 
 static int loadInstrument(const VoiceEvent* e, unsigned slot, const u8 zone[4]) {
-    if (slot != loadedCount || slot >= VOICES) return -1;
+    if (slot != loadedCount || slot >= ASSET_SLOTS) return -1;
     if (!e->size) return slot == 0 && !e->predictors ? 0 : -1;
     unsigned id = e->keyPlusOne;
     unsigned lo = zone[0], hi = zone[1], part = zone[2], codec = zone[3];
-    if ((id >= ARRAY_COUNT(byId) && (id < 256 || id - 256 >= ARRAY_COUNT(effects))) || e->envelope != 3 || lo > hi || hi >= 128 ||
+    if ((id >= ARRAY_COUNT(byId) && (id < 192 || id >= 196) && (id < 256 || id - 256 >= ARRAY_COUNT(effects))) || e->envelope != 3 || lo > hi || hi >= 128 ||
         part > 2 || (codec != CODEC_ADPCM && codec != CODEC_SMALL_ADPCM)) return -1;
     VoiceEvent data = *e;
     data.keyPlusOne = 0;
     if (mapSample(&data, slot, codec == CODEC_SMALL_ADPCM) < 0) return -1;
+    if (id >= 192 && id < 196) {
+        Drum* d = drumList[id - 192] = &drums[id - 192];
+        d->adsrDecayIndex = e->decayIndex;
+        d->pan = lo;
+        d->envelope = slots[slot].points;
+        d->tunedSample = slots[slot].tuned;
+        return loadedCount++;
+    }
     if (id >= 256) {
         effects[id - 256].tunedSample = slots[slot].tuned;
         loadedCount++;
@@ -81,6 +92,8 @@ static void initZero(void) {
         program[i+1] = original[i];
     }
     unsigned font = (requestId >> 12) == 3;
+    fonts[0].drums = drumList;
+    fonts[0].numDrums = ARRAY_COUNT(drums);
     fonts[font].instruments = byId;
     fonts[font].numInstruments = font ? 51 : ARRAY_COUNT(byId);
     static u16 table[] = { 2, 0x0102, 0 };
@@ -123,6 +136,9 @@ void AudioHeap_LoadFilter(s16* filter, s32 lo, s32 hi) {
         exit(43);
     }
     for (unsigned i = 0; i < 8; ++i) filter[i] = gLowPassFilterData[i];
-    // Only the selected channel uses the live filter on this centered path.
-    if (step > 2 || filter == (s16*)(program + 0x65D0)) voiceFilter = filter;
+    // Different channels can reference separate copies of the same identity filter.
+    for (unsigned i = 0; i < filterCount; ++i)
+        if (identityFilters[i] == filter) return;
+    if (filterCount == ARRAY_COUNT(identityFilters)) abort();
+    identityFilters[filterCount++] = filter;
 }

@@ -20,29 +20,37 @@ typedef struct {
     Sample sample;
     TunedSample tuned;
 } Slot;
-static Slot slots[VOICES];
+static Slot slots[ASSET_SLOTS];
 static s16 pcm[544 * 2];
-static _Alignas(16) u8 compressed[VOICES][VOICE_STRIDE];
+static _Alignas(16) u8 compressed[ASSET_SLOTS][VOICE_STRIDE];
 static int invalid;
 static EnvelopePoint attack[] = { { 60, 32000 }, { ADSR_HANG, 0 } };
 
 #ifdef Z64_SEQ0
-static const void* voiceFilter;
+static const void* identityFilters[16];
+static unsigned filterCount;
+
+static unsigned waveIndex(const void* ptr) {
+    for (unsigned w = 0; w < 8; ++w)
+        for (unsigned h = 0; h < 4; ++h)
+            if (ptr == &gWaveSamples[w][64*h]) return 4*w + h;
+    return 32;
+}
 #endif
 static u32 VoiceAddress(const void* ptr) {
 #ifdef Z64_SEQ0
-    for (unsigned h = 0; h < 4; ++h) {
-        if (ptr == &gWaveSamples[3][64*h]) return VOICE_WAVE + h*128;
-    }
-    if (voiceFilter && ptr == voiceFilter) return VOICE_FILTER;
+    unsigned wave = waveIndex(ptr);
+    if (wave < 32) return VOICE_WAVE + wave*128;
+    for (unsigned i = 0; i < filterCount; ++i)
+        if (identityFilters[i] == ptr) return VOICE_FILTER;
     for (unsigned i = 0; i < VOICES; ++i) {
         // On release the game moves the identity filter into note-owned storage.
-        if (voiceFilter && ptr == notes[i].playbackState.attributes.filterBuf) return VOICE_FILTER;
+        if (filterCount && ptr == notes[i].playbackState.attributes.filterBuf) return VOICE_FILTER;
     }
 #endif
     __UINTPTR_TYPE__ delta = (__UINTPTR_TYPE__)ptr - (__UINTPTR_TYPE__)pcm;
     if (delta < sizeof(pcm)) return VOICE_PCM + delta;
-    for (unsigned i = 0; i < VOICES; i++) {
+    for (unsigned i = 0; i < ASSET_SLOTS; i++) {
         Slot* s = slots + i;
         __UINTPTR_TYPE__ offset = (__UINTPTR_TYPE__)ptr - (__UINTPTR_TYPE__)compressed[i];
         if (offset < s->sample.size + 64) return VOICE_DATA + i * VOICE_STRIDE + offset;
@@ -90,7 +98,7 @@ static int mapSample(const VoiceEvent* e, unsigned i, int small) {
         !validRate || !(e->volume >= 0 && e->volume <= 1) ||
         e->pan > 127 || e->envelope > 3 || e->decay > 1 || e->looping > 1 ||
         (e->looping && (e->loopStart >= e->end || e->end - e->loopStart < 512))) return -1;
-    if (i == VOICES) return -1;
+    if (i >= ASSET_SLOTS) return -1;
     Slot* s = &slots[i];
     *s = (Slot){ 0 };
     s->event = *e;
@@ -123,12 +131,12 @@ static int mapSample(const VoiceEvent* e, unsigned i, int small) {
 static int loadSample(const VoiceEvent* e) {
     unsigned i = 0;
     while (i < VOICES && notes[i].noteSubEu.bitField0.enabled) ++i;
-    return mapSample(e, i, 0);
+    return i == VOICES ? -1 : mapSample(e, i, 0);
 }
 
-void SquareWave(u8* dest) {
-    for (unsigned j = 0; j < 256; j++) {
-        u16 sample = gWaveSamples[3][j];
+void WaveBank(u8* dest) {
+    for (unsigned j = 0; j < WAVE_BYTES / 2; j++) {
+        u16 sample = gWaveSamples[j / 256][j % 256];
         dest[2*j] = sample >> 8;
         dest[2*j+1] = sample;
     }
@@ -275,10 +283,10 @@ static int serialize(u8* bytes, Acmd* commands, Acmd* tail, unsigned active, int
     unsigned count = 0;
     for (Acmd* p = commands; p < tail; p++) {
         unsigned op = p->words.w0 >> 24;
-        if (op == A_LOADBUFF && !(p->words.w1 >= VOICE_WAVE && p->words.w1 < VOICE_WAVE + 512 &&
+        if (op == A_LOADBUFF && !(p->words.w1 >= VOICE_WAVE && p->words.w1 < VOICE_WAVE + WAVE_BYTES &&
                                   ((p->words.w0 >> 16) & 255) == 8)) {
             unsigned off = p->words.w1 - VOICE_DATA, i = off / VOICE_STRIDE;
-            if (i >= VOICES || off % VOICE_STRIDE + ((p->words.w0 >> 16) & 255) * 16 >
+            if (i >= ASSET_SLOTS || off % VOICE_STRIDE + ((p->words.w0 >> 16) & 255) * 16 >
                 slots[i].sample.size + 64) return 0;
         }
         // Diagnostic single-voice capture, immediately before final resampling.

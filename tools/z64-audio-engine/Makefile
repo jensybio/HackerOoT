@@ -184,3 +184,12 @@ test-coverage:
 	$(PYTHON) -B scripts/sfx.py --demos
 scan-sfx:
 	$(PYTHON) -B scripts/sfx_scan.py
+
+.PHONY: demo-synth test-expansion
+$(BUILD)/test_waves: $(BUILD)/native_data.o
+-include $(BUILD)/test_waves.d
+demo-synth: $(BUILD)/test_waves
+	$(PYTHON) -B scripts/wave_demo.py
+
+test-expansion: demo-synth $(BUILD)/native_effects.o $(BUILD)/seq0_voice.o $(BUILD)/native_data.o $(BUILD)/task.o $(BUILD)/manager.o $(BUILD)/params.o
+	$(PYTHON) -B scripts/expansion.py

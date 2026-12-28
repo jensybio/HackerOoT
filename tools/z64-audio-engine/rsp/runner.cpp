@@ -117,7 +117,7 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
     auto read = [&](auto& value) {
         return bool(in.read(reinterpret_cast<char*>(&value), sizeof(value)));
     };
-    static_assert(sizeof(VoiceEvent) == 88 && VOICE_DATA + VOICES * VOICE_STRIDE <= ramSize);
+    static_assert(sizeof(VoiceEvent) == 88 && VOICE_DATA + ASSET_SLOTS * VOICE_STRIDE <= ramSize);
     uint32_t length, remaining, tap;
     if (!read(length) || !read(remaining) || !read(tap) || length > 384000 ||
         !remaining || remaining > 256 || tap > 29) return false;
@@ -125,7 +125,7 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
     bool sequence = tap >= 8;
     unsigned test = tap - 8;
     if (sequence) {
-        if ((test == 21 ? remaining > VOICES : remaining != 1) || !length || length % 544) return false;
+        if ((test == 21 ? remaining > ASSET_SLOTS : remaining != 1) || !length || length % 544) return false;
         tap = 0;
     }
     bool extended = tap & 2, tracing = tap & 4;
@@ -140,8 +140,8 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
     VoiceEvent event{};
     if (!read(event) || (sequence && event.start != 0)) return false;
     if (sequence && test == 21) {
-        uint8_t wave[512];
-        SquareWave(wave);
+        uint8_t wave[WAVE_BYTES];
+        WaveBank(wave);
         put(ram.data(), VOICE_WAVE, wave, sizeof(wave));
     }
     unsigned asset = 0;

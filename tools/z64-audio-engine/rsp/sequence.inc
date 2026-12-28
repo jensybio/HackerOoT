@@ -197,7 +197,7 @@ int SequenceUpdate(u8* bytes, unsigned* active) {
         *active |= 1u << (i % VOICES);
 #ifdef Z64_SEQ0
         if (mode == 6) {
-            unsigned instrument = 131;
+            unsigned instrument = 128 + waveIndex(n->waveSampleAddr) / 4;
             unsigned zone = 1;
             if (!n->bitField1.isSyntheticWave) {
                 for (instrument = 0; instrument < ARRAY_COUNT(byId); ++instrument) {
@@ -211,10 +211,14 @@ int SequenceUpdate(u8* bytes, unsigned* active) {
                     unsigned j = 0;
                     while (j < ARRAY_COUNT(effects) && n->tunedSample != &effects[j].tunedSample) ++j;
                     if (j == ARRAY_COUNT(effects)) {
-                        printf("unsupported,Unmapped note source\n");
-                        return 0;
-                    }
-                    instrument = 256 + j;
+                        j = 0;
+                        while (j < ARRAY_COUNT(drums) && n->tunedSample != &drums[j].tunedSample) ++j;
+                        if (j == ARRAY_COUNT(drums)) {
+                            printf("unsupported,Unmapped note source\n");
+                            return 0;
+                        }
+                        instrument = 192 + j;
+                    } else instrument = 256 + j;
                 }
             }
             printf("source,%u,%u,%u,%u,%u,%u\n", step - 3 + i / VOICES, i % VOICES, instrument,

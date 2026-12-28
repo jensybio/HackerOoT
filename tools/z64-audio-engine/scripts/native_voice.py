@@ -47,6 +47,8 @@ if p.count(guard) != 1:
 p = p.replace(guard, "playbackState->parentLayer == NULL")
 p = p.replace("(__UINTPTR_TYPE__)gAudioCtx.soundFontList[fontId].soundEffects < AUDIO_RELOCATED_ADDRESS_START",
               "gAudioCtx.soundFontList[fontId].soundEffects == NULL")
+p = p.replace("(__UINTPTR_TYPE__)gAudioCtx.soundFontList[fontId].drums < AUDIO_RELOCATED_ADDRESS_START",
+              "gAudioCtx.soundFontList[fontId].drums == NULL")
 (dest / "playback.inc").write_text(p)
 
 
@@ -82,4 +84,13 @@ static void checkAsset(unsigned, unsigned, unsigned);
 #define CHECK_ASSET(...) ((void)0)
 #endif
 """ + q
+lookup = "cmd = gAudioCtx.sequenceFontTable[cmdArgU16 + lowBits - cmd];"
+if q.count(lookup) != 2:
+    raise ValueError("Review sequence font selectors")
+q = q.replace(lookup, """if (cmd >= lowBits) {
+                            printf("unsupported,Invalid font selector %u\\n", (unsigned)cmd);
+                            exit(43);
+                        }
+                        """ + lookup)
+q = "extern int printf(const char*, ...);\nextern void exit(int);\n" + q
 (dest / "seqplayer.c").write_text(q)
