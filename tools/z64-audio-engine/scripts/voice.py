@@ -14,10 +14,10 @@ from elf_reader import require
 import run_task
 
 
-def payload(effect, pitch, volume, pan):
+def payload(effect, pitch, volume, pan, instrument=False):
     require(effect, "Empty effect")
     rate = effect["tuning"] * pitch
-    require(0.125 <= rate < 2, "Effective rate (tuning times pitch) must be in [0.125, 2)")
+    require((0 < rate < 64 if instrument else 0.125 <= rate < 2), "Effective rate (tuning times pitch) must be in [0.125, 2)")
     require(0 <= volume <= 1 and 0 <= pan <= 127, "Expected volume 0..1 and pan 0..127")
     sample, book, _ = effect["parts"]
     sample = decode.unpad(sample)
@@ -38,7 +38,7 @@ def execute(runner, data):
 def render(runner, effect, pitch, volume, pan):
     require(effect and not effect["count"], "Choose a non-looping effect")
     header, data = payload(effect, pitch, volume, pan)
-    pcm = execute(runner, struct.pack("<5I", 0, 1, 0, 0, 0xffffffff) + header + bytes(16) + data)
+    pcm = execute(runner, struct.pack("<5I", 0, 1, 0, 0, 0xffffffff) + header + bytes(56) + data)
     require(len(pcm) % 4 == 0 and pcm, "Missing stereo output")
     expected = effect["end"] * 32768 / int(struct.unpack("<f", header[16:20])[0] * 32768)
     require(expected - 0.01 <= len(pcm)/4 < expected + 184, "Unexpected voice duration")

@@ -10,6 +10,7 @@ import sys
 import wave
 
 import assets
+import instruments
 import decode
 from elf_reader import require
 import run_task
@@ -46,25 +47,32 @@ def render(runner, effects, doc, tap=False):
     entries = []
     for item in events:
         require(isinstance(item, dict) and set(item) <= {
-            "effect", "start", "stop", "pitch", "pan", "volume", "loop", "envelope", "stopMode"
+            "instrument", "note", "decayIndex", "effect", "start", "stop", "pitch", "pan", "volume", "loop", "envelope", "stopMode"
         }, "Unknown voice field")
-        index = item["effect"]
-        require(type(index) is int and 0 <= index < len(effects), "Invalid effect")
-        name, effect = effects[index]
-        require(effect, "Empty effect")
-        looping = item.get("loop", False)
+        instrument = "instrument" in item
+        if instrument:
+            require("effect" not in item, "Choose instrument or effect")
+            name, effect, envelope, extra = instruments.parameters(item)
+        else:
+            require("note" not in item and "decayIndex" not in item, "Instrument fields on effect")
+            index = item["effect"]
+            require(type(index) is int and 0 <= index < len(effects), "Invalid effect")
+            name, effect = effects[index]
+            require(effect, "Empty effect")
+            envelope = ENVELOPES.index(item.get("envelope", "default"))
+            extra = struct.pack("<II32x", 0, 240)
+        looping = item.get("loop", instrument and bool(effect["count"]))
         require(type(looping) is bool and (not looping or effect["count"] == 0xffffffff),
                 "Loop needs a sample with infinite loop metadata")
         start = schedule(item.get("start", 0), length)
         stop = schedule(item["stop"], length) if "stop" in item else 0xffffffff
-        envelope = ENVELOPES.index(item.get("envelope", "default"))
-        mode = ("release", "decay").index(item.get("stopMode", "release"))
+        mode = ("release", "decay").index(item.get("stopMode", "decay" if instrument else "release"))
         require(start < stop and (stop == 0xffffffff or envelope), "Invalid stop or flat envelope")
         pan = item.get("pan", 64)
         require(type(pan) is int, "Pan must be an integer")
-        header, data = voice.payload(effect, number(item.get("pitch", 1)), number(item.get("volume", 1)), pan)
+        header, data = voice.payload(effect, number(item.get("pitch", 1)), number(item.get("volume", 1)), pan, instrument)
         entries.append((start, struct.pack("<II", start, stop) + header +
-                        struct.pack("<4I", effect["start"], looping, envelope, mode) + data))
+                        struct.pack("<4I", effect["start"], looping, envelope, mode) + extra + data))
         print(name, "start", frame(start)/32000, "stop", frame(stop)/32000 if stop != 0xffffffff else "-")
     packet = struct.pack("<3I", length, len(entries), tap)
     pcm = voice.execute(runner, packet + b"".join(x[1] for x in sorted(entries, key=lambda x: x[0])))

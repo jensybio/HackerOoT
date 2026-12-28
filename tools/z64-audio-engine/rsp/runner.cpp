@@ -112,7 +112,7 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
     auto read = [&](auto& value) {
         return bool(in.read(reinterpret_cast<char*>(&value), sizeof(value)));
     };
-    static_assert(sizeof(VoiceEvent) == 48 && VOICE_DATA + VOICES * VOICE_STRIDE <= ramSize);
+    static_assert(sizeof(VoiceEvent) == 88 && VOICE_DATA + VOICES * VOICE_STRIDE <= ramSize);
     uint32_t length, remaining, tap;
     if (!read(length) || !read(remaining) || !read(tap) || length > 384000 ||
         !remaining || remaining > 256 || tap > 1) return false;

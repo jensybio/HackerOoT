@@ -9,6 +9,8 @@ typedef struct {
     unsigned start, stop, size, predictors, end, pan;
     float rate, volume;
     unsigned loopStart, looping, envelope, decay;
+    unsigned keyPlusOne, decayIndex;
+    short points[8][2];
 } VoiceEvent;
 #ifdef __cplusplus
 extern "C" {

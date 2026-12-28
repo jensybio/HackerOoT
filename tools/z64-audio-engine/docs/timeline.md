@@ -56,3 +56,6 @@ done
 Compare the two giggle tails. Listen at 2.357, 3.870 and 5.384 seconds in
 sample201-loop. Check stereo separation and whether the second greeting
 in voice-reuse sounds like the first.
+
+Instrument events use [instrument and note](instruments.md) in place of
+effect. Both types can play in one timeline. See [ocarina.json](../tests/timelines/ocarina.json).

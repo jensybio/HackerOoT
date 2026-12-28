@@ -94,7 +94,7 @@ export AUDIO_DIR
 assets:
 	$(PYTHON) -B scripts/assets.py prepare
 inspect:
-	$(PYTHON) -B scripts/assets.py inspect --font "$(FONT)" $(if $(EFFECT),--effect "$(EFFECT)")
+	$(PYTHON) -B scripts/assets.py inspect --font "$(FONT)" $(if $(EFFECT),--effect "$(EFFECT)") $(if $(INSTRUMENT),--instrument "$(INSTRUMENT)")
 test-assets: $(BUILD)/task.o
 	$(PYTHON) -B scripts/assets.py test
 	$(PYTHON) -B tests/test_assets.py
@@ -125,3 +125,10 @@ FILE ?= tests/timelines/voice-demo.json
 test-timeline render-timeline: $(BUILD)/native_effects.o $(BUILD)/voice.o $(BUILD)/native_data.o $(BUILD)/task.o
 	$(if $(filter test-timeline,$@),$(PYTHON) -B tests/test_timeline.py)
 	$(PYTHON) -B scripts/timeline.py $(if $(filter test-timeline,$@),--test,"$(FILE)")
+
+.PHONY: render-instrument test-instrument
+NOTE ?= C4
+DURATION ?= 4
+ENVELOPE ?= original
+render-instrument test-instrument: $(BUILD)/native_effects.o $(BUILD)/voice.o $(BUILD)/native_data.o $(BUILD)/task.o
+	$(PYTHON) -B scripts/play_instrument.py $(if $(filter test-instrument,$@),--test,--font "$(FONT)" --instrument "$(or $(INSTRUMENT),52)" --note "$(NOTE)" --duration "$(DURATION)" --envelope "$(ENVELOPE)" --pitch "$(PITCH)" --volume "$(VOLUME)" --pan "$(PAN)")

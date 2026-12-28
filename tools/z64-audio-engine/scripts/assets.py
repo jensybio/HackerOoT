@@ -125,7 +125,12 @@ def main():
     parser.add_argument("action", choices=["inspect", "prepare", "test"])
     parser.add_argument("--font", type=int, choices=[0], default=0)
     parser.add_argument("--effect", type=int)
+    parser.add_argument("--instrument")
     args = parser.parse_args()
+    if args.instrument is not None:
+        import instruments
+        require(args.effect is None, "Select either EFFECT or INSTRUMENT")
+        return instruments.describe(args.instrument)
     effects = load()
     if args.action == "inspect":
         if args.effect is not None:

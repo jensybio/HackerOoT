@@ -1,8 +1,22 @@
-# Z64 Audio Engine 0.5.2 – Voice Lifecycle, ADSR and Loop
+# Z64 Audio Engine 0.5.3 – First Instrument
 
 A host-side audio research project for Hero of Blocks. The first playback goal is to
 hear Zoraban Girl's greeting through the same sequence and synthesis logic used by
-the game. Version 0.5.2 mixes up to eight dry voices in stereo at 32 kHz.
+the game. Version 0.5.3 adds Soundfont 0 instruments to the eight-voice renderer.
+
+## First instrument
+
+Use a built NTSC 1.0 checkout. From the repository root run
+
+```sh
+make -C tools/z64-audio-engine inspect INSTRUMENT=52
+make -C tools/z64-audio-engine test-instrument
+make -C tools/z64-audio-engine render-instrument INSTRUMENT=52 NOTE=C4 DURATION=4
+make -C tools/z64-audio-engine render-timeline FILE=tests/timelines/ocarina.json
+```
+
+See [instrument controls and listening](docs/instruments.md) and
+[0.5.3 results](docs/development-log/2026-12-28-instrument.md).
 
 ## Timelines
 

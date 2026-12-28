@@ -8,6 +8,7 @@ static Note notes[VOICES];
 static NoteSubEu subs[VOICES];
 typedef struct {
     VoiceEvent event;
+    EnvelopePoint points[8];
     NoteSynthesisBuffers state;
     AdpcmBook book;
     AdpcmLoop loop;
@@ -43,11 +44,24 @@ void* AudioLoad_DmaSampleData(u32 addr, u32 size, s32 flags, u8* index, s32 medi
 #include "playback.inc"
 #include "synthesis.inc"
 
+// Equivalent to AudioHeap_InitAdsrDecayTable for three logical NTSC ticks.
+static float decayStep(unsigned index) {
+    static const float shortTimes[] = { 0.75f, 0.66f, 0.5f, 0.33f, 0.25f };
+    if (!index) return 0;
+    float scale = index >= 251 ? shortTimes[index - 251] :
+                  index >= 128 ? 251 - index :
+                  index >= 16 ? 4 * (143 - index) : 60 * (23 - index);
+    return (1.0f / 3) / scale;
+}
+
 int VoiceStart(const VoiceEvent* e) {
+    if (e->keyPlusOne > 128 || e->decayIndex > 255) return -1;
+    float rate = e->rate;
+    if (e->keyPlusOne) rate *= gPitchFrequencies[e->keyPlusOne - 1];
     if (!e->size || e->size > VOICE_LIMIT || e->size % 9 || !e->end ||
         e->end > e->size / 9 * 16 + 1 || e->predictors < 1 || e->predictors > 8 ||
-        !(e->rate >= 0.125f && e->rate < 2) || !(e->volume >= 0 && e->volume <= 1) ||
-        e->pan > 127 || e->envelope > 2 || e->decay > 1 || e->looping > 1 ||
+        !(rate >= 0.125f && rate < 2) || !(e->volume >= 0 && e->volume <= 1) ||
+        e->pan > 127 || e->envelope > 3 || e->decay > 1 || e->looping > 1 ||
         (e->looping && (e->loopStart >= e->end || e->end - e->loopStart < 512))) return -1;
     unsigned i = 0;
     while (i < VOICES && notes[i].noteSubEu.bitField0.enabled) ++i;
@@ -55,6 +69,7 @@ int VoiceStart(const VoiceEvent* e) {
     Slot* s = &slots[i];
     *s = (Slot){ 0 };
     s->event = *e;
+    s->event.rate = rate;
     s->book.header.order = 2;
     s->book.header.numPredictors = e->predictors;
     s->loop.header.start = e->loopStart;
@@ -75,7 +90,17 @@ int VoiceStart(const VoiceEvent* e) {
     n->noteSubEu.bitField0.needsInit = true;
     n->noteSubEu.tunedSample = &s->tuned;
     AdsrState* a = &n->playbackState.adsr;
-    Audio_AdsrInit(a, e->envelope == 2 ? attack : gDefaultEnvelope, NULL);
+    EnvelopePoint* points = e->envelope == 2 ? attack : gDefaultEnvelope;
+    if (e->envelope == 3) {
+        points = s->points;
+        for (unsigned j = 0; j < 8; ++j) {
+            points[j].delay = e->points[j][0];
+            points[j].arg = e->points[j][1];
+            if (points[j].delay == ADSR_HANG || points[j].delay == ADSR_DISABLE) break;
+            if (points[j].delay < 0 || points[j].arg < 0 || j == 7) return -1;
+        }
+    }
+    Audio_AdsrInit(a, points, NULL);
     a->action.s.state = ADSR_STATE_INITIAL;
     return i;
 }
@@ -86,8 +111,7 @@ static void prepare(unsigned i, unsigned tick) {
     AdsrState* a = &n->playbackState.adsr;
     if (tick == e->stop) {
         if (e->decay) {
-            // AudioHeap_InitAdsrDecayTable, standard channel index 0xF0.
-            a->fadeOutVel = (1.0f / 3) / (251 - 0xF0);
+            a->fadeOutVel = decayStep(e->decayIndex);
             a->action.s.decay = true;
         } else {
             a->fadeOutVel = gAudioCtx.audioBufferParameters.ticksPerUpdateInv;
