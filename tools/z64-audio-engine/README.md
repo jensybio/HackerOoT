@@ -1,8 +1,22 @@
-# Z64 Audio Engine 0.5.3 – First Instrument
+# Z64 Audio Engine 0.5.4 – Expression and Modulation
 
 A host-side audio research project for Hero of Blocks. The first playback goal is to
 hear Zoraban Girl's greeting through the same sequence and synthesis logic used by
-the game. Version 0.5.3 adds Soundfont 0 instruments to the eight-voice renderer.
+the game. Version 0.5.4 adds pitch expression and a per-voice CSV trace.
+
+## Expression and modulation
+
+From a built NTSC 1.0 checkout run
+
+```sh
+make -C tools/z64-audio-engine test-expression
+make -C tools/z64-audio-engine render-timeline FILE=tests/timelines/expression.json TRACE=1
+```
+
+The test writes eight WAV/CSV pairs to build/rendered/expression inside
+the tool. The second command renders the demo into build/rendered/timeline.
+See [controls and listening](docs/expression.md) and
+[0.5.4 results](docs/development-log/2026-12-28-expression.md).
 
 ## First instrument
 

@@ -53,5 +53,5 @@ ENVELOPE or the JSON envelope field accepts original, flat, default, attack,
 steady, slow-attack, fast-decay, slow-decay, low-sustain and high-sustain.
 The original path copies up to eight signed delay/target pairs per voice.
 Only ramps, hold and disable are supported. The adapter rejects other control
-instructions. These are dry instrument tests without sequence 0 dispatch,
-channel vibrato, pitch bend or game reverb.
+instructions. These are dry instrument tests without sequence 0 dispatch
+or game reverb. Timelines can add [pitch expression](expression.md).

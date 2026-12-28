@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <string>
 #include <vector>
 #include "librecomp/rsp.hpp"
 #include "task.h"
@@ -115,7 +116,12 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
     static_assert(sizeof(VoiceEvent) == 88 && VOICE_DATA + VOICES * VOICE_STRIDE <= ramSize);
     uint32_t length, remaining, tap;
     if (!read(length) || !read(remaining) || !read(tap) || length > 384000 ||
-        !remaining || remaining > 256 || tap > 1) return false;
+        !remaining || remaining > 256 || tap > 7) return false;
+    static_assert(sizeof(Expression) == 344 && sizeof(VoiceTrace) == 40);
+    bool extended = tap & 2, tracing = tap & 4;
+    tap &= 1;
+    std::ofstream trace;
+    if (tracing) trace.open(std::string(output) + ".trace", std::ios::binary);
     VoiceEvent event{};
     if (!read(event)) return false;
     auto expected = ram;
@@ -123,7 +129,9 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
     for (unsigned tick = 0; total < 384000; ++tick) {
         unsigned frames = tick % 3 == 0 ? 176 : 184;
         while (remaining && event.start == tick) {
-            int i = VoiceStart(&event);
+            Expression expression{};
+            if (extended && !read(expression)) return false;
+            int i = VoiceStart(&event, &expression);
             if (i < 0) {
                 std::fprintf(stderr, "Invalid voice or no free slot at tick %u\n", tick);
                 return false;
@@ -145,7 +153,18 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
         unsigned active;
         uint8_t bytes[VOICE_LIST_SIZE];
         int count = VoiceTick(bytes, frames, tick, &active, tap);
-        if (!count) return false;
+        if (!count) {
+            std::fprintf(stderr, "Voice failure at tick %u. Check effective rate [0.125, 2).\n", tick);
+            return false;
+        }
+        if (tracing) {
+            for (unsigned i = 0; i < VOICES; ++i) {
+                if (!(active & (1u << i))) continue;
+                unsigned position[] = {tick, total, i};
+                trace.write(reinterpret_cast<char*>(position), sizeof(position));
+                trace.write(reinterpret_cast<char*>(&voiceTrace[i]), sizeof(VoiceTrace));
+            }
+        }
         if (!length && !active && !remaining) break;
         put(ram.data(), list, bytes, count);
         put(expected.data(), list, bytes, count);
@@ -159,7 +178,8 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
         if (total == length) break;
     }
     out.close();
-    return bool(out) && !remaining && in.peek() == EOF && (length ? total == length : total < 384000);
+    if (tracing) trace.close();
+    return (!tracing || bool(trace)) && bool(out) && !remaining && in.peek() == EOF && (length ? total == length : total < 384000);
 }
 #endif
 

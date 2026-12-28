@@ -1,0 +1,22 @@
+{
+  "duration": 3.5,
+  "voices": [
+    {
+      "instrument": 52, "note": "C4", "volume": 0.45, "pan": 40,
+      "envelope": "steady", "stop": 2.8,
+      "expression": {
+        "glide": {"to": "G4", "time": 160},
+        "controls": [
+          {"at": 0.8, "depth": 28, "rate": 58, "ramp": 5},
+          {"at": 1.6, "bend": 0},
+          {"at": 2.2, "bend": -115},
+          {"at": 2.7, "bend": 0, "depth": 0}
+        ]
+      }
+    },
+    {
+      "instrument": 52, "note": "C3", "volume": 0.28, "pan": 88,
+      "start": 1.1, "stop": 2.95, "envelope": "steady", "decayIndex": 221
+    }
+  ]
+}

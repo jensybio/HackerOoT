@@ -96,7 +96,15 @@ PRESETS = {
 
 
 def parameters(item):
-    inst, key, sample = select(item["instrument"], item["note"])
+    # Sequence layer portamento selects one zone at the higher pitch index.
+    key = semitone(item["note"])
+    spec = item.get("expression", {})
+    require(isinstance(spec, dict), "Invalid expression")
+    glide = spec.get("glide", {})
+    require(isinstance(glide, dict), "Invalid glide")
+    target = glide.get("to", item["note"])
+    zone = target if semitone(target) > key else item["note"]
+    inst, _, sample = select(item["instrument"], zone)
     name = item.get("envelope", "original")
     points = []
     if name in ("flat", "default", "attack"):

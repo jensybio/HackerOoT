@@ -14,7 +14,8 @@ Apple Silicon. Keep changes local to this tool while exploring the port.
 | 0.4 | First sound | Verified HELLO against two decoders on Linux. Listening passed. Mac digest pending. |
 | 0.5.1 | Native synthesis | Verify one dry stereo voice, pitch, volume and pan. Linux passed and Mac listening confirmed. |
 | 0.5.2 | Voice lifecycle | Verify ADSR, loop state at effect 67, explicit stop and overlapping voices. Linux passed and Mac listening confirmed. |
-| 0.5.3 | First instrument | Verify pitch, envelope pairs and polyphony with instrument 52. Linux tests, then Mac listening. |
+| 0.5.3 | First instrument | Verify pitch, envelope pairs and polyphony with instrument 52. Linux tests and Mac listening passed. |
+| 0.5.4 | Expression and modulation | Verify bends, vibrato, non-tempo glide and transparent trace. Linux passed, Mac listening pending. |
 | 0.6 | Sequence engine | Trigger a note using the interpreter and verify timing across buffer boundaries. |
 | 0.7 | SFX engine | Play 0x6880 by ID and test shared dispatch, layered sounds and stopping loops. |
 | 0.8 | Reverb and authenticity | Compare centered playback with controlled game references and record deviations. |

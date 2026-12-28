@@ -59,3 +59,7 @@ in voice-reuse sounds like the first.
 
 Instrument events use [instrument and note](instruments.md) in place of
 effect. Both types can play in one timeline. See [ocarina.json](../tests/timelines/ocarina.json).
+
+Each event can also carry [expression](expression.md). Pass TRACE=1 to
+render-timeline to write a CSV next to the WAV. Trace output is only
+refreshed when requested.

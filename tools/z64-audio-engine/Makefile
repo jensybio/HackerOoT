@@ -124,7 +124,7 @@ render-voice test-voice: $(BUILD)/native_effects.o $(BUILD)/voice.o $(BUILD)/nat
 FILE ?= tests/timelines/voice-demo.json
 test-timeline render-timeline: $(BUILD)/native_effects.o $(BUILD)/voice.o $(BUILD)/native_data.o $(BUILD)/task.o
 	$(if $(filter test-timeline,$@),$(PYTHON) -B tests/test_timeline.py)
-	$(PYTHON) -B scripts/timeline.py $(if $(filter test-timeline,$@),--test,"$(FILE)")
+	$(PYTHON) -B scripts/timeline.py $(if $(filter test-timeline,$@),--test,"$(FILE)") $(if $(filter 1,$(TRACE)),--trace)
 
 .PHONY: render-instrument test-instrument
 NOTE ?= C4
@@ -132,3 +132,7 @@ DURATION ?= 4
 ENVELOPE ?= original
 render-instrument test-instrument: $(BUILD)/native_effects.o $(BUILD)/voice.o $(BUILD)/native_data.o $(BUILD)/task.o
 	$(PYTHON) -B scripts/play_instrument.py $(if $(filter test-instrument,$@),--test,--font "$(FONT)" --instrument "$(or $(INSTRUMENT),52)" --note "$(NOTE)" --duration "$(DURATION)" --envelope "$(ENVELOPE)" --pitch "$(PITCH)" --volume "$(VOLUME)" --pan "$(PAN)")
+
+.PHONY: test-expression
+test-expression: $(BUILD)/native_effects.o $(BUILD)/voice.o $(BUILD)/native_data.o $(BUILD)/task.o
+	$(PYTHON) -B tests/test_expression.py

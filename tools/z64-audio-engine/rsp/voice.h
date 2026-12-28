@@ -6,6 +6,19 @@ enum {
     VOICE_LIMIT = VOICE_STRIDE - 64, VOICE_LIST_SIZE = 4096, VOICES = 8
 };
 typedef struct {
+    unsigned tick;
+    int bend;
+    unsigned depth, rate, ramp;
+} Control;
+typedef struct {
+    unsigned id, range, delay, target, time, count;
+    Control controls[16];
+} Expression;
+typedef struct {
+    unsigned id, pitch, pan, left, right;
+    float base, bend, vibrato, glide, velocity;
+} VoiceTrace;
+typedef struct {
     unsigned start, stop, size, predictors, end, pan;
     float rate, volume;
     unsigned loopStart, looping, envelope, decay;
@@ -15,7 +28,8 @@ typedef struct {
 #ifdef __cplusplus
 extern "C" {
 #endif
-int VoiceStart(const VoiceEvent* event);
+int VoiceStart(const VoiceEvent* event, const Expression* expression);
+extern VoiceTrace voiceTrace[VOICES];
 int VoiceTick(unsigned char* bytes, unsigned frames, unsigned tick, unsigned* active, int tap);
 #ifdef __cplusplus
 }

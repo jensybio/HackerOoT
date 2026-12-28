@@ -11,6 +11,7 @@ import wave
 
 import assets
 import instruments
+import expression
 import decode
 from elf_reader import require
 import run_task
@@ -38,16 +39,17 @@ def schedule(when, length):
     return tick
 
 
-def render(runner, effects, doc, tap=False):
+def render(runner, effects, doc, tap=False, trace=None):
     require(isinstance(doc, dict) and set(doc) == {"duration", "voices"}, "Expected duration and voices")
     length = round(number(doc["duration"]) * 32000)
     events = doc["voices"]
     require(0 < length <= 384000 and isinstance(events, list) and 1 <= len(events) <= 256,
             "Expected up to 12 seconds and 1..256 events")
     entries = []
-    for item in events:
+    samples = []
+    for event_id, item in enumerate(events):
         require(isinstance(item, dict) and set(item) <= {
-            "instrument", "note", "decayIndex", "effect", "start", "stop", "pitch", "pan", "volume", "loop", "envelope", "stopMode"
+            "expression", "instrument", "note", "decayIndex", "effect", "start", "stop", "pitch", "pan", "volume", "loop", "envelope", "stopMode"
         }, "Unknown voice field")
         instrument = "instrument" in item
         if instrument:
@@ -71,11 +73,16 @@ def render(runner, effects, doc, tap=False):
         pan = item.get("pan", 64)
         require(type(pan) is int, "Pan must be an integer")
         header, data = voice.payload(effect, number(item.get("pitch", 1)), number(item.get("volume", 1)), pan, instrument)
+        samples.append(effect["sample"])
+        controls = expression.pack(item, event_id, start, length, schedule)
         entries.append((start, struct.pack("<II", start, stop) + header +
-                        struct.pack("<4I", effect["start"], looping, envelope, mode) + extra + data))
+                        struct.pack("<4I", effect["start"], looping, envelope, mode) + extra + controls + data))
         print(name, "start", frame(start)/32000, "stop", frame(stop)/32000 if stop != 0xffffffff else "-")
-    packet = struct.pack("<3I", length, len(entries), tap)
-    pcm = voice.execute(runner, packet + b"".join(x[1] for x in sorted(entries, key=lambda x: x[0])))
+    packet = struct.pack("<3I", length, len(entries), int(tap) | 2 | (4 if trace is not None else 0))
+    raw = bytearray() if trace is not None else None
+    pcm = voice.execute(runner, packet + b"".join(x[1] for x in sorted(entries, key=lambda x: x[0])), raw)
+    if trace is not None:
+        trace.extend(expression.rows(raw, events, samples))
     require(len(pcm) == (length*5//4 if tap else length*4), "Incorrect render length")
     return pcm
 
@@ -162,12 +169,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--test", action="store_true")
     parser.add_argument("file", type=Path, nargs="?", default=Path("tests/timelines/voice-demo.json"))
+    parser.add_argument("--trace", action="store_true")
     args = parser.parse_args()
     effects = assets.load()
     runner = run_task.prepare_runner(True)
     if args.test:
         suite(runner, effects)
-    save(args.file.stem, render(runner, effects, json.loads(args.file.read_text())))
+    trace = [] if args.trace else None
+    save(args.file.stem, render(runner, effects, json.loads(args.file.read_text()), trace=trace))
+    if trace is not None:
+        expression.save(OUTPUT / (args.file.stem + ".csv"), trace)
 
 
 if __name__ == "__main__":

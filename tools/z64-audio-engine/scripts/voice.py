@@ -27,11 +27,13 @@ def payload(effect, pitch, volume, pan, instrument=False):
     return header, sample + book[8:] + effect["parts"][2][16:].ljust(32, b"\0")
 
 
-def execute(runner, data):
+def execute(runner, data, trace=None):
     with tempfile.TemporaryDirectory(dir=decode.BUILD) as tmp:
         packet, result = Path(tmp) / "voice", Path(tmp) / "pcm"
         packet.write_bytes(data)
         run_task.execute(*runner, packet, result, check=True, timeout=60)
+        if trace is not None:
+            trace.extend(result.with_suffix(".trace").read_bytes())
         return result.read_bytes()
 
 

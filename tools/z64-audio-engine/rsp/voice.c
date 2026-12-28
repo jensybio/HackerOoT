@@ -4,10 +4,15 @@
 #include "../include/platform/command.h"
 
 AudioContext gAudioCtx;
+VoiceTrace voiceTrace[VOICES];
 static Note notes[VOICES];
 static NoteSubEu subs[VOICES];
 typedef struct {
     VoiceEvent event;
+    Expression expression;
+    SequenceChannel channel;
+    SequenceLayer layer;
+    unsigned cursor;
     EnvelopePoint points[8];
     NoteSynthesisBuffers state;
     AdpcmBook book;
@@ -54,7 +59,15 @@ static float decayStep(unsigned index) {
     return (1.0f / 3) / scale;
 }
 
-int VoiceStart(const VoiceEvent* e) {
+int VoiceStart(const VoiceEvent* e, const Expression* x) {
+    if (x->range > 1 || x->delay > 255 || x->target > 127 || x->time > 255 ||
+        x->count > 16 || (x->time && !e->keyPlusOne)) return -1;
+    for (unsigned j = 0; j < x->count; ++j) {
+        const Control* c = x->controls + j;
+        if (c->bend < -128 || c->bend > 127 || c->depth > 255 || c->rate > 255 ||
+            c->ramp > 255 || c->tick > 2200 ||
+            (j ? c->tick <= x->controls[j-1].tick : c->tick != e->start)) return -1;
+    }
     if (e->keyPlusOne > 128 || e->decayIndex > 255) return -1;
     float rate = e->rate;
     if (e->keyPlusOne) rate *= gPitchFrequencies[e->keyPlusOne - 1];
@@ -89,6 +102,24 @@ int VoiceStart(const VoiceEvent* e) {
     n->noteSubEu.bitField0.enabled = true;
     n->noteSubEu.bitField0.needsInit = true;
     n->noteSubEu.tunedSample = &s->tuned;
+    s->expression = *x;
+    n->playbackState.parentLayer = &s->layer;
+    s->layer.channel = &s->channel;
+    if (x->time) {
+        // Non-tempo-relative mode 2, using the logical three-tick update.
+        Portamento* port = &s->layer.portamento;
+        port->mode = 2;
+        port->extent = (gPitchFrequencies[x->target] * e->rate) / rate - 1.0f;
+        unsigned speed = 0x20000 / (3 * x->time);
+        port->speed = speed > 0x7fff ? 0x7fff : speed;
+    }
+    Audio_NotePortamentoInit(n);
+    if (x->count) {
+        s->channel.vibratoDepthTarget = x->controls[0].depth * 8;
+        s->channel.vibratoRateTarget = x->controls[0].rate * 32;
+        s->channel.vibratoDelay = x->delay * 16;
+    }
+    Audio_NoteVibratoInit(n);
     AdsrState* a = &n->playbackState.adsr;
     EnvelopePoint* points = e->envelope == 2 ? attack : gDefaultEnvelope;
     if (e->envelope == 3) {
@@ -105,6 +136,32 @@ int VoiceStart(const VoiceEvent* e) {
     return i;
 }
 
+static float updateExpression(Slot* s, Note* n, unsigned tick) {
+    Expression* x = &s->expression;
+    if (!x->count) return 1.0f;
+    Control* c = &x->controls[s->cursor];
+    if (s->cursor + 1 < x->count && tick == c[1].tick) {
+        s->cursor++;
+        c++;
+        VibratoState* vib = &n->playbackState.vibratoState;
+        if (s->channel.vibratoDepthTarget != c->depth * 8) {
+            s->channel.vibratoDepthTarget = c->depth * 8;
+            vib->depthChangeTimer = c->ramp * 16;
+        }
+        if (s->channel.vibratoRateTarget != c->rate * 32) {
+            s->channel.vibratoRateTarget = c->rate * 32;
+            vib->rateChangeTimer = c->ramp * 16;
+        }
+    }
+    int bend = c->bend;
+    if (s->cursor + 1 < x->count) {
+        bend += (c[1].bend - c->bend) * (int)(tick - c->tick) / (int)(c[1].tick - c->tick);
+    }
+    Audio_NoteVibratoUpdate(n);
+    return x->range ? gBendPitchOneOctaveFrequencies[128 + bend]
+                    : gBendPitchTwoSemitonesFrequencies[128 + bend];
+}
+
 static void prepare(unsigned i, unsigned tick) {
     Note* n = &notes[i];
     VoiceEvent* e = &slots[i].event;
@@ -119,10 +176,20 @@ static void prepare(unsigned i, unsigned tick) {
         }
     }
     NoteSubAttributes attrs = { 0 };
-    attrs.frequency = e->rate;
+    float bend = updateExpression(&slots[i], n, tick);
+    float vib = n->playbackState.vibratoFreqScale;
+    float glide = n->playbackState.portamentoFreqScale;
+    attrs.frequency = (e->rate * bend) * (vib * glide);
+    if (!(attrs.frequency >= 0.125f && attrs.frequency < 2)) {
+        invalid = 1;
+        return;
+    }
     attrs.velocity = e->volume * (e->envelope ? Audio_AdsrUpdate(a) : 1.0f);
     attrs.pan = e->pan;
     Audio_InitNoteSub(n, &subs[i], &attrs);
+    voiceTrace[i] = (VoiceTrace){ slots[i].expression.id, subs[i].resamplingRateFixedPoint,
+        attrs.pan, subs[i].targetVolLeft, subs[i].targetVolRight,
+        e->rate, bend, vib, glide, attrs.velocity };
     n->noteSubEu.bitField0.needsInit = false;
 }
 
@@ -143,6 +210,7 @@ int VoiceTick(u8* bytes, unsigned frames, unsigned tick, unsigned* active, int t
         subs[i] = (NoteSubEu){ 0 };
         if (notes[i].noteSubEu.bitField0.enabled) {
             prepare(i, tick);
+            if (invalid) return 0;
             *active |= 1u << i;
         }
     }
