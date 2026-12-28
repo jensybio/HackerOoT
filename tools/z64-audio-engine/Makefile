@@ -62,3 +62,16 @@ $(BUILD)/test_%: tests/test_%.c Makefile | $(BUILD)
 
 -include $(BUILD)/native_layout.d $(BUILD)/native_effects.d $(BUILD)/native_data.d \
     $(BUILD)/test_types.d $(BUILD)/test_commands.d $(BUILD)/test_effects.d
+
+# Optional host-side microcode generation. Existing tests stay offline.
+PYTHON ?= python3
+export RSPRECOMP RSP_INCBIN
+.PHONY: rsp-check rsp-toolchain rsp-recomp test-rsp-config
+rsp-check:
+	$(PYTHON) -B scripts/rsp.py check
+rsp-toolchain:
+	$(PYTHON) -B scripts/rsp.py toolchain
+rsp-recomp:
+	$(PYTHON) -B scripts/rsp.py generate
+test-rsp-config:
+	$(PYTHON) -B tests/test_rsp.py
