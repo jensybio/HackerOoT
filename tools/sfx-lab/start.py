@@ -1,0 +1,189 @@
+"""Loopback SFX Lab. Stream original engine PCM to a browser."""
+import argparse
+import base64
+import csv
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+import subprocess
+import sys
+import threading
+import webbrowser
+
+ROOT = Path(__file__).resolve().parent
+ENGINE = ROOT.parent / "z64-audio-engine"
+sys.path.insert(0, str(ENGINE / "scripts"))
+import playback
+import specs
+
+BANKS = ("Player", "Item", "Environment", "Enemy", "System", "Ocarina", "Voice")
+STATIC = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"),
+          "/app.js": ("app.js", "text/javascript")}
+
+
+def library(engine):
+    # Optional historical dry scan, generated locally. Never assume a result
+    # applies to another spec, seed or changed set of source assets.
+    coverage = ENGINE / "build/coverage/coverage.csv"
+    rows = {}
+    if coverage.is_file():
+        with coverage.open(newline="") as src:
+            rows = {int(row["id"], 16): row for row in csv.DictReader(src)}
+    sounds = []
+    for ident, name in engine.catalog.items():
+        row = rows.get(ident, {})
+        if row.get("name") != name:
+            row = {}
+        sounds.append({"id": ident, "name": name, "bank": BANKS[ident >> 12],
+                       "font": int(ident >> 12 == 3), "status": row.get("status", "unscanned"),
+                       "reason": row.get("reason", ""), "sources": row.get("sources", "").split("|") if row.get("sources") else []})
+    return {"sounds": sounds, "specs": [{"id": i, "name": name, "rate": specs.timing(i)[0]}
+            for i, name in specs.NAMES.items()], "hasScan": bool(rows)}
+
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self, address, engine):
+        super().__init__(address, Handler)
+        self.engine = engine
+        self.catalog = library(engine)
+        self.lock = threading.Lock()
+        self.active = {}
+        self.slots = threading.BoundedSemaphore(2)
+
+    def server_close(self):
+        with self.lock:
+            for stream in self.active.values():
+                stream.cancel()
+        super().server_close()
+
+
+class Handler(BaseHTTPRequestHandler):
+    def trusted(self):
+        host = f"127.0.0.1:{self.server.server_port}"
+        return self.headers.get("Host") == host and self.headers.get("Origin", f"http://{host}") == f"http://{host}"
+
+    def headers_for(self, kind, status=200, length=None):
+        self.send_response(status)
+        self.send_header("Content-Type", kind)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy", "default-src 'self'; connect-src 'self'; object-src 'none'; frame-ancestors 'none'")
+        if length is not None:
+            self.send_header("Content-Length", str(length))
+        self.end_headers()
+
+    def respond(self, obj, status=200):
+        data = json.dumps(obj).encode()
+        self.headers_for("application/json", status, len(data))
+        self.wfile.write(data)
+
+    def do_GET(self):
+        if not self.trusted():
+            return self.respond({"error": "Loopback only"}, 403)
+        if self.path == "/api/catalog":
+            return self.respond(self.server.catalog)
+        if self.path in STATIC:
+            name, mime = STATIC[self.path]
+            data = (ROOT / name).read_bytes()
+            self.headers_for(mime + "; charset=utf-8", length=len(data))
+            self.wfile.write(data)
+        else:
+            self.respond({"error": "Not found"}, 404)
+
+    def do_POST(self):
+        if not self.trusted():
+            return self.respond({"error": "Loopback only"}, 403)
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 < length <= 2048 or self.headers.get_content_type() != "application/json":
+                raise ValueError("Expected a small JSON request")
+            body = json.loads(self.rfile.read(length))
+            if not isinstance(body, dict):
+                raise ValueError("Expected request object")
+            rid = body["request"]
+            if not isinstance(rid, str) or not 1 <= len(rid) <= 80:
+                raise ValueError("Invalid request ID")
+            if self.path == "/api/cancel":
+                with self.server.lock:
+                    stream = self.server.active.get(rid)
+                    if stream is not None:
+                        stream.cancel()
+                return self.respond({"cancelled": stream is not None})
+            if self.path != "/api/play":
+                return self.respond({"error": "Not found"}, 404)
+            stream = self.server.engine.stream(body["id"], spec=body["spec"], mix=body["mix"],
+                                               echo=body["echo"], seed=body.get("seed", 0x12345678),
+                                               stop=body.get("stop"))
+        except (ValueError, KeyError, TypeError) as error:
+            return self.respond({"error": str(error)}, 400)
+        if not self.server.slots.acquire(blocking=False):
+            return self.respond({"error": "Playback busy, try again"}, 429)
+        try:
+            with self.server.lock:
+                if rid in self.server.active:
+                    return self.respond({"error": "Duplicate request"}, 409)
+                self.server.active[rid] = stream
+            try:
+                self.headers_for("application/x-ndjson; charset=utf-8")
+                with stream:
+                    self.send_line({"type": "format", "rate": stream.rate, "channels": 2})
+                    batch = bytearray()
+                    total = 0
+                    for block in stream:
+                        batch.extend(block)
+                        total += len(block)
+                        if len(batch) >= 4 * stream.frames * 4:
+                            self.send_pcm(batch)
+                            batch.clear()
+                    if batch:
+                        self.send_pcm(batch)
+                    if not stream.cancelled:
+                        self.send_line({"type": "done", "frames": total // 4, "sources": stream.sources,
+                                        "stop": stream.scheduled_stop})
+                    else:
+                        self.send_line({"type": "cancelled"})
+            except (BrokenPipeError, ConnectionResetError):
+                stream.cancel()
+            except (ValueError, OSError, subprocess.SubprocessError) as error:
+                try:
+                    self.send_line({"type": "error", "message": str(error)})
+                except OSError:
+                    pass
+            finally:
+                with self.server.lock:
+                    self.server.active.pop(rid, None)
+        finally:
+            self.server.slots.release()
+
+    def send_line(self, obj):
+        self.wfile.write((json.dumps(obj, separators=(",", ":")) + "\n").encode())
+        self.wfile.flush()
+
+    def send_pcm(self, data):
+        self.send_line({"type": "pcm", "data": base64.b64encode(data).decode("ascii")})
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=int, default=0)
+    parser.add_argument("--no-browser", action="store_true")
+    parser.add_argument("--no-build", action="store_true", help="use prepared engine objects")
+    args = parser.parse_args()
+    if not args.no_build:
+        subprocess.run(["make", "-C", str(ENGINE), "playback"], check=True)
+    engine = playback.Engine()
+    with Server(("127.0.0.1", args.port), engine) as server:
+        url = f"http://127.0.0.1:{server.server_port}/"
+        print(f"SFX Lab 0.1 | {url}", flush=True)
+        if not args.no_browser:
+            webbrowser.open(url)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+
+
+if __name__ == "__main__":
+    main()

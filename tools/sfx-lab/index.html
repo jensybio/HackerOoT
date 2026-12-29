@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SFX Lab</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="mark" aria-hidden="true">▮▂▆▃▇</span><h1>SFX Lab</h1><span class="version">0.1</span></div>
+    <div class="engine"><i></i><span id="engineState">Connecting to engine</span></div>
+  </header>
+  <main>
+    <section class="library panel">
+      <div class="panelhead"><h2>Library</h2><span id="count" class="muted">Loading…</span></div>
+      <div class="filters">
+        <label class="sr" for="search">Search sounds</label>
+        <input id="search" type="search" placeholder="Search name or ID" autocomplete="off">
+        <label class="sr" for="bank">Bank</label>
+        <select id="bank"><option value="">All banks</option></select>
+      </div>
+      <div class="tablehead"><span>ID</span><span>Sound</span><span>Scan</span></div>
+      <div id="sounds" role="listbox" aria-label="Sound effects" tabindex="0"></div>
+      <div class="hint">↑ ↓ Select · Space Play / Stop · Double-click Play</div>
+    </section>
+    <section class="details">
+      <section class="panel current">
+        <div class="eyebrow">SELECTED SOUND</div>
+        <div class="identity"><span id="soundId" class="id">—</span><span id="soundBank" class="muted"></span></div>
+        <h2 id="soundName">Select a sound</h2>
+        <p id="symbol" class="symbol"></p>
+        <div id="scanStatus" class="scan-message"></div>
+      </section>
+      <section class="panel acoustics">
+        <div class="panelhead"><h2>Acoustic environment</h2><button id="reset" class="quiet">Reset</button></div>
+        <label for="spec">Audio Spec</label>
+        <select id="spec"></select>
+        <div class="field"><label for="echo">Room Echo</label><output id="echoValue">0 / 127</output></div>
+        <input type="range" id="echo" min="0" max="127" value="0">
+        <div class="seg" role="group" aria-label="Mix">
+          <button data-mix="dry">Dry</button><button data-mix="full" aria-pressed="true">Full</button><button data-mix="wet">Wet</button>
+        </div>
+        <div class="field"><span>Sample rate</span><strong id="rate">32 kHz</strong></div>
+        <div class="hint">Acoustic changes apply to the next playback.</div>
+      </section>
+      <section class="panel inspector">
+        <div class="panelhead"><h2>Inspector</h2><span id="font" class="muted"></span></div>
+        <div class="field"><span>Sources</span><span id="sourceOrigin" class="muted">—</span></div>
+        <div id="sources" class="sources"></div>
+        <div class="field"><span>Shared with</span><span id="sharedCount" class="muted"></span></div>
+        <div id="shared" class="shared"></div>
+      </section>
+    </section>
+  </main>
+  <footer class="transport">
+    <div class="controls">
+      <button id="play" class="primary" disabled aria-label="Play">▶ <span>Play</span></button>
+      <button id="stop" disabled aria-label="Stop">■ <span>Stop</span></button>
+      <button id="repeat" aria-pressed="false" title="Repeat playback">↻ <span>Repeat</span></button>
+    </div>
+    <div class="progress">
+      <div class="field"><span id="status" role="status">Ready</span><span id="clock">0.00 s</span></div>
+      <div class="track"><div id="progressBar"></div></div>
+    </div>
+    <div class="volume"><label for="volume">Volume <output id="volumeValue">75%</output></label><input id="volume" type="range" min="0" max="100" value="75"></div>
+    <button id="export" disabled title="Export the last complete unscaled PCM take as WAV">↓ WAV</button>
+  </footer>
+</body>
+</html>

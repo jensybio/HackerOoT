@@ -24,7 +24,9 @@ authentic timing. The consumer controls pacing and queue length.
 Use stream.cancel() from the transport to interrupt the worker. Clear
 the consumer queue separately. Always leave the context on the consuming
 thread. A scheduled stop (stop=1.5 in seconds) lets the release play out.
-Handle ValueError or OS errors even after delivery starts. Reject stale
+After successful exhaustion, stream.sources names observed samples and
+synthetic waveforms, and stream.scheduled_stop reports the actual stop time
+(or None). Handle ValueError or OS errors even after delivery starts. Reject stale
 blocks in the UI when selecting another sound.
 
 ## Worker and asset lifetime

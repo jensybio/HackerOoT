@@ -1,0 +1,94 @@
+"""Integration checks with real local engine assets; no browser dependency."""
+import base64
+import json
+import threading
+import time
+import unittest
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+from start import Server, playback
+import decode
+import run_task
+import sfx_scan
+
+
+class LabTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = Server(("127.0.0.1", 0), playback.Engine())
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.url = f"http://127.0.0.1:{cls.server.server_port}"
+        cls.reference = run_task.prepare_runner("seq0")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.thread.join()
+        cls.server.server_close()
+
+    def post(self, endpoint="/api/play", **args):
+        data = {"request": str(time.monotonic_ns()), "id": 0x6880,
+                "spec": 0, "echo": 0, "mix": "full", **args}
+        return urlopen(Request(self.url + endpoint, data=json.dumps(data).encode(),
+                               headers={"Content-Type": "application/json"}), timeout=70)
+
+    def test_catalog(self):
+        with urlopen(self.url + "/api/catalog") as response:
+            data = json.load(response)
+        self.assertIn(0x6880, {s["id"] for s in data["sounds"]})
+        self.assertEqual(list(range(18)), [s["id"] for s in data["specs"]])
+        for path in ("/", "/app.js", "/style.css"):
+            with urlopen(self.url + path) as response:
+                self.assertTrue(response.read())
+
+    def test_requests(self):
+        for args in ({"spec": 18}, {"echo": 128}, {"id": 0}, {"mix": "other"}):
+            with self.assertRaises(HTTPError) as err:
+                self.post(**args)
+            self.assertEqual(err.exception.code, 400)
+        with self.assertRaises(HTTPError) as err:
+            urlopen(Request(self.url + "/api/catalog", headers={"Origin": "https://example.com"}))
+        self.assertEqual(err.exception.code, 403)
+
+    def test_pcm(self):
+        cases = ((0x6880, 4, 96, "full"), (0x6880, 16, 0, "dry"),
+                 (0x6880, 11, 48, "wet"), (0x4809, 0, 0, "dry"),
+                 (0x3900, 0, 96, "full"), (0x2857, 0, 0, "dry"))
+        for ident, spec, echo, mix in cases:
+            with self.subTest(id=hex(ident), spec=spec, mix=mix):
+                args = dict(spec=spec, echo=echo, mix=mix)
+                expected = decode.little_endian(sfx_scan.playback(self.reference, ident, **args)[0])
+                t = time.perf_counter()
+                with self.post(id=ident, **args) as response:
+                    fmt = json.loads(response.readline())
+                    self.assertEqual(fmt, {"type": "format", "channels": 2, "rate": 22050 if spec == 16 else 32000})
+                    pcm = bytearray()
+                    done = None
+                    first = None
+                    for line in response:
+                        msg = json.loads(line)
+                        if msg["type"] == "pcm":
+                            if first is None:
+                                first = time.perf_counter() - t
+                            pcm.extend(base64.b64decode(msg["data"], validate=True))
+                        else:
+                            done = msg
+                self.assertEqual(pcm, expected)
+                self.assertEqual(done["type"], "done")
+                self.assertEqual(done["frames"] * 4, len(pcm))
+                self.assertTrue(done["sources"])
+                print(f"[PASS] {ident:#06x} spec {spec} {mix}: byte identical, first PCM {first*1000:.0f} ms")
+
+    def test_cancel(self):
+        rid = "cancel-test"
+        with self.post(request=rid, id=0x2857, spec=4, echo=96) as response:
+            self.assertEqual(json.loads(response.readline())["type"], "format")
+            with self.post("/api/cancel", request=rid) as result:
+                self.assertTrue(json.load(result)["cancelled"])
+            self.assertEqual(json.loads(list(response)[-1])["type"], "cancelled")
+
+
+if __name__ == "__main__":
+    unittest.main()

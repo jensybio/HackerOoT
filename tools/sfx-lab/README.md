@@ -1,0 +1,82 @@
+# SFX Lab 0.1 — Preview UI
+
+A local front end for Z64 Audio Engine in Hero of Blocks. Uses the locally
+built game assets; no audio downloads, exported banks or pre-rendered WAV
+library are required.
+
+## Start
+
+From the repository root, with the usual NTSC 1.0 game build and extracted
+audio assets available:
+
+```sh
+python3 tools/sfx-lab/start.py
+```
+
+The launcher prepares the playback runner, starts a loopback-only Python
+server and opens the default browser. If the browser does not open, use the
+printed URL. Keep the terminal open; Ctrl-C shuts the server down.
+Use `--no-browser` for manual opening or `--port 8765` for a fixed port.
+No npm packages or external web service are needed. A recent browser with
+Web Audio and streamed fetch support is required.
+
+## Preview
+
+- Search by name, original symbol or ID; filter by SFX bank. Arrow keys
+  in the list select sounds, Space toggles playback, double-click plays.
+- Play, Stop, Repeat and output volume. Repeat requests fresh deterministic
+  PCM, rather than looping a recording.
+- Select any of the 18 Audio Specs; the displayed sample rate is 22050 Hz
+  for Spec 16 and 32000 Hz otherwise. Room Echo ranges from 0 to 127.
+  Dry is the direct mix, Full combines direct and reverb/monitor output,
+  Wet isolates the effect return (which may be silent).
+- Inspect sample names, synthetic waveforms and other IDs sharing a source.
+  The list uses the optional local dry scan plus sources observed during
+  this session; it is not an exhaustive dependency graph.
+- WAV exports the last complete take at its native rate, without browser
+  volume scaling. The file is assembled in browser memory only on export.
+
+A previous coverage scan enables initial source and status information.
+Generate or refresh it if desired (can take several minutes):
+
+```sh
+make -C tools/z64-audio-engine scan-sfx
+```
+
+Restart SFX Lab after refreshing the scan or changing/rebuilding game assets.
+Without the scan, all SFX IDs are still available and sources appear after
+successful playback. Scan results are dry-preview observations, not proof
+of in-game authenticity. Empty or blocked IDs may report a playback error.
+The engine uses a fixed random seed and a controlled stop for sustained
+sounds when needed.
+
+## Audio architecture
+
+The browser requests one isolated native-engine stream. The local service
+delivers stereo LE16 PCM in NDJSON packets and reports source names at
+completion. The browser schedules Web Audio buffers against its own clock
+with an initial 75 ms cushion; volume and Stop act immediately in the
+browser. Spec, Echo and mix are captured at the start of each playback.
+They do not change a running engine instance. Cold asset discovery or a
+timing underrun can cause gaps; the interface reports recovered gaps.
+The browser's output device may resample the audio; the WAV export retains
+the original PCM. No persistent mixer, raw-sample solo, editing or in-game
+reference comparison yet.
+
+## Verification
+
+After preparing the engine, run:
+
+```sh
+python3 -B tools/sfx-lab/test_lab.py
+```
+
+Linux integration tests passed on the local Hero of Blocks assets:
+1,153 catalog IDs, 18 specs, cancellation, invalid parameters, foreign
+origin rejection and six byte-identical reference comparisons (including
+Fever Dream, low sample rate, silent wet, synthetic Cursor, layered Dead
+Hand and sustained Wind Trap). First PCM arrived in 47–204 ms after
+request for those tests; excludes the browser cushion and audio device.
+The JavaScript syntax check passed. Actual browser scheduling, listening
+and download verification on Apple Silicon remain pending; Chromium was
+not installed in the test environment.

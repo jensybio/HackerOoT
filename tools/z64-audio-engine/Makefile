@@ -210,6 +210,6 @@ list-specs:
 	$(PYTHON) -B scripts/specs.py
 
 playback:
-	$(PYTHON) -B -c 'import run_task; run_task.prepare_runner("stream")'
+	PYTHONPATH=scripts $(PYTHON) -B -c 'import run_task; run_task.prepare_runner("stream")'
 test-playback:
 	$(PYTHON) -B tests/test_playback.py

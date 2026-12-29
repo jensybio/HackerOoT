@@ -42,6 +42,8 @@ class Stream:
         self.rate, self.frames = specs.timing(room >> 10)
         self.key = ident, seed, room, stop
         self.launches = 0
+        self.sources = ()
+        self.scheduled_stop = None
         self._cancel = threading.Event()
         self._proc = None
         self._iterator = self._blocks()
@@ -55,6 +57,10 @@ class Stream:
 
     def __iter__(self):
         return self._iterator
+
+    @property
+    def cancelled(self):
+        return self._cancel.is_set()
 
     def cancel(self):
         self._cancel.set()
@@ -135,6 +141,15 @@ class Stream:
                 continue
             require(any(x.startswith("source,") for x in lines), "No SFX sources")
             require((room >> 8) & 3 == 2 or any(map(any, sent)) or any(map(any, held)), "Silent SFX")
+            labels = {(i, part): sample["sample"] for i, _, part, sample in entries}
+            labels.update({(128 + wave, 1): f"wave-{wave}" for wave in range(8)})
+            sources = set()
+            for line in lines:
+                if line.startswith("source,"):
+                    _, _, _, instrument, _, part, _ = line.split(",")
+                    sources.add(labels[int(instrument), int(part)])
+            self.sources = tuple(sorted(sources))
+            self.scheduled_stop = (task * self.frames - 184) / self.rate if task else None
             with engine._lock:
                 engine._plans[self.key] = tuple(entries), task
                 engine._plans.move_to_end(self.key)
