@@ -37,14 +37,18 @@ class LabTests(unittest.TestCase):
     def test_catalog(self):
         with urlopen(self.url + "/api/catalog") as response:
             data = json.load(response)
-        self.assertIn(0x6880, {s["id"] for s in data["sounds"]})
+        by_id = {s["id"]: s for s in data["sounds"]}
+        self.assertIn(0x6880, by_id)
+        self.assertEqual(len(by_id[0x0800]["presets"]), 4)
+        self.assertEqual(by_id[0x6880]["presets"], [])
+        self.assertEqual(by_id[0x3858]["presets"][0]["duration"], .95)
         self.assertEqual(list(range(18)), [s["id"] for s in data["specs"]])
         for path in ("/", "/app.js", "/style.css"):
             with urlopen(self.url + path) as response:
                 self.assertTrue(response.read())
 
     def test_requests(self):
-        for args in ({"spec": 18}, {"echo": 128}, {"id": 0}, {"mix": "other"}, {"seed": -1}, {"seed": 4294967296}):
+        for args in ({"spec": 18}, {"echo": 128}, {"id": 0}, {"mix": "other"}, {"seed": -1}, {"seed": 4294967296}, {"preset": "child-walk"}, {"preset": "bad"}):
             with self.assertRaises(HTTPError) as err:
                 self.post(**args)
             self.assertEqual(err.exception.code, 400)
@@ -159,6 +163,19 @@ class LabTests(unittest.TestCase):
         with self.assertRaises(HTTPError) as err:
             self.post(live=True, stop=61)
         self.assertEqual(err.exception.code, 400)
+
+    def test_gameplay_presets(self):
+        for ident, preset, stop in ((0x0800, "adult-run", 1.5),
+                                    (0x3858, "dodongo-breath", None)):
+            settings = dict(preset=preset, stop=stop, mix="dry")
+            with self.post(id=ident, live=True, **settings) as response:
+                messages = [json.loads(line) for line in response]
+            self.assertEqual(messages[-1]["type"], "done")
+            self.assertIsNotNone(messages[-1]["stop"])
+            pcm = b"".join(base64.b64decode(m["data"], validate=True)
+                           for m in messages if m["type"] == "pcm")
+            self.assertEqual(pcm, decode.little_endian(sfx_scan.playback(
+                self.reference, ident, **settings)[0]))
 
     def test_cancel(self):
         rid = "cancel-test"

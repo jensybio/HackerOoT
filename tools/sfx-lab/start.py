@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parent
 ENGINE = ROOT.parent / "z64-audio-engine"
 sys.path.insert(0, str(ENGINE / "scripts"))
 import playback
+import gameplay
 import specs
 
 BANKS = ("Player", "Item", "Environment", "Enemy", "System", "Ocarina", "Voice")
@@ -41,7 +42,7 @@ def library(engine):
             row = {}
         sounds.append({"id": ident, "name": name, "bank": BANKS[ident >> 12],
                        "font": int(ident >> 12 == 3), "status": row.get("status", "unscanned"),
-                       "reason": row.get("reason", ""), "sources": row.get("sources", "").split("|") if row.get("sources") else []})
+                       "presets": gameplay.options(ident), "reason": row.get("reason", ""), "sources": row.get("sources", "").split("|") if row.get("sources") else []})
     return {"sounds": sounds, "specs": [{"id": i, "name": name, "rate": specs.timing(i)[0]}
             for i, name in specs.NAMES.items()], "hasScan": bool(rows)}
 
@@ -127,7 +128,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond({"error": "Not found"}, 404)
             stream = self.server.engine.stream(body["id"], spec=body["spec"], mix=body["mix"],
                                                echo=body["echo"], seed=body.get("seed", 0x12345678),
-                                               stop=body.get("stop"), live=body.get("live", False))
+                                               stop=body.get("stop"), live=body.get("live", False), preset=body.get("preset"))
         except (ValueError, KeyError, TypeError) as error:
             return self.respond({"error": str(error)}, 400)
         if not self.server.slots.acquire(blocking=False):
@@ -198,7 +199,7 @@ def main():
     engine = playback.Engine()
     with Server(("127.0.0.1", args.port), engine) as server:
         url = f"http://127.0.0.1:{server.server_port}/"
-        print(f"SFX Lab 0.1 | {url}", flush=True)
+        print(f"SFX Lab 0.3.1 | {url}", flush=True)
         if not args.no_browser:
             webbrowser.open(url)
         try:

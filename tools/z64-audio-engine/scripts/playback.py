@@ -16,6 +16,7 @@ import layered
 import run_task
 import sfx_scan
 import specs
+import gameplay
 
 
 class Engine:
@@ -28,7 +29,7 @@ class Engine:
         self._live_plans = OrderedDict()
         self._lock = threading.Lock()
 
-    def stream(self, ident, *, seed=0x12345678, stop=None, mix="full", echo=0, spec=0, live=False):
+    def stream(self, ident, *, seed=0x12345678, stop=None, mix="full", echo=0, spec=0, live=False, preset=None):
         require(ident in self.catalog, "Unknown SFX ID")
         require(isinstance(seed, int) and 0 <= seed <= 0xffffffff, "Invalid seed")
         require(isinstance(spec, int) and spec in specs.SUPPORTED, "Unknown spec")
@@ -38,17 +39,18 @@ class Engine:
         limit = 60 if live else 9
         require(stop is None or (isinstance(stop, (int, float)) and 0.1 <= stop <= limit),
                 f"Stop outside 0.1..{limit} seconds")
+        profile, duration = gameplay.resolve(ident, preset)
         room = (spec << 10) | (0 if mix == "dry" else (256 if mix == "full" else 512) + echo)
-        return (LiveStream if live else Stream)(self, ident, seed, stop, room)
+        return (LiveStream if live else Stream)(self, ident, seed, stop, room, profile, duration)
 
 
 class Stream:
     """Single consumer. Use as a context manager and cancel on transport stop."""
 
-    def __init__(self, engine, ident, seed, stop, room):
+    def __init__(self, engine, ident, seed, stop, room, profile=0, duration=None):
         self.engine = engine
         self.rate, self.frames = specs.timing(room >> 10)
-        self.key = ident, seed, room, stop
+        self.key = ident, seed, room, stop, profile, duration
         self.launches = 0
         self.sources = ()
         self.silent = False
@@ -82,19 +84,19 @@ class Stream:
             proc.wait()
 
     def _blocks(self):
-        ident, seed, room, stop = self.key
+        ident, seed, room, stop, profile, duration = self.key
         engine = self.engine
         tasks = 12 * self.rate // self.frames
         size = self.frames * 4
         auto = round(4 * self.rate / self.frames)
-        task = 0 if stop is None else round(stop * self.rate / self.frames)
+        task = gameplay.task_stop(stop, duration, self.rate, self.frames)
         with engine._lock:
             prepared = self.key in engine._plans
             known, task = engine._plans.get(self.key, ((), task))
         entries = list(known)
         sent = []
         while not self._cancel.is_set():
-            packet = layered.pack(ident, entries, tasks, seed, 0x80000000 | task, room)
+            packet = layered.pack(ident, entries, tasks, seed, 0x80000000 | task, room, profile)
             cmd = [engine.binary, engine.folder / "aspMainText", engine.folder / "aspMainData",
                    "--stream", "s16le"]
             # Anonymous input and diagnostic files keep large sample packets and
@@ -184,11 +186,11 @@ class LiveStream(Stream):
     The consumer owns pacing. A late asset request restarts deterministically
     and verifies the already-delivered prefix with a constant-size hash.
     """
-    def __init__(self, engine, ident, seed, stop, room):
+    def __init__(self, engine, ident, seed, stop, room, profile=0, duration=None):
         self._release = threading.Event()
         self.delivered_tasks = 0
         self.diagnostic_bytes = 0
-        super().__init__(engine, ident, seed, stop, room)
+        super().__init__(engine, ident, seed, stop, room, profile, duration)
 
     def release(self):
         self._release.set()
@@ -223,17 +225,18 @@ class LiveStream(Stream):
         return bytes(out)
 
     def _blocks(self):
-        ident, seed, room, stop = self.key
+        ident, seed, room, stop, profile, duration = self.key
         engine = self.engine
-        asset_key = ident, seed, room
+        asset_key = ident, seed, room, profile
         size = self.frames * 4
-        task = 0 if stop is None else max(5, round(stop * self.rate / self.frames))
+        task = gameplay.task_stop(stop, duration, self.rate, self.frames)
+        if task: task = max(5, task)
         with engine._lock:
             entries = list(engine._live_plans.get(asset_key, ()))
         sent_hash = hashlib.sha256()
         signal = False
         while not self.cancelled:
-            packet = layered.pack(ident, entries, 1, seed, 0x80000000 | task, room)
+            packet = layered.pack(ident, entries, 1, seed, 0x80000000 | task, room, profile)
             cmd = [engine.binary, engine.folder / "aspMainText", engine.folder / "aspMainData",
                    "--live", "s16le"]
             with tempfile.TemporaryFile() as log:
@@ -334,6 +337,7 @@ def main():
     parser.add_argument("--echo", type=int, default=0)
     parser.add_argument("--stop", type=float)
     parser.add_argument("--live", action="store_true", help="Continue until natural end or interrupt")
+    parser.add_argument("--preset", choices=gameplay.PRESETS)
     parser.add_argument("--seed", type=lambda s: int(s, 0), default=0x12345678)
     args = parser.parse_args()
     if sys.stdout.isatty():
@@ -344,7 +348,7 @@ def main():
     os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
     with output, redirect_stdout(sys.stderr):
         with Engine().stream(args.id, spec=args.spec, mix=args.mix, echo=args.echo,
-                             stop=args.stop, seed=args.seed, live=args.live) as stream:
+                             stop=args.stop, seed=args.seed, live=args.live, preset=args.preset) as stream:
             print(f"PCM s16le stereo {stream.rate} Hz")
             for block in stream:
                 view = memoryview(block)

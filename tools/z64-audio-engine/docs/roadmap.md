@@ -38,7 +38,9 @@ Apple Silicon. Keep changes local to this tool while exploring the port.
 | SFX Lab 0.2 | Sustained transport | Vanilla/timed, release/cut, bounded WAV capture; Linux HTTP verified, browser/Mac pending. |
 | 0.8.8 | Randomization | Linux: four sword-voice sets, varied footsteps and Spark retriggers, fixed-seed PCM parity, 1,153/1,153 default-seed dry routes. Mac listening pending. |
 | SFX Lab 0.3 | Seed controls and Scan sort | Random/Fixed, export seed and reversible sort; browser listening pending. |
-| 0.8.9 | Gameplay presets | Investigate representative durations and retrigger cadence from gameplay callers; separate from engine lifecycle. |
+| 0.8.9 | Gameplay presets | Native cadence for Link, horse and Dodongo; representative held events. Linux: 15 presets, 44 footstep combinations, 1,153/1,153 Vanilla IDs. Mac listening pending. |
+| SFX Lab 0.3.1 | Gameplay preview | Preset selector, contextual availability, existing release/export and seed controls. |
+| SFX Lab 0.4 | Inspector | Improve source navigation, per-component listening and visibility of random variants before Dialogue Editor integration. |
 | 0.9 | Dialogue Editor | Preview by ID while preserving the existing raw sample fallback. |
 | 1.0 | Stable engine | Reproduce documented builds and tests on Apple Silicon and Linux x86-64. |
 

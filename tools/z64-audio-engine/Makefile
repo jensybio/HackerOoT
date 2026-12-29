@@ -157,7 +157,7 @@ test-sequence-zero: $(BUILD)/manager.o $(BUILD)/params.o $(BUILD)/native_effects
 	$(PYTHON) -B scripts/sequence_zero.py
 
 GAME_SRC ?= $(ROOT)/src/audio/game
-$(BUILD)/manager.o: rsp/manager.c scripts/native_sfx.py $(GAME_SRC)/sfx.c $(GAME_SRC)/general.c $(GAME_SRC)/session_config.c Makefile | $(BUILD)
+$(BUILD)/manager.o: rsp/manager.c rsp/gameplay.inc scripts/native_sfx.py $(GAME_SRC)/sfx.c $(GAME_SRC)/general.c $(GAME_SRC)/session_config.c Makefile | $(BUILD)
 	$(PYTHON) -B scripts/native_sfx.py $(GAME_SRC)
 	$(CC) $(NATIVE_FLAGS) -I$(BUILD) -MMD -MP -c $< -o $@
 
@@ -221,3 +221,7 @@ test-sustained: playback
 .PHONY: test-randomization
 test-randomization: playback
 	$(PYTHON) -B tests/test_randomization.py
+
+.PHONY: test-gameplay
+test-gameplay: playback
+	$(PYTHON) -B tests/test_gameplay.py

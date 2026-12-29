@@ -128,23 +128,26 @@ void Audio_SetSfxProperties(u8 bank, u8 index, u8 channel) {
 
 static unsigned stopTask;
 static int started, live;
+#include "gameplay.inc"
 
 void ManagerStopAt(unsigned task) { stopTask = task; }
-int ManagerFinished(void) { return started && !live; }
+int ManagerFinished(void) { return started && !live && (!gameplayProfile || rhythmStopped); }
 
 void ManagerStep(unsigned step, u16 id, unsigned mode) {
     tick = step - 1;
     unsigned task = step / gAudioCtx.audioBufferParameters.ticksPerUpdate;
-    if (task == 4 || (mode == 4 && task == 65)) {
+    if (gameplayProfile) {
+        gameplayStep(id, task);
+    } else if (task == 4 || (mode == 4 && task == 65)) {
         SFX_PLAY_CENTERED(id);
     }
-    if ((mode == 5 && task == 10) || (mode == 6 && live && task == stopTask)) {
+    if (!gameplayProfile && ((mode == 5 && task == 10) || (mode == 6 && live && task == stopTask))) {
         Audio_StopSfxById(id);
         if (mode == 6) printf("stop,%u\n", task);
     }
     Audio_ProcessSfxRequests();
     func_800F8F88();
-    // The isolated preview owns exactly one request in its bank.
+    // The isolated preview owns one bank, including any gameplay gear layer.
     live = gSfxBanks[SFX_BANK(id)][0].next != 0xFF;
-    started |= live;
+    started |= live || (gameplayProfile && rhythmStopped);
 }

@@ -171,7 +171,12 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
         lifecycle = (stopTask & 0x80000000u) != 0;
         if (!read(room)) return false;
         unsigned spec = room >> 10, mode = (room >> 8) & 3;
-        if (mode > 2 || (room & 128) || spec >= 18 || (!mode && (room & 127))) return false;
+        if (mode > 2 || spec >= 18 || (!mode && (room & 127))) return false;
+        if (room & 128) {
+            uint32_t profile;
+            if (!lifecycle || !read(profile) || !profile || SequenceGameplay(profile) < 0) return false;
+            room &= ~128u;
+        }
         if (spec == 16) taskFrames = 368;
         SequenceSeed(seed, stopTask & 0x7fffffffu, room);
         if (!mode) room = 0; // Dry still carries the spec for timing.

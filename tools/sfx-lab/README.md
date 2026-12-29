@@ -1,4 +1,4 @@
-# SFX Lab 0.3 — Randomization
+# SFX Lab 0.3.1 — Gameplay Presets
 
 A local front end for Z64 Audio Engine in Hero of Blocks. Uses the locally
 built game assets; no audio downloads, exported banks or pre-rendered WAV
@@ -30,6 +30,12 @@ Web Audio and streamed fetch support is required.
   finish; a second Stop cuts immediately. Selecting another ID cuts the
   previous sound. Repeat starts a fresh take only after
   automatic completion, never after manual Stop.
+- Gameplay is available on IDs with reviewed presets. Choose a gait or held
+  gameplay event. Link walk/run presets use child/adult source IDs, native
+  speed-dependent pitch/volume and random gear sounds. Rhythms run until
+  Stop; held events release after their nominal duration and preserve the
+  original tail. These are representative centered gameplay previews, not
+  full actor simulations. Preset keys are included in exported filenames.
 - Random seed (default) chooses a new unsigned 32-bit seed for each play,
   including Repeat. Fixed uses the displayed seed (hex or decimal); switch
   to Fixed to reproduce a random take with the same playback settings and

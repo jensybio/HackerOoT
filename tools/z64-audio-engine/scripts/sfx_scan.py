@@ -10,6 +10,7 @@ from pathlib import Path
 
 import assets
 import specs
+import gameplay
 import decode
 import layered
 import run_task
@@ -80,14 +81,14 @@ def silent_reason(ident, lines):
     return None
 
 
-def probe(runner, ident, seed=0x12345678, stop_task=0, room=0, trace=None):
+def probe(runner, ident, seed=0x12345678, stop_task=0, room=0, trace=None, profile=0):
     rate, frames = specs.timing(room >> 10)
     tasks = 12 * rate // frames
     entries = []
     with tempfile.TemporaryDirectory(dir=decode.BUILD) as tmp:
         source, result = Path(tmp) / "sequence", Path(tmp) / "pcm"
         while True:
-            source.write_bytes(layered.pack(ident, entries, tasks, seed, 0x80000000 | stop_task, room))
+            source.write_bytes(layered.pack(ident, entries, tasks, seed, 0x80000000 | stop_task, room, profile))
             proc = run_task.execute(*runner, source, result, stdout=-1, stderr=-1, timeout=60)
             lines = proc.stdout.decode().splitlines()
             if proc.returncode != 42:
@@ -127,21 +128,22 @@ def probe(runner, ident, seed=0x12345678, stop_task=0, room=0, trace=None):
     return pcm, rows, finished, stopped
 
 
-def playback(runner, ident, seed=0x12345678, stop=None, mix="dry", echo=0, spec=0, trace=None):
+def playback(runner, ident, seed=0x12345678, stop=None, mix="dry", echo=0, spec=0, trace=None, preset=None):
     require(mix in ("dry", "full", "wet") and 0 <= echo <= 127, "Expected dry/full/wet and echo 0..127")
     require(spec in SPECS, "Unsupported reverb spec")
     rate, frames = specs.timing(spec)
     room = (spec << 10) | (0 if mix == "dry" else (256 if mix == "full" else 512) + echo)
     if stop is not None:
         require(0.1 <= stop <= 9, "STOP must be 0.1 to 9 seconds from preview start")
-    task = 0 if stop is None else round(stop * rate / frames)
-    pcm, rows, finished, stopped = probe(runner, ident, seed, task, room, trace)
+    profile, duration = gameplay.resolve(ident, preset)
+    task = gameplay.task_stop(stop, duration, rate, frames)
+    pcm, rows, finished, stopped = probe(runner, ident, seed, task, room, trace, profile)
     sources = {r[5] for r in rows}
-    if not finished and stop is None:
+    if not finished and stop is None and duration is None:
         # Keep late source links from the observation pass, even for shorter previews.
         task = round(4 * rate / frames)
         reference = pcm
-        pcm, rows, finished, stopped = probe(runner, ident, seed, task, room, trace)
+        pcm, rows, finished, stopped = probe(runner, ident, seed, task, room, trace, profile)
         prefix = (task - 1) * frames * 4
         require(stopped and pcm[:prefix] == reference[:prefix], "Stop replay diverged")
         sources.update(r[5] for r in rows)

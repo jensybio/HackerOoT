@@ -79,6 +79,7 @@ function select(s, scroll = false) {
     if (scroll) row.scrollIntoView({block:"nearest"});
   }
   $("play").disabled = !!job;
+  updatePresets();
   inspector();
 }
 function scanLabel(s) {
@@ -162,8 +163,22 @@ async function release() {
     if (job === j) stop("Stopped");
   }
 }
+function updatePresets() {
+  const prior = $("preset").value, presets = selected?.presets || [];
+  $("preset").replaceChildren(...presets.map(p => new Option(p.label, p.key)));
+  if (presets.some(p => p.key === prior)) $("preset").value = prior;
+  $("gameplayMode").disabled = !presets.length;
+  if (!presets.length && $("playMode").value === "gameplay") $("playMode").value = "vanilla";
+  playbackMode();
+}
 function playbackMode() {
+  const active = $("playMode").value === "gameplay";
   $("durationRow").hidden = $("playMode").value !== "timed";
+  $("gameplayRow").hidden = $("gameplayInfo").hidden = !active;
+  const preset = selected?.presets.find(p => p.key === $("preset").value);
+  $("gameplayInfo").textContent = preset?.duration != null
+    ? "Release after " + preset.duration.toFixed(2) + " s, then original tail."
+    : "Repeats at gameplay cadence until Stop.";
 }
 function parseSeed(value) {
   if (!/^(?:0x[0-9a-f]+|[0-9]+)$/i.test(value.trim())) return null;
@@ -177,6 +192,7 @@ async function play() {
   if (!selected || job) return;
   clearTake();
   const settings = {id:selected.id, spec:Number($("spec").value), echo:Number($("echo").value), mix, live:true};
+  if ($("playMode").value === "gameplay") settings.preset = $("preset").value;
   if ($("playMode").value === "timed") {
     const duration = Number($("duration").value);
     if (!Number.isFinite(duration) || duration < .1 || duration > 60) {
@@ -310,11 +326,11 @@ function exportWav() {
   v.setUint32(28,rate*4,true); v.setUint16(32,4,true); v.setUint16(34,16,true); v.setUint32(40,size,true);
   const url = URL.createObjectURL(new Blob([header,...chunks],{type:"audio/wav"}));
   const link = el("a"); link.href = url;
-  link.download = hex(settings.id)+"-spec-"+settings.spec+"-echo-"+settings.echo+"-"+settings.mix+"-seed-"+hex(settings.seed)+".wav";
+  link.download = hex(settings.id)+"-spec-"+settings.spec+"-echo-"+settings.echo+"-"+settings.mix+"-seed-"+hex(settings.seed)+(settings.preset ? "-"+settings.preset : "")+".wav";
   link.click(); setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 $("play").onclick = play; $("stop").onclick = release;
-$("playMode").onchange = playbackMode; playbackMode();
+$("playMode").onchange = playbackMode; $("preset").onchange = playbackMode; playbackMode();
 $("seedMode").onchange = seedMode; seedMode();
 $("sortScan").onclick = () => {
   scanSort = scanSort === 0 ? 1 : scanSort === 1 ? -1 : 0;

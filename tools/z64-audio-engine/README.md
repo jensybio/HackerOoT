@@ -1,8 +1,24 @@
-# Z64 Audio Engine 0.8.8 – Randomization
+# Z64 Audio Engine 0.8.9 – Gameplay Presets
 
 A host-side audio research project for Hero of Blocks. Centered SFX
 previews now start with a message SFX ID and pass through the game's
 request queue, channel selection, Sequence 0 and recompiled audio processor.
+
+## Gameplay presets
+
+Optional caller-side presets provide ongoing Link footsteps (child/adult,
+walk/run, eleven surfaces with speed-dependent parameters and random
+gear), horse and Dodongo gait rhythms, and animation-derived held-event
+durations. They submit native requests, not PCM loops. Vanilla behavior
+is unchanged; live rhythmic playback continues until release.
+
+```sh
+make -C tools/z64-audio-engine test-gameplay
+python3 tools/sfx-lab/start.py
+```
+
+See [gameplay presets](docs/gameplay-presets.md) for the source model, IDs,
+timing assumptions and limitations.
 
 ## Seeded randomization
 

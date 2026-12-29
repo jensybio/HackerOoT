@@ -123,6 +123,15 @@ void SequenceCompactTrace(void) {
 #endif
 }
 
+int SequenceGameplay(unsigned profile) {
+#ifdef Z64_SEQ0
+    extern int ManagerGameplay(unsigned);
+    return ManagerGameplay(profile);
+#else
+    return profile ? -1 : 0;
+#endif
+}
+
 void SequenceStopAt(unsigned task) {
 #ifdef Z64_SEQ0
     extern void ManagerStopAt(unsigned);
