@@ -52,6 +52,7 @@
 #include "debug.h"
 #include "animated_materials.h"
 #include "hob_debug.h"
+#include "hob_audio_debug.h"
 #include "hob_reset.h"
 #include "gfx_setupdl.h"
 #include "assets/objects/gameplay_keep/gameplay_keep.h"
@@ -779,6 +780,7 @@ static const char* sHobDebugNames[] = {
     "First Person Mode Settings",
     "Captain Toad Camera",
     "Block Physics",
+    "SFX Viewer",
     // END NEW
 };
 
@@ -1014,6 +1016,8 @@ u16 HobInput_GetCameraButtons(u16 buttons) {
 }
 // END NEW
 
+#include "hob_sfx_viewer.inc.c"
+
 static void HobDebug_Update(PlayState* play) {
     Input* input = &play->state.input[0];
     u16 consumedButtons = 0;
@@ -1022,6 +1026,14 @@ static void HobDebug_Update(PlayState* play) {
     s32 songIndex = HobDebug_GetPlayingSong();
 
     HobDebug_InitMusicMix();
+
+    if (gHobDebugMode == HOB_DEBUG_SFX) {
+        HobSfxViewer_Update(input);
+        // Exclusive transport; no game/pause/map-select input escapes.
+        input->press.button = 0;
+        input->cur.button = 0;
+        return;
+    }
 
     // Open the menu or exit the active debug mode.
     if ((input->cur.button & BTN_L) &&
@@ -1057,8 +1069,16 @@ static void HobDebug_Update(PlayState* play) {
             }
 
             if (input->press.button & BTN_A) {
-                gHobDebugMode =
-                    HOB_DEBUG_FREE_FLIGHT + sHobDebugSelection;
+                if ((HOB_DEBUG_FREE_FLIGHT + sHobDebugSelection) == HOB_DEBUG_SFX) {
+                    if (HobSfxViewer_Begin(play)) {
+                        gHobDebugMode = HOB_DEBUG_SFX;
+                        input->press.button = 0;
+                        input->cur.button = 0;
+                        return;
+                    }
+                } else {
+                    gHobDebugMode = HOB_DEBUG_FREE_FLIGHT + sHobDebugSelection;
+                }
             }
 
             if (input->press.button & BTN_B) {
@@ -1370,6 +1390,16 @@ void HobDebug_Draw(GfxPrint* printer) {
                     sHobDebugNames[i]
                 );
             }
+            if (sHobSfxEntryBlocked &&
+                (HOB_DEBUG_FREE_FLIGHT + sHobDebugSelection == HOB_DEBUG_SFX)) {
+                GfxPrint_SetPos(printer, 3, 18);
+                GfxPrint_SetColor(printer, 255, 180, 90, 255);
+                GfxPrint_Printf(printer, "Wait for settled gameplay");
+            }
+            break;
+
+        case HOB_DEBUG_SFX:
+            HobSfxViewer_Draw(printer);
             break;
 
         case HOB_DEBUG_FREE_FLIGHT:
@@ -1630,6 +1660,11 @@ void Play_Update(PlayState* this) {
     gSegments[4] = OS_K0_TO_PHYSICAL(this->objectCtx.slots[this->objectCtx.mainKeepSlot].segment);
     gSegments[5] = OS_K0_TO_PHYSICAL(this->objectCtx.slots[this->objectCtx.subKeepSlot].segment);
     gSegments[2] = OS_K0_TO_PHYSICAL(this->sceneSegment);
+
+    if (HobAudioDebug_GetState() != HOB_AUDIO_IDLE) {
+        Rumble_SetUpdateEnabled(false);
+        return;
+    }
 
 #if ARE_FRAMERATE_OPTIONS_ENABLED
 #define FRAMEADVANCE_CAN_UPDATE FrameAdvance_Update(&this->frameAdvCtx, &input[FA_CONTROLLER_PORT])
@@ -3378,3 +3413,4 @@ Vec3s* Play_GetActorCsCamFuncData(PlayState* this, s32 csCamDataIndex) {
     return SEGMENTED_TO_VIRTUAL(actorCsCamList->actorCsCamFuncData);
 }
 #endif
+

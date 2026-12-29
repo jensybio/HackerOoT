@@ -2326,10 +2326,18 @@ void AudioDebug_ScrPrt(const char* str, u16 num) {
 void Audio_UpdateRiverSoundVolumes(void);
 void Audio_UpdateFanfare(void);
 
+#include "hob_audio_debug.inc.c"
+
 /**
  * This is Audio_Update for the graph thread
  */
 void Audio_Update(void) {
+    if (HobAudioDebug_GetState() != HOB_AUDIO_IDLE) {
+        if (func_800FAD34() == 0) {
+            HobAudioDebug_AudioUpdate();
+        }
+        return;
+    }
     if (func_800FAD34() == 0) {
 #if IS_AUDIO_DEBUG_ENABLED
         sAudioUpdateTaskStart = gAudioCtx.totalTaskCount;
@@ -4097,3 +4105,4 @@ void func_800F7208(void) {
     Audio_ResetSfxChannelState();
     Audio_StartSequence(SEQ_PLAYER_SFX, 0, 0x70, 1);
 }
+

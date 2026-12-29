@@ -31,7 +31,7 @@ Apple Silicon. Keep changes local to this tool while exploring the port.
 | 0.8.3 | Variable sample rate | Spec 16 native 22050 Hz SFX. Nine paired Linux checks passed. Mac listening pending. |
 | 0.8.4 | Playback foundation | Isolated optimized PCM streams, reference comparison, cancellation and timing. |
 | SFX Lab 0.1 | Preview UI | Local HTTP PCM streaming, 1,153 catalog IDs, 18 specs and six byte-identical Linux comparisons passed. Browser and Mac listening pending. |
-| HoB Audio Debug 0.1 | In-game reference | Centered SFX with controlled room settings. |
+| HoB Audio Debug 0.1 | In-game reference | SFX Viewer with all 18 specs and 1,153 named IDs; host control-flow checks passed. ROM build and listening pending. See [audio-debug](../../../docs/hob/audio-debug.md). |
 | 0.8.5 | Authenticity | Compare centered playback with controlled game references and record deviations. |
 | 0.9 | Dialogue Editor | Preview by ID while preserving the existing raw sample fallback. |
 | 1.0 | Stable engine | Reproduce documented builds and tests on Apple Silicon and Linux x86-64. |
