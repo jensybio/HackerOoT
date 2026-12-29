@@ -4,6 +4,19 @@ A host-side audio research project for Hero of Blocks. Centered SFX
 previews now start with a message SFX ID and pass through the game's
 request queue, channel selection, Sequence 0 and recompiled audio processor.
 
+## Source Inspector
+
+SFX Lab 0.4 uses a local source index combining a dry scan and reviewed
+Sequence 0 selector arrays, including history-dependent voice and
+contextual instrument variants. Raw sources are decoded from the built
+ADPCM data at their AIFC sample rate; waveform auditions use the native
+tables. See [source inspector](docs/source-inspector.md).
+
+```sh
+make -C tools/z64-audio-engine test-inspector
+python3 tools/sfx-lab/start.py
+```
+
 ## Gameplay presets
 
 Optional caller-side presets provide ongoing Link footsteps (child/adult,

@@ -1,7 +1,6 @@
 """Loopback SFX Lab. Stream original engine PCM to a browser."""
 import argparse
 import base64
-import csv
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
@@ -17,6 +16,7 @@ sys.path.insert(0, str(ENGINE / "scripts"))
 import playback
 import gameplay
 import specs
+import source_index
 
 BANKS = ("Player", "Item", "Environment", "Enemy", "System", "Ocarina", "Voice")
 STATIC = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"),
@@ -24,27 +24,19 @@ STATIC = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/cs
 
 
 def library(engine):
-    # Optional historical dry scan, generated locally. Never assume a result
-    # applies to another spec, seed or changed set of source assets.
-    coverage = ENGINE / "build/coverage/coverage.csv"
-    rows = {}
-    if coverage.is_file():
-        with coverage.open(newline="") as src:
-            rows = {int(row["id"], 16): row for row in csv.DictReader(src)}
+    index = source_index.prepare()
     sounds = []
+    sources = set(source_index.inventory()) | {f"wave-{i}" for i in range(8)}
     for ident, name in engine.catalog.items():
-        row = rows.get(ident, {})
-        if row.get("name") != name or (row.get("status") in ("empty", "blocked") and
-                                      ident in (playback.sfx_scan.EMPTY_CHANNEL_IDS |
-                                                playback.sfx_scan.FORMERLY_BLOCKED_IDS | {0x687C})):
-            # An older compatibility scan is not evidence that these known
-            # routes are still blocked. Refresh the scan or inspect playback.
-            row = {}
+        row = index[str(ident)]
         sounds.append({"id": ident, "name": name, "bank": BANKS[ident >> 12],
-                       "font": int(ident >> 12 == 3), "status": row.get("status", "unscanned"),
-                       "presets": gameplay.options(ident), "reason": row.get("reason", ""), "sources": row.get("sources", "").split("|") if row.get("sources") else []})
+                       "font": int(ident >> 12 == 3), "status": row["status"],
+                       "presets": gameplay.options(ident), "reason": row["reason"],
+                       "sources": row["sources"], "sourceEvidence": row["evidence"],
+                       "sourcePartial": row["partial"]})
     return {"sounds": sounds, "specs": [{"id": i, "name": name, "rate": specs.timing(i)[0]}
-            for i, name in specs.NAMES.items()], "hasScan": bool(rows)}
+            for i, name in specs.NAMES.items()], "hasScan": True,
+            "sourceMeta": {s: source_index.metadata(s) for s in sorted(sources)}}
 
 
 class Server(ThreadingHTTPServer):
@@ -124,11 +116,17 @@ class Handler(BaseHTTPRequestHandler):
                     if released:
                         stream.release()
                 return self.respond({"released": released})
-            if self.path != "/api/play":
+            if self.path == "/api/source":
+                source = body["source"]
+                if not isinstance(source, str) or source not in self.server.catalog["sourceMeta"]:
+                    raise ValueError("Unknown indexed source")
+                stream = source_index.RawStream(source)
+            elif self.path == "/api/play":
+                stream = self.server.engine.stream(body["id"], spec=body["spec"], mix=body["mix"],
+                                                   echo=body["echo"], seed=body.get("seed", 0x12345678),
+                                                   stop=body.get("stop"), live=body.get("live", False), preset=body.get("preset"))
+            else:
                 return self.respond({"error": "Not found"}, 404)
-            stream = self.server.engine.stream(body["id"], spec=body["spec"], mix=body["mix"],
-                                               echo=body["echo"], seed=body.get("seed", 0x12345678),
-                                               stop=body.get("stop"), live=body.get("live", False), preset=body.get("preset"))
         except (ValueError, KeyError, TypeError) as error:
             return self.respond({"error": str(error)}, 400)
         if not self.server.slots.acquire(blocking=False):
@@ -169,7 +167,7 @@ class Handler(BaseHTTPRequestHandler):
                         self.send_line({"type": "cancelled"})
             except (BrokenPipeError, ConnectionResetError):
                 stream.cancel()
-            except (ValueError, OSError, subprocess.SubprocessError) as error:
+            except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError) as error:
                 try:
                     self.send_line({"type": "error", "message": str(error)})
                 except OSError:
@@ -195,11 +193,11 @@ def main():
     parser.add_argument("--no-build", action="store_true", help="use prepared engine objects")
     args = parser.parse_args()
     if not args.no_build:
-        subprocess.run(["make", "-C", str(ENGINE), "playback"], check=True)
+        subprocess.run(["make", "-C", str(ENGINE), "inspector"], check=True)
     engine = playback.Engine()
     with Server(("127.0.0.1", args.port), engine) as server:
         url = f"http://127.0.0.1:{server.server_port}/"
-        print(f"SFX Lab 0.3.1 | {url}", flush=True)
+        print(f"SFX Lab 0.4 | {url}", flush=True)
         if not args.no_browser:
             webbrowser.open(url)
         try:

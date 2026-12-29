@@ -20,46 +20,93 @@ function indexSources(id, sources) {
     reverse.get(source).add(id);
   }
 }
-function sourceLabel(source) {
-  return /^wave-\d+$/.test(source) ? "Synthetic waveform " + source.slice(5) : source;
+let selectedSource = null, relatedId = null, sharedLimit = 12, mainScroll = 0;
+const meta = source => catalog.sourceMeta[source] || {label:source, available:false};
+function sourceLabel(source) { return meta(source).label; }
+function inlineButton(kind, value, label) {
+  const button = el("button", "▶", "inline-play");
+  button.dataset.preview = kind + ":" + value;
+  button.title = "Play " + label;
+  button.setAttribute("aria-label", button.title);
+  button.onclick = () => inlinePreview(kind, value);
+  return button;
+}
+function inlineState() {
+  const active = job?.previewKey;
+  document.querySelectorAll("[data-preview]").forEach(button => {
+    const playing = button.dataset.preview === active;
+    button.textContent = playing ? "■" : "▶";
+    button.setAttribute("aria-pressed", String(playing));
+  });
+}
+function inspectRelated(id) {
+  mainScroll = document.querySelector(".inspector").scrollTop;
+  relatedId = id; inspector();
+  document.querySelector(".inspector").scrollTop = 0;
 }
 function inspector() {
   if (!selected) return;
-  const actual = observed.get(selected.id), sources = actual || selected.sources;
-  const silent = observedSilent.has(selected.id) || (!actual && selected.status === "silent");
-  $("sourceOrigin").textContent = actual ? "Last playback" : (sources.length || silent) ? "Dry scan" : "Not inspected";
-  $("sources").replaceChildren(...(sources.length ? sources.map(s => el("div", sourceLabel(s), "source")) :
-    [el("span", silent ? "Silent SFX · no sound sources." : "Play to inspect source components.", "muted")]));
-  if (actual) {
-    $("scanStatus").textContent = silent ? "Last playback: Silent SFX" : "Last playback: Completed";
-  }
-  const matches = new Set(sources.flatMap(s => [...(reverse.get(s) || [])]));
-  matches.delete(selected.id);
-  $("sharedCount").textContent = matches.size + " known";
-  const list = [...matches].sort((a,b) => a-b).map(id => byId.get(id)).filter(Boolean);
+  const sound = relatedId === null ? selected : byId.get(relatedId);
+  const related = relatedId !== null;
+  const sources = [...new Set([...sound.sources, ...(observed.get(sound.id) || [])])].sort();
+  const silent = !sources.length && sound.status === "silent";
+  $("font").textContent = "Font " + sound.font;
+  $("relatedHeader").hidden = !related;
+  if (related) {
+    $("relatedTitle").textContent = hex(sound.id) + " · " + title(sound);
+    $("relatedPlay").dataset.preview = "sfx:" + sound.id;
+    $("relatedPlay").onclick = () => inlinePreview("sfx", sound.id);
+  } else delete $("relatedPlay").dataset.preview;
+  $("sourceOrigin").textContent = sound.sourcePartial ? "Partial index" :
+    sound.sourceEvidence === "reviewed variants" ? "Indexed · variants" : "Indexed · dry scan";
+  $("sourceOrigin").title = "Indexed source candidates; reviewed table variants plus bounded dry playback. Not a proof of all possible game states.";
+  $("sources").replaceChildren(...(sources.length ? sources.map(source => {
+    const row = el("div", undefined, "inspect-row");
+    const label = el(related ? "span" : "button", sourceLabel(source), "inspect-label");
+    label.title = source;
+    label.setAttribute("aria-pressed", String(!related && selectedSource === source));
+    label.onclick = () => {
+      if (!related) { selectedSource = source; sharedLimit = 12; inspector(); }
+    };
+    if (related) { label.removeAttribute("aria-pressed"); label.classList.add("related-source"); }
+    const play = inlineButton("source", source, sourceLabel(source));
+    play.disabled = !meta(source).available;
+    if (play.disabled) play.title = "Local source unavailable";
+    row.append(label, play);
+    return row;
+  }) : [el("span", silent ? "Silent SFX · no sound sources." : "No indexed sources.", "muted")]));
+  const showShared = !related && sources.includes(selectedSource);
+  $("sharedSection").hidden = !showShared;
   $("shared").replaceChildren();
-  function show(n) {
-    $("shared").replaceChildren(...list.slice(0,n).map(s => {
-      const button = el("button", hex(s.id) + " · " + title(s));
-      button.onclick = () => {
-        $("search").value = ""; $("bank").value = "";
-        select(s); filter(true);
-      };
-      return button;
-    }));
-    if (list.length > n) {
+  if (showShared) {
+    const list = [...(reverse.get(selectedSource) || [])].filter(id => id !== selected.id)
+      .sort((a,b) => a-b).map(id => byId.get(id)).filter(Boolean);
+    $("sharedCount").textContent = list.length + " · " + sourceLabel(selectedSource);
+    for (const sound of list.slice(0, sharedLimit)) {
+      const row = el("div", undefined, "inspect-row");
+      const link = el("button", hex(sound.id) + " · " + title(sound) + " ›", "inspect-label");
+      link.title = "Inspect " + title(sound);
+      link.onclick = () => inspectRelated(sound.id);
+      row.append(link, inlineButton("sfx", sound.id, title(sound)));
+      $("shared").append(row);
+    }
+    if (list.length > sharedLimit) {
       const more = el("button", "Show all " + list.length);
-      more.onclick = () => show(list.length);
+      more.onclick = () => { sharedLimit = list.length; inspector(); };
       $("shared").append(more);
     }
     if (!list.length) $("shared").append(el("span", "No known matches.", "muted"));
   }
-  show(12);
+  inlineState();
 }
+$("inspectorBack").onclick = () => {
+  relatedId = null; inspector();
+  document.querySelector(".inspector").scrollTop = mainScroll;
+};
 const byId = new Map();
 function select(s, scroll = false) {
   if (!s) return;
-  if (selected !== s) { stop(); clearTake(); $("clock").textContent = "0.00 s"; $("progressBar").style.width = "0%"; }
+  if (selected !== s) { relatedId = null; selectedSource = null; sharedLimit = 12; mainScroll = 0; stop(); clearTake(); $("clock").textContent = "0.00 s"; $("progressBar").style.width = "0%"; }
   if (selected) {
     const old = $("row-" + selected.id);
     if (old) old.setAttribute("aria-selected", "false");
@@ -135,6 +182,7 @@ function transport(active, message) {
   $("stop").disabled = !active;
   $("stop").querySelector("span").textContent = job && job.releasing ? "Cut" : "Stop";
   $("status").textContent = message;
+  inlineState();
 }
 function kill(j) {
   j.controller.abort();
@@ -149,7 +197,7 @@ function stop(message = "Ready") {
 async function release() {
   const j = job;
   if (!j) return;
-  if (j.releasing) { stop("Stopped"); return; }
+  if (j.releasing || j.settings.source) { stop("Stopped"); return; }
   j.releasing = true;
   transport(true, "Releasing…");
   if (j.done) return; // A completed worker can still have a buffered tail.
@@ -188,12 +236,10 @@ function parseSeed(value) {
 function seedMode() {
   $("seedValue").readOnly = $("seedMode").value === "random";
 }
-async function play() {
-  if (!selected || job) return;
-  clearTake();
-  const settings = {id:selected.id, spec:Number($("spec").value), echo:Number($("echo").value), mix, live:true};
-  if ($("playMode").value === "gameplay") settings.preset = $("preset").value;
-  if ($("playMode").value === "timed") {
+function sfxSettings(id, libraryMode) {
+  const settings = {id, spec:Number($("spec").value), echo:Number($("echo").value), mix, live:true};
+  if (libraryMode && $("playMode").value === "gameplay") settings.preset = $("preset").value;
+  if (libraryMode && $("playMode").value === "timed") {
     const duration = Number($("duration").value);
     if (!Number.isFinite(duration) || duration < .1 || duration > 60) {
       transport(false, "Duration must be 0.1–60 s"); $("duration").focus(); return;
@@ -209,15 +255,31 @@ async function play() {
       transport(false, "Seed must be an unsigned 32-bit integer"); $("seedValue").focus(); return;
     }
   }
+  return settings;
+}
+function play() {
+  if (!selected || job) return;
+  const settings = sfxSettings(selected.id, true);
+  if (settings) startPreview(settings, null);
+}
+function inlinePreview(kind, value) {
+  const key = kind + ":" + value;
+  if (job?.previewKey === key) { release(); return; }
+  if (job) stop();
+  const settings = kind === "source" ? {source:value} : sfxSettings(value, false);
+  if (settings) startPreview(settings, key);
+}
+async function startPreview(settings, previewKey) {
+  clearTake();
   const j = {request:Date.now()+"-"+(++serial)+"-"+Math.random().toString(36).slice(2),
-    settings, controller:new AbortController(), nodes:new Set(), chunks:[], frames:0, rate:0, next:0, first:0, done:false, underruns:0, releasing:false, recorded:true, releasePending:false};
+    settings, previewKey, controller:new AbortController(), nodes:new Set(), chunks:[], frames:0, rate:0, next:0, first:0, done:false, underruns:0, releasing:false, recorded:true, releasePending:false};
   job = j; transport(true, "Preparing sound…");
   $("clock").textContent = "0.00 s"; $("progressBar").style.width = "0%";
   try {
     if (!context) { context = new (window.AudioContext || window.webkitAudioContext)(); gain = context.createGain(); gain.connect(context.destination); volume(); }
     await context.resume();
     if (job !== j) return;
-    const response = await fetch("/api/play", {method:"POST", headers:{"Content-Type":"application/json"},
+    const response = await fetch(settings.source ? "/api/source" : "/api/play", {method:"POST", headers:{"Content-Type":"application/json"},
       body:JSON.stringify({...settings, request:j.request}), signal:j.controller.signal});
     if (!response.ok) throw Error((await response.json()).error || response.statusText);
     const reader = response.body.getReader(), decoder = new TextDecoder();
@@ -249,7 +311,7 @@ async function play() {
 }
 function message(j, msg) {
   if (msg.type === "format") {
-    if (j.rate || ![22050,32000].includes(msg.rate) || msg.channels !== 2) throw Error("Unexpected PCM format");
+    if (j.rate || !(j.settings.source ? Number.isInteger(msg.rate) && msg.rate >= 3000 && msg.rate <= 96000 : [22050,32000].includes(msg.rate)) || msg.channels !== 2) throw Error("Unexpected PCM format");
     j.rate = msg.rate;
   } else if (msg.type === "pcm") {
     if (!j.rate || j.done) throw Error("Unexpected PCM block");
@@ -282,18 +344,21 @@ function message(j, msg) {
   } else if (msg.type === "done") {
     if (!j.rate || !j.frames || msg.frames !== j.frames) throw Error("PCM frame count mismatch");
     j.done = true; j.scheduledStop = msg.stop; j.silent = msg.silent === true;
-    observed.set(j.settings.id, msg.sources);
-    const wasSilent = observedSilent.has(j.settings.id);
-    if (j.silent) observedSilent.add(j.settings.id); else observedSilent.delete(j.settings.id);
-    const row = $("row-" + j.settings.id);
-    if (row) {
-      const flag = row.querySelector(".flag");
-      const sound = byId.get(j.settings.id);
-      flag.textContent = scanLabel(sound);
-      flag.className = "flag " + (j.silent ? "good" : ["blocked","empty"].includes(sound.status) ? "blocked" : sound.status === "unscanned" ? "" : "good");
+    if (!j.settings.source && !j.settings.preset) {
+      const set = new Set([...(observed.get(j.settings.id) || []), ...msg.sources]);
+      observed.set(j.settings.id, [...set]);
+      indexSources(j.settings.id, msg.sources);
+      const wasSilent = observedSilent.has(j.settings.id);
+      if (j.silent) observedSilent.add(j.settings.id); else observedSilent.delete(j.settings.id);
+      const row = $("row-" + j.settings.id);
+      if (row) {
+        const flag = row.querySelector(".flag");
+        const sound = byId.get(j.settings.id);
+        flag.textContent = scanLabel(sound);
+        flag.className = "flag " + (j.silent ? "good" : ["blocked","empty"].includes(sound.status) ? "blocked" : sound.status === "unscanned" ? "" : "good");
+      }
+      if (scanSort && wasSilent !== j.silent) filter(true);
     }
-    indexSources(j.settings.id, msg.sources);
-    if (scanSort && wasSilent !== j.silent) filter(true);
     inspector();
     if (j.recorded) {
       take = {settings:j.settings, rate:j.rate, frames:j.frames, chunks:j.chunks};
@@ -312,7 +377,7 @@ function tick(j) {
     if (!j.recorded) $("status").textContent += " · WAV limit exceeded";
     $("clock").textContent = (j.frames/j.rate).toFixed(2) + " s";
     $("progressBar").style.width = "100%";
-    if (repeat() && !j.releasing) play();
+    if (!j.previewKey && repeat() && !j.releasing) play();
   } else requestAnimationFrame(() => tick(j));
 }
 function exportWav() {
@@ -326,7 +391,7 @@ function exportWav() {
   v.setUint32(28,rate*4,true); v.setUint16(32,4,true); v.setUint16(34,16,true); v.setUint32(40,size,true);
   const url = URL.createObjectURL(new Blob([header,...chunks],{type:"audio/wav"}));
   const link = el("a"); link.href = url;
-  link.download = hex(settings.id)+"-spec-"+settings.spec+"-echo-"+settings.echo+"-"+settings.mix+"-seed-"+hex(settings.seed)+(settings.preset ? "-"+settings.preset : "")+".wav";
+  link.download = settings.source ? sourceLabel(settings.source).replace(/[^a-zA-Z0-9._-]/g,"-").replace(/\.aifc$/i,"")+"-raw.wav" : hex(settings.id)+"-spec-"+settings.spec+"-echo-"+settings.echo+"-"+settings.mix+"-seed-"+hex(settings.seed)+(settings.preset ? "-"+settings.preset : "")+".wav";
   link.click(); setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 $("play").onclick = play; $("stop").onclick = release;

@@ -77,7 +77,7 @@ def load():
     return effects
 
 
-def reference(data):
+def reference(data, allow_small=False):
     require(data[:4] == b"FORM" and data[8:12] == b"AIFC" and
             int.from_bytes(data[4:8], "big") == len(data) - 8, "Invalid AIFC")
     pos = 12
@@ -96,7 +96,8 @@ def reference(data):
             offset, _ = struct.unpack(">II", span(chunk, 0, 8))
             chunks["sample"] = span(chunk, 8 + offset, size - 8 - offset)
         elif tag == b"COMM":
-            require(chunk[18:22] == b"ADP9", "Expected ADP9")
+            require(chunk[18:22] == b"ADP9" or (allow_small and chunk[18:22] == b"ADP5"), "Expected ADPCM")
+            chunks["codec"] = chunk[18:22]
             chunks["frames"] = int.from_bytes(chunk[2:6], "big")
             exponent, mantissa = struct.unpack(">HQ", span(chunk, 8, 10))
             require(16383 <= exponent <= 16400 and mantissa >= 1 << 63, "Invalid sample rate")

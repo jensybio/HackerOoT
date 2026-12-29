@@ -1,4 +1,4 @@
-# SFX Lab 0.3.1 — Gameplay Presets
+# SFX Lab 0.4 — Source Inspector
 
 A local front end for Z64 Audio Engine in Hero of Blocks. Uses the locally
 built game assets; no audio downloads, exported banks or pre-rendered WAV
@@ -13,8 +13,9 @@ audio assets available:
 python3 tools/sfx-lab/start.py
 ```
 
-The launcher prepares the playback runner, starts a loopback-only Python
-server and opens the default browser. If the browser does not open, use the
+The launcher prepares both playback runners and waveform audition tables,
+creates the local source index if needed, starts a loopback-only Python
+server and opens the default browser. The first index scan may take a few minutes. If the browser does not open, use the
 printed URL. Keep the terminal open; Ctrl-C shuts the server down.
 Use `--no-browser` for manual opening or `--port 8765` for a fixed port.
 No npm packages or external web service are needed. A recent browser with
@@ -44,30 +45,36 @@ Web Audio and streamed fetch support is required.
   for Spec 16 and 32000 Hz otherwise. Room Echo ranges from 0 to 127.
   Dry is the direct mix, Full combines direct and reverb/monitor output,
   Wet isolates the effect return (which may be silent).
-- Inspect sample names, synthetic waveforms and other IDs sharing a source.
-  The list uses the optional local dry scan plus sources observed during
-  this session; it is not an exhaustive dependency graph.
+- Inspector lists indexed sources by their actual AIFC filename or waveform
+  name, including reviewed random, alternating and contextual variants.
+  Press the small Play button for one raw source; select the source label
+  to reveal only IDs sharing that source. Play a related SFX directly or
+  open its source subview with the row label. Back restores the selected
+  source in the main Inspector without changing the Library selection.
+  Related SFX play in Vanilla mode with current spec/echo/mix/seed;
+  the selected shared sample is not forced. Raw source playback bypasses
+  these settings, plays the full sample once at its AIFC rate, and duplicates
+  the mono PCM in the stereo transport. Synthetic waveforms audition at 250 Hz.
+  Use the main Stop button or the active inline button to stop a preview.
+  Only one preview plays at once; Repeat applies to Library playback only.
 - WAV exports the last complete take at its native rate, without browser
   volume scaling. Capture is retained up to 120 seconds; longer playback
   continues but disables export of that take. A timed preview enables
   deliberate finite export. The file is assembled in memory only on export.
 
-A previous coverage scan enables initial source and status information.
-Generate or refresh it if desired (can take several minutes):
+## Source index
 
-```sh
-make -C tools/z64-audio-engine scan-sfx
-```
-
-Restart SFX Lab after refreshing the scan or changing/rebuilding game assets.
-Without the scan, all SFX IDs are still available and sources appear after
-successful playback. Scan results are dry-preview observations, not proof
-of in-game authenticity. The five verified silent IDs are valid, complete previews without sources.
-Refresh older coverage scans after upgrading to engine 0.8.8. Unexpected
-unsupported routes still report a playback error.
-The scan uses the fixed default engine seed; its status and sources are
-bounded dry-preview observations, not exhaustive across random seeds.
-Scan status does not set the live duration.
+The first startup creates `build/coverage/source-index.json` in the
+engine folder. It combines a bounded dry scan of all IDs with reviewed
+source-selector tables from the pinned Sequence 0 object and soundfonts.
+The asset/runner fingerprint invalidates it when the audio snapshot
+changes. Delete the index to force a fresh scan. No derived PCM files
+are written. An indexed source is a candidate source, not a guarantee
+it is used in each playback; contextual/history-dependent sources may
+not be reachable from an isolated preview. Unexpected new observations
+from ordinary SFX playback are added to the session index, not used to
+replace it. Gameplay preset layers are excluded from this intrinsic
+source graph. See [source inspector](../z64-audio-engine/docs/source-inspector.md).
 
 ## Audio architecture
 
@@ -81,15 +88,17 @@ remain audible. Spec, Echo and mix are captured at playback start.
 They do not change a running engine instance. Cold asset discovery or a
 timing underrun can cause gaps; the interface reports recovered gaps.
 The browser's output device may resample the audio; the WAV export retains
-the original PCM. No persistent mixer, raw-sample solo, editing or in-game
-reference comparison yet.
+the original PCM. No persistent mixer or editing yet.
 
 ## Verification
 
 After preparing the engine, run:
 
 ```sh
+make -C tools/z64-audio-engine test-inspector
 python3 -B tools/sfx-lab/test_lab.py
+# Optional, if Node is installed:
+node tools/sfx-lab/test_inspector.js
 ```
 
 Linux integration tests passed on the local Hero of Blocks assets:
@@ -102,6 +111,8 @@ Engine 0.8.6 also passed all eight formerly blocked/empty routes in
 dry and Fever Dream full mix (16 byte-identical HTTP comparisons).
 Engine 0.8.7 passed live HTTP release after five seconds, timed, silent
 and natural completion comparisons, and immediate cancellation.
-The JavaScript syntax check passed. Actual browser scheduling, listening
-and download verification on Apple Silicon remain pending; Chromium was
-not installed in the test environment.
+0.4 Linux: 1,153 indexed IDs, 1,815 source links, 10 HTTP tests, raw PCM
+at 12/20/32 kHz, ADP5 fixture and eight waveform auditions. The dependency-free
+JavaScript state tests passed. Actual browser scheduling, listening and
+download verification on Apple Silicon remain pending; the local Chromium
+executable was unavailable.

@@ -225,3 +225,8 @@ test-randomization: playback
 .PHONY: test-gameplay
 test-gameplay: playback
 	$(PYTHON) -B tests/test_gameplay.py
+
+.PHONY: inspector test-inspector
+inspector: playback $(BUILD)/test_waves
+test-inspector: inspector
+	$(PYTHON) -B tests/test_source_index.py

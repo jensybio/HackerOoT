@@ -11,6 +11,7 @@ from start import Server, playback
 import decode
 import run_task
 import sfx_scan
+import source_index
 
 
 class LabTests(unittest.TestCase):
@@ -46,6 +47,30 @@ class LabTests(unittest.TestCase):
         for path in ("/", "/app.js", "/style.css"):
             with urlopen(self.url + path) as response:
                 self.assertTrue(response.read())
+
+    def test_source_index_and_raw(self):
+        sounds = {s["id"]: s for s in self.server.catalog["sounds"]}
+        self.assertEqual(len(sounds[0x6800]["sources"]), 4)
+        self.assertEqual(len(sounds[0x6803]["sources"]), 2)
+        self.assertEqual(len(sounds[0x5800]["sources"]), 6)
+        self.assertEqual(sounds[0x0800]["sources"], ["SampleBank_0_SAMPLE_0_20_Off"])
+        self.assertEqual(sounds[0x687C]["sources"], [])
+        for source in ("SampleBank_0_SAMPLE_0_115_Off", "SampleBank_0_SAMPLE_0_201_Off", "wave-2"):
+            if not self.server.catalog["sourceMeta"][source]["available"]:
+                continue
+            with self.post("/api/source", source=source) as response:
+                messages = [json.loads(line) for line in response]
+            rate, mono = source_index.decode_source(source)
+            self.assertEqual(messages[0], {"type": "format", "channels": 2, "rate": rate})
+            pcm = b"".join(base64.b64decode(m["data"], validate=True)
+                           for m in messages if m["type"] == "pcm")
+            self.assertEqual(pcm, b"".join(mono[i:i+2]*2 for i in range(0,len(mono),2)))
+            self.assertEqual(messages[-1]["sources"], [source])
+            self.assertEqual(messages[-1]["frames"], len(mono)//2)
+        for source in ("../../etc/passwd", "wave-8", ["wave-2"]):
+            with self.assertRaises(HTTPError) as err:
+                self.post("/api/source", source=source)
+            self.assertEqual(err.exception.code, 400)
 
     def test_requests(self):
         for args in ({"spec": 18}, {"echo": 128}, {"id": 0}, {"mix": "other"}, {"seed": -1}, {"seed": 4294967296}, {"preset": "child-walk"}, {"preset": "bad"}):
