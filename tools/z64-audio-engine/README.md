@@ -1,4 +1,4 @@
-# Z64 Audio Engine 0.8.6 – Full SFX compatibility
+# Z64 Audio Engine 0.8.7 – Sustained playback
 
 A host-side audio research project for Hero of Blocks. Centered SFX
 previews now start with a message SFX ID and pass through the game's
@@ -10,6 +10,7 @@ From a built NTSC 1.0 checkout on macOS or Linux:
 
 ```sh
 make -C tools/z64-audio-engine test-playback
+make -C tools/z64-audio-engine test-sustained
 ```
 
 This silent test compares cold and repeated streams with the reference
@@ -24,7 +25,8 @@ python3 -B tools/z64-audio-engine/scripts/playback.py --id 0x6880 --spec "Fever 
 
 Use -ar 22050 for spec 16. The CLI writes raw stereo PCM to stdout and
 diagnostics to stderr. Browser playback is available in [SFX Lab](../sfx-lab/README.md).
-See [API, timing and limitations](docs/playback.md).
+The live API (live=True) follows native sequence lifetime, without a four-second fallback.
+SFX Lab 0.2 uses it by default. See [API, timing and limitations](docs/playback.md).
 
 ## Compare 32 kHz and 22.05 kHz SFX
 

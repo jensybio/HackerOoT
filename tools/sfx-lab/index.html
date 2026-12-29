@@ -9,7 +9,7 @@
 </head>
 <body>
   <header class="top">
-    <div class="brand"><span class="mark" aria-hidden="true">▮▂▆▃▇</span><h1>SFX Lab</h1><span class="version">0.1</span></div>
+    <div class="brand"><span class="mark" aria-hidden="true">▮▂▆▃▇</span><h1>SFX Lab</h1><span class="version">0.2</span></div>
     <div class="engine"><i></i><span id="engineState">Connecting to engine</span></div>
   </header>
   <main>
@@ -43,7 +43,15 @@
           <button data-mix="dry">Dry</button><button data-mix="full" aria-pressed="true">Full</button><button data-mix="wet">Wet</button>
         </div>
         <div class="field"><span>Sample rate</span><strong id="rate">32 kHz</strong></div>
-        <div class="hint">Acoustic changes apply to the next playback.</div>
+        <div class="field"><label for="playMode">Playback</label>
+          <select id="playMode" title="Vanilla follows the original sequence; Timed issues a stop after the chosen duration.">
+            <option value="vanilla">Vanilla</option><option value="timed">Timed</option>
+          </select>
+        </div>
+        <div class="field" id="durationRow" hidden><label for="duration">Stop after (s)</label>
+          <input type="number" id="duration" min="0.1" max="60" step="0.1" value="10">
+        </div>
+        <div class="hint">Settings apply to the next playback.</div>
       </section>
       <section class="panel inspector">
         <div class="panelhead"><h2>Inspector</h2><span id="font" class="muted"></span></div>
@@ -57,7 +65,7 @@
   <footer class="transport">
     <div class="controls">
       <button id="play" class="primary" disabled aria-label="Play">▶ <span>Play</span></button>
-      <button id="stop" disabled aria-label="Stop">■ <span>Stop</span></button>
+      <button id="stop" disabled aria-label="Stop" title="Release with original tail; press again to cut immediately">■ <span>Stop</span></button>
       <button id="repeat" aria-pressed="false" title="Repeat playback">↻ <span>Repeat</span></button>
     </div>
     <div class="progress">
@@ -65,7 +73,7 @@
       <div class="track"><div id="progressBar"></div></div>
     </div>
     <div class="volume"><label for="volume">Volume <output id="volumeValue">75%</output></label><input id="volume" type="range" min="0" max="100" value="75"></div>
-    <button id="export" disabled title="Export the last complete unscaled PCM take as WAV">↓ WAV</button>
+    <button id="export" disabled title="Export the last complete unscaled PCM take as WAV (up to 120 seconds)">↓ WAV</button>
   </footer>
 </body>
 </html>

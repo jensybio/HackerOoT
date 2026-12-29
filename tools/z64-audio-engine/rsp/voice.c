@@ -24,6 +24,7 @@ static Slot slots[ASSET_SLOTS];
 static s16 pcm[544 * 2];
 static _Alignas(16) u8 compressed[ASSET_SLOTS][VOICE_STRIDE];
 static int invalid;
+static int compactTrace;
 static EnvelopePoint attack[] = { { 60, 32000 }, { ADSR_HANG, 0 } };
 
 #ifdef Z64_SEQ0

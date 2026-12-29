@@ -56,7 +56,7 @@ if p.count(limit) != 1:
 p = p.replace(limit, limit + """
 #ifdef Z64_SEQ0
             extern int printf(const char*, ...);
-            printf("clamp,%.8f\\n", (double)resamplingRateInput);
+            if (!compactTrace) printf("clamp,%.8f\\n", (double)resamplingRateInput);
 #endif""")
 (dest / "playback.inc").write_text(p)
 

@@ -213,3 +213,7 @@ playback:
 	PYTHONPATH=scripts $(PYTHON) -B -c 'import run_task; run_task.prepare_runner("stream")'
 test-playback:
 	$(PYTHON) -B tests/test_playback.py
+
+.PHONY: test-sustained
+test-sustained: playback
+	$(PYTHON) -B tests/test_sustained.py

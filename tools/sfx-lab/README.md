@@ -1,4 +1,4 @@
-# SFX Lab 0.1 — Preview UI
+# SFX Lab 0.2 — Sustained playback
 
 A local front end for Z64 Audio Engine in Hero of Blocks. Uses the locally
 built game assets; no audio downloads, exported banks or pre-rendered WAV
@@ -24,8 +24,11 @@ Web Audio and streamed fetch support is required.
 
 - Search by name, original symbol or ID; filter by SFX bank. Arrow keys
   in the list select sounds, Space toggles playback, double-click plays.
-- Play, Stop, Repeat and output volume. Repeat requests fresh deterministic
-  PCM, rather than looping a recording.
+- Vanilla (default) follows the original sequence lifetime. Timed sends a
+  stop after 0.1–60 seconds. Stop releases the source and lets the room tail
+  finish; a second Stop cuts immediately. Selecting another ID cuts the
+  previous sound. Repeat starts a fresh deterministic take only after
+  automatic completion, never after manual Stop.
 - Select any of the 18 Audio Specs; the displayed sample rate is 22050 Hz
   for Spec 16 and 32000 Hz otherwise. Room Echo ranges from 0 to 127.
   Dry is the direct mix, Full combines direct and reverb/monitor output,
@@ -34,7 +37,9 @@ Web Audio and streamed fetch support is required.
   The list uses the optional local dry scan plus sources observed during
   this session; it is not an exhaustive dependency graph.
 - WAV exports the last complete take at its native rate, without browser
-  volume scaling. The file is assembled in browser memory only on export.
+  volume scaling. Capture is retained up to 120 seconds; longer playback
+  continues but disables export of that take. A timed preview enables
+  deliberate finite export. The file is assembled in memory only on export.
 
 A previous coverage scan enables initial source and status information.
 Generate or refresh it if desired (can take several minutes):
@@ -49,16 +54,18 @@ successful playback. Scan results are dry-preview observations, not proof
 of in-game authenticity. The five verified silent IDs are valid, complete previews without sources.
 Refresh any older coverage scan after upgrading to engine 0.8.6. Unexpected
 unsupported routes still report a playback error.
-The engine uses a fixed random seed and a controlled stop for sustained
-sounds when needed.
+The engine uses a fixed random seed. The scan status is a bounded
+dry-preview observation; it does not set the live duration.
 
 ## Audio architecture
 
 The browser requests one isolated native-engine stream. The local service
 delivers stereo LE16 PCM in NDJSON packets and reports source names at
 completion. The browser schedules Web Audio buffers against its own clock
-with an initial 75 ms cushion; volume and Stop act immediately in the
-browser. Spec, Echo and mix are captured at the start of each playback.
+with an initial 75 ms cushion and short lookahead. The server paces live
+PCM near real time; volume and Cut act immediately in the browser. Stop
+sends a native release command, so the buffered audio and original tail
+remain audible. Spec, Echo and mix are captured at playback start.
 They do not change a running engine instance. Cold asset discovery or a
 timing underrun can cause gaps; the interface reports recovered gaps.
 The browser's output device may resample the audio; the WAV export retains
@@ -81,6 +88,8 @@ Hand and sustained Wind Trap). First PCM arrived in 47–204 ms after
 request for those tests; excludes the browser cushion and audio device.
 Engine 0.8.6 also passed all eight formerly blocked/empty routes in
 dry and Fever Dream full mix (16 byte-identical HTTP comparisons).
+Engine 0.8.7 passed live HTTP release after five seconds, timed, silent
+and natural completion comparisons, and immediate cancellation.
 The JavaScript syntax check passed. Actual browser scheduling, listening
 and download verification on Apple Silicon remain pending; Chromium was
 not installed in the test environment.

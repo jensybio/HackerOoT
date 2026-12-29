@@ -102,9 +102,52 @@ class LabTests(unittest.TestCase):
                     self.assertEqual(end["sources"], [] if silent else ["SampleBank_0_SAMPLE_0_326_Off"])
         print("[PASS] Eight compatibility routes in dry and Fever Dream through HTTP")
 
+    def test_live_release(self):
+        rid = "live-release-test"
+        pcm = bytearray()
+        released = False
+        with self.post(request=rid, id=0x2857, live=True, mix="dry") as response:
+            fmt = json.loads(response.readline())
+            self.assertEqual(fmt["rate"], 32000)
+            begin = time.monotonic()
+            for line in response:
+                msg = json.loads(line)
+                if msg["type"] == "pcm":
+                    pcm.extend(base64.b64decode(msg["data"], validate=True))
+                    if not released and len(pcm) >= 5 * 32000 * 4:
+                        with self.post("/api/release", request=rid) as result:
+                            self.assertTrue(json.load(result)["released"])
+                        released = True
+                else:
+                    end = msg
+            self.assertGreater(time.monotonic() - begin, 4)
+        self.assertTrue(released)
+        self.assertEqual(end["type"], "done")
+        self.assertGreater(end["stop"], 4.8)
+        self.assertEqual(end["frames"]*4, len(pcm))
+        when = end["stop"] + 184 / 32000
+        expected = decode.little_endian(sfx_scan.playback(self.reference, 0x2857, stop=when)[0])
+        self.assertEqual(pcm, expected)
+        print("[PASS] HTTP live release after five seconds, authentic tail and byte parity")
+
+    def test_live_timed_and_silent(self):
+        for ident, stop in ((0x2857, 1.5), (0x687C, None), (0x6880, None)):
+            with self.subTest(id=hex(ident)):
+                with self.post(id=ident, live=True, spec=0, mix="dry", stop=stop) as response:
+                    messages = [json.loads(line) for line in response]
+                pcm = b"".join(base64.b64decode(m["data"], validate=True)
+                               for m in messages if m["type"] == "pcm")
+                expected = decode.little_endian(sfx_scan.playback(self.reference, ident, stop=stop)[0])
+                self.assertEqual(pcm, expected)
+                self.assertEqual(messages[-1]["type"], "done")
+                self.assertEqual(messages[-1]["silent"], ident == 0x687C)
+        with self.assertRaises(HTTPError) as err:
+            self.post(live=True, stop=61)
+        self.assertEqual(err.exception.code, 400)
+
     def test_cancel(self):
         rid = "cancel-test"
-        with self.post(request=rid, id=0x2857, spec=4, echo=96) as response:
+        with self.post(request=rid, id=0x2857, spec=4, echo=96, live=True) as response:
             self.assertEqual(json.loads(response.readline())["type"], "format")
             with self.post("/api/cancel", request=rid) as result:
                 self.assertTrue(json.load(result)["cancelled"])

@@ -128,12 +128,14 @@ bool run(const std::vector<uint8_t>& baseline, bool pattern) {
 bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
 #ifdef Z64_STREAM
     // Keep diagnostics (including C sequence traces) off the PCM pipe.
-    if (std::strcmp(path, "--stream") || std::strcmp(output, "s16le")) return false;
+    const bool live = !std::strcmp(path, "--live");
+    if ((!live && std::strcmp(path, "--stream")) || std::strcmp(output, "s16le")) return false;
     int audio = dup(STDOUT_FILENO);
     if (audio < 0 || dup2(STDERR_FILENO, STDOUT_FILENO) < 0) return false;
     std::istream& in = std::cin;
     in.tie(nullptr);
 #else
+    const bool live = false;
     std::ifstream in(path, std::ios::binary);
     std::ofstream out(output, std::ios::binary);
 #endif
@@ -180,6 +182,10 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
         }
     }
     if (sequence && length % taskFrames) return false;
+    if (live) {
+        if (!lifecycle || length != taskFrames) return false;
+        SequenceCompactTrace();
+    }
     VoiceEvent event{};
     if (!read(event) || (sequence && event.start != 0)) return false;
     if (sequence && test == 21) {
@@ -189,9 +195,9 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
     }
     unsigned asset = 0;
     auto expected = ram;
-    unsigned total = 0;
+    uint64_t total = 0;
     const unsigned requested = length;
-    for (unsigned tick = 0; total < 384000 || (room && total < length); ++tick) {
+    for (unsigned tick = 0; live || total < 384000 || (room && total < length); ++tick) {
         unsigned frames = sequence ? taskFrames : tick % 3 == 0 ? 176 : 184;
         while (remaining && event.start == tick) {
             Expression expression{};
@@ -231,6 +237,11 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
             if (--remaining && !read(event)) return false;
             if (remaining && sequence && event.start != 0) return false;
         }
+        if (live) {
+            char command;
+            if (!read(command) || (command != 'N' && command != 'S')) return false;
+            if (command == 'S') SequenceStopAt(tick + 1);
+        }
         unsigned active;
         uint8_t bytes[VOICE_LIST_SIZE];
         bool half = room && RoomExchange(ram.data(), 0);
@@ -242,7 +253,7 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
         if (tracing) {
             for (unsigned i = 0; i < VOICES; ++i) {
                 if (!(active & (1u << i))) continue;
-                unsigned position[] = {tick, total, i};
+                unsigned position[] = {tick, unsigned(total), i};
                 trace.write(reinterpret_cast<char*>(position), sizeof(position));
                 trace.write(reinterpret_cast<char*>(&voiceTrace[i]), sizeof(VoiceTrace));
             }
@@ -256,12 +267,12 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
         put(expected.data(), list, bytes, count);
         std::memset(dmem, 0, 4096);
         if (!submit(ram, expected, count, frames * 4, active, tap, sequence && test >= 15, room != 0, half)) return false;
-        unsigned n = length && total + frames > length ? length - total : frames;
+        unsigned n = !live && length && total + frames > length ? unsigned(length - total) : frames;
         unsigned address = tap ? VOICE_TAP : VOICE_PCM;
         unsigned size = tap ? n * 5 / 4 : n * 4;
         total += n;
         // Fixed regression fixtures retain their full requested length.
-        bool endAtFloor = false;
+        bool endAtFloor = false, finished = false;
         if (lifecycle && !active && SequenceFinished()) {
             bool silent = true;
             for (unsigned j = 0; j < size; ++j) silent &= ram[address + j] == 0;
@@ -285,9 +296,10 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
                 endAtFloor = quietTasks >= (half ? 24u : 16u);
             }
             if (silent || endAtFloor) {
-                std::printf("finished,%u\n", total);
-                length = total;
-            } else if (room && total == requested) {
+                std::printf("finished,%llu\n", static_cast<unsigned long long>(total));
+                finished = true;
+                if (!live) length = unsigned(total);
+            } else if (!live && room && total == requested) {
                 // A finished source with a long return must not trigger the
                 // four-second stop replay used for still-running sequences.
                 length += requested;
@@ -296,12 +308,14 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
             quietTasks = 0;
         }
 #ifdef Z64_STREAM
-        uint8_t block[544 * 4];
-        if (size > sizeof(block)) return false;
+        uint8_t block[1 + 544 * 4];
+        unsigned prefix = live ? 1 : 0;
+        if (size + prefix > sizeof(block)) return false;
+        if (live) block[0] = finished ? 1 : 0;
         for (unsigned i = 0; i < size; ++i)
-            block[i] = endAtFloor ? 0 : ram[(address + i) ^ 2];
-        for (unsigned done = 0; done < size;) {
-            auto nbytes = write(audio, block + done, size - done);
+            block[prefix + i] = endAtFloor ? 0 : ram[(address + i) ^ 2];
+        for (unsigned done = 0; done < size + prefix;) {
+            auto nbytes = write(audio, block + done, size + prefix - done);
             if (nbytes <= 0) return false;
             done += unsigned(nbytes);
         }
@@ -309,7 +323,7 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
         for (unsigned i = 0; i < size; ++i)
             out.put(endAtFloor ? 0 : char(ram[(address + i) ^ 3]));
 #endif
-        if (total == length) break;
+        if (live ? finished : total == length) break;
     }
 #ifdef Z64_STREAM
     if (close(audio) != 0) return false;
@@ -318,7 +332,7 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
     if (!out) return false;
 #endif
     if (tracing) trace.close();
-    return (!tracing || bool(trace)) && !remaining && in.peek() == EOF && (length ? total == length : total < 384000);
+    return (!tracing || bool(trace)) && !remaining && (live || (in.peek() == EOF && (length ? total == length : total < 384000)));
 }
 #endif
 

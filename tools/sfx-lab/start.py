@@ -8,6 +8,7 @@ from pathlib import Path
 import subprocess
 import sys
 import threading
+import time
 import webbrowser
 
 ROOT = Path(__file__).resolve().parent
@@ -115,11 +116,18 @@ class Handler(BaseHTTPRequestHandler):
                     if stream is not None:
                         stream.cancel()
                 return self.respond({"cancelled": stream is not None})
+            if self.path == "/api/release":
+                with self.server.lock:
+                    stream = self.server.active.get(rid)
+                    released = isinstance(stream, playback.LiveStream)
+                    if released:
+                        stream.release()
+                return self.respond({"released": released})
             if self.path != "/api/play":
                 return self.respond({"error": "Not found"}, 404)
             stream = self.server.engine.stream(body["id"], spec=body["spec"], mix=body["mix"],
                                                echo=body["echo"], seed=body.get("seed", 0x12345678),
-                                               stop=body.get("stop"))
+                                               stop=body.get("stop"), live=body.get("live", False))
         except (ValueError, KeyError, TypeError) as error:
             return self.respond({"error": str(error)}, 400)
         if not self.server.slots.acquire(blocking=False):
@@ -135,13 +143,23 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_line({"type": "format", "rate": stream.rate, "channels": 2})
                     batch = bytearray()
                     total = 0
+                    clock = None
                     for block in stream:
                         batch.extend(block)
                         total += len(block)
                         if len(batch) >= 4 * stream.frames * 4:
+                            if isinstance(stream, playback.LiveStream):
+                                # Generate no more than ~180 ms ahead of real time.
+                                # The pipe itself is pull-driven, and the browser
+                                # caps its scheduled Web Audio buffers separately.
+                                if clock is None:
+                                    clock = time.monotonic()
+                                delay = total / (4 * stream.rate) - (time.monotonic() - clock) - .18
+                                if delay > 0 and stream._cancel.wait(delay):
+                                    break
                             self.send_pcm(batch)
                             batch.clear()
-                    if batch:
+                    if batch and not stream.cancelled:
                         self.send_pcm(batch)
                     if not stream.cancelled:
                         self.send_line({"type": "done", "frames": total // 4, "sources": stream.sources,

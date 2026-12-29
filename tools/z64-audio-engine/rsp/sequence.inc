@@ -8,6 +8,9 @@ static SequenceChannel channels[SEQ_NUM_CHANNELS];
 static unsigned playerIndex;
 static unsigned channelCount, bufferCount, step, budget;
 static unsigned sequenceRate = 32000, sequenceTicks = 3;
+#ifdef Z64_SEQ0
+static u8 seenSources[512][3];
+#endif
 static NoteSubEu snapshots[3 * VOICES];
 static float decayTable[256];
 static SoundFont font;
@@ -45,6 +48,7 @@ void SequenceStep(unsigned sub) {
 void SequenceOp(unsigned kind, SeqScriptState* state) {
     __UINTPTR_TYPE__ pc = (__UINTPTR_TYPE__)state->pc - (__UINTPTR_TYPE__)program;
     if (!budget-- || pc >= sizeof(program) - 4 || state->depth >= ARRAY_COUNT(state->stack)) abort();
+    if (compactTrace) return;
     int channel = -1, layer = -1;
     for (int i = 0; kind && i < SEQ_NUM_CHANNELS; ++i) {
         SequenceChannel* c = gAudioCtx.seqPlayers[playerIndex].channels[i];
@@ -111,6 +115,21 @@ static void makeProgram(unsigned test) {
 }
 
 #endif
+void SequenceCompactTrace(void) {
+    compactTrace = 1;
+#ifdef Z64_SEQ0
+    extern void ManagerCompactTrace(void);
+    ManagerCompactTrace();
+#endif
+}
+
+void SequenceStopAt(unsigned task) {
+#ifdef Z64_SEQ0
+    extern void ManagerStopAt(unsigned);
+    ManagerStopAt(task);
+#endif
+}
+
 int SequenceFinished(void) {
 #ifdef Z64_SEQ0
     extern int ManagerFinished(void);
@@ -304,13 +323,17 @@ int SequenceUpdate(u8* bytes, unsigned* active) {
                     } else instrument = 256 + j;
                 }
             }
-            if (roomMode) printf("send,%u,%u,%u,%u\n", step - sequenceTicks + i / VOICES, i % VOICES,
+            if (!compactTrace && roomMode) printf("send,%u,%u,%u,%u\n", step - sequenceTicks + i / VOICES, i % VOICES,
                                  (unsigned)n->bitField1.reverbIndex, (unsigned)n->reverbVol);
-            printf("source,%u,%u,%u,%u,%u,%u\n", step - sequenceTicks + i / VOICES, i % VOICES, instrument,
-                   (unsigned)n->bitField1.hasTwoParts, zone, (unsigned)n->gain);
+            if (instrument >= ARRAY_COUNT(seenSources) || zone >= 3) return 0;
+            if (!compactTrace || !seenSources[instrument][zone]) {
+                seenSources[instrument][zone] = 1;
+                printf("source,%u,%u,%u,%u,%u,%u\n", step - sequenceTicks + i / VOICES, i % VOICES, instrument,
+                       (unsigned)n->bitField1.hasTwoParts, zone, (unsigned)n->gain);
+            }
         }
 #endif
-        printf("voice,%u,%u,%u,%u,%u\n", step - sequenceTicks + i / VOICES, i % VOICES,
+        if (!compactTrace) printf("voice,%u,%u,%u,%u,%u\n", step - sequenceTicks + i / VOICES, i % VOICES,
                (unsigned)n->targetVolLeft, (unsigned)n->resamplingRateFixedPoint,
                (unsigned)n->targetVolRight);
     }

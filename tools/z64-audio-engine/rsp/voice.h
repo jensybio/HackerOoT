@@ -36,6 +36,8 @@ int RoomExchange(unsigned char* ram, int upload);
 void RoomCoefficients(unsigned char* bytes);
 void SequenceSeed(unsigned seed, unsigned stopTask, unsigned room);
 int SequenceFinished(void);
+void SequenceCompactTrace(void);
+void SequenceStopAt(unsigned task);
 void WaveBank(unsigned char* dest);
 int SequenceAsset(const VoiceEvent* event, unsigned slot, const unsigned char zone[4]);
 int SequenceStart(const VoiceEvent* event, unsigned test, const short* alternate);

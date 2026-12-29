@@ -120,10 +120,11 @@ function volume() {
   $("volumeValue").textContent = $("volume").value + "%";
   if (gain) gain.gain.setTargetAtTime(Number($("volume").value)/100, context.currentTime, .015);
 }
-function clearTake() { take = null; $("export").disabled = true; }
+function clearTake() { take = null; $("export").disabled = true; $("export").title = "Export the last complete PCM take (up to 120 seconds)"; }
 function transport(active, message) {
   $("play").disabled = active || !selected;
   $("stop").disabled = !active;
+  $("stop").querySelector("span").textContent = job && job.releasing ? "Cut" : "Stop";
   $("status").textContent = message;
 }
 function kill(j) {
@@ -136,12 +137,39 @@ function kill(j) {
 function stop(message = "Ready") {
   if (job) { const j = job; job = null; kill(j); transport(false, message); }
 }
+async function release() {
+  const j = job;
+  if (!j) return;
+  if (j.releasing) { stop("Stopped"); return; }
+  j.releasing = true;
+  transport(true, "Releasing…");
+  if (j.done) return; // A completed worker can still have a buffered tail.
+  if (!j.rate) { j.releasePending = true; return; }
+  try {
+    const response = await fetch("/api/release", {method:"POST",
+      headers:{"Content-Type":"application/json"}, body:JSON.stringify({request:j.request})});
+    if (!response.ok) throw Error(response.statusText);
+    await response.json(); // The worker may already have completed naturally.
+  } catch (error) {
+    if (job === j) stop("Stopped");
+  }
+}
+function playbackMode() {
+  $("durationRow").hidden = $("playMode").value !== "timed";
+}
 async function play() {
   if (!selected || job) return;
   clearTake();
-  const settings = {id:selected.id, spec:Number($("spec").value), echo:Number($("echo").value), mix};
+  const settings = {id:selected.id, spec:Number($("spec").value), echo:Number($("echo").value), mix, live:true};
+  if ($("playMode").value === "timed") {
+    const duration = Number($("duration").value);
+    if (!Number.isFinite(duration) || duration < .1 || duration > 60) {
+      transport(false, "Duration must be 0.1–60 s"); $("duration").focus(); return;
+    }
+    settings.stop = duration;
+  }
   const j = {request:Date.now()+"-"+(++serial)+"-"+Math.random().toString(36).slice(2),
-    settings, controller:new AbortController(), nodes:new Set(), chunks:[], frames:0, rate:0, next:0, first:0, done:false, underruns:0};
+    settings, controller:new AbortController(), nodes:new Set(), chunks:[], frames:0, rate:0, next:0, first:0, done:false, underruns:0, releasing:false, recorded:true, releasePending:false};
   job = j; transport(true, "Preparing sound…");
   $("clock").textContent = "0.00 s"; $("progressBar").style.width = "0%";
   try {
@@ -158,7 +186,17 @@ async function play() {
       if (job !== j) return;
       pending += decoder.decode(value || new Uint8Array(), {stream:!done});
       const lines = pending.split("\n"); pending = lines.pop();
-      for (const line of lines) if (line) message(j, JSON.parse(line));
+      for (const line of lines) if (line) {
+        const msg = JSON.parse(line);
+        // Keep only a short Web Audio lookahead, even if fetch delivers a burst.
+        while (job === j && msg.type === "pcm" && j.next - context.currentTime > .25)
+          await new Promise(resolve => setTimeout(resolve, 20));
+        if (job !== j) return;
+        message(j, msg);
+        if (msg.type === "format" && j.releasing && j.releasePending) {
+          j.releasing = false; j.releasePending = false; release();
+        }
+      }
       if (done) {
         if (pending.trim() || !j.done) throw Error("Incomplete PCM stream");
         break;
@@ -187,14 +225,19 @@ function message(j, msg) {
     node.onended = () => { j.nodes.delete(node); node.disconnect(); };
     if (!j.first) {
       j.first = j.next = context.currentTime + .075;
-      transport(true, "Playing");
+      transport(true, j.releasing ? "Releasing…" : "Playing");
       requestAnimationFrame(() => tick(j));
     } else if (j.next < context.currentTime) {
       j.underruns++; j.next = context.currentTime + .025;
-      transport(true, "Playing · stream recovered");
+      transport(true, j.releasing ? "Releasing · stream recovered" : "Playing · stream recovered");
     }
     node.start(j.next); j.next += buffer.duration;
-    j.chunks.push(bytes); j.frames += frames;
+    j.frames += frames;
+    if (j.recorded && j.frames <= j.rate * 120) j.chunks.push(bytes);
+    else if (j.recorded) {
+      j.recorded = false; j.chunks = [];
+      $("export").title = "Recording limit (120 s) exceeded; playback continues";
+    }
   } else if (msg.type === "done") {
     if (!j.rate || !j.frames || msg.frames !== j.frames) throw Error("PCM frame count mismatch");
     j.done = true; j.scheduledStop = msg.stop; j.silent = msg.silent === true;
@@ -206,8 +249,10 @@ function message(j, msg) {
       flag.textContent = "Silent"; flag.className = "flag good";
     }
     indexSources(j.settings.id, msg.sources); inspector();
-    take = {settings:j.settings, rate:j.rate, frames:j.frames, chunks:j.chunks};
-    $("export").disabled = false;
+    if (j.recorded) {
+      take = {settings:j.settings, rate:j.rate, frames:j.frames, chunks:j.chunks};
+      $("export").disabled = false;
+    }
   } else if (msg.type === "error") throw Error(msg.message);
   else if (msg.type === "cancelled") throw Error("Stream cancelled");
 }
@@ -217,10 +262,11 @@ function tick(j) {
   $("clock").textContent = elapsed.toFixed(2) + " s" + (j.done ? " / " + (j.frames/j.rate).toFixed(2) + " s" : "");
   $("progressBar").style.width = (j.done ? Math.min(100,elapsed*j.rate/j.frames*100) : 0) + "%";
   if (j.done && context.currentTime >= j.next && !j.nodes.size) {
-    job = null; transport(false, j.underruns ? "Finished · "+j.underruns+" stream gaps" : j.silent ? "Finished · Silent SFX" : j.scheduledStop !== null ? "Finished · timed stop" : "Finished");
+    job = null; transport(false, j.underruns ? "Finished · "+j.underruns+" stream gaps" : j.silent ? "Finished · Silent SFX" : j.scheduledStop !== null ? "Finished · released" : "Finished");
+    if (!j.recorded) $("status").textContent += " · WAV limit exceeded";
     $("clock").textContent = (j.frames/j.rate).toFixed(2) + " s";
     $("progressBar").style.width = "100%";
-    if (repeat()) play();
+    if (repeat() && !j.releasing) play();
   } else requestAnimationFrame(() => tick(j));
 }
 function exportWav() {
@@ -237,7 +283,8 @@ function exportWav() {
   link.download = hex(settings.id)+"-spec-"+settings.spec+"-echo-"+settings.echo+"-"+settings.mix+".wav";
   link.click(); setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
-$("play").onclick = play; $("stop").onclick = () => stop("Stopped");
+$("play").onclick = play; $("stop").onclick = release;
+$("playMode").onchange = playbackMode; playbackMode();
 $("repeat").onclick = () => $("repeat").setAttribute("aria-pressed", String(!repeat()));
 $("export").onclick = exportWav; $("volume").oninput = volume;
 $("echo").oninput = acoustic; $("spec").onchange = acoustic;
@@ -250,7 +297,7 @@ $("sounds").onkeydown = e => {
 };
 document.addEventListener("keydown", e => {
   if (e.code === "Space" && !e.repeat && !e.target.closest("input,select,button,textarea")) {
-    e.preventDefault(); if (job) stop("Stopped"); else play();
+    e.preventDefault(); if (job) release(); else play();
   }
 });
 window.addEventListener("pagehide", () => { if (job) kill(job); });

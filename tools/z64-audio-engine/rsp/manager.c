@@ -68,6 +68,8 @@ void ManagerRoom(unsigned id, unsigned echo, s16* rings, s16* history) {
 }
 
 static unsigned tick;
+static int compactTrace;
+void ManagerCompactTrace(void) { compactTrace = 1; }
 static u32 randomState = 0x12345678;
 
 void ManagerSeed(u32 seed) { randomState = seed; }
@@ -88,7 +90,7 @@ void AudioThread_QueueCmdS8(u32 op, s8 value) {
     if (op >> 24 != AUDIOCMD_OP_CHANNEL_SET_IO || ((op >> 16) & 255) != SEQ_PLAYER_SFX ||
         channel >= SEQ_NUM_CHANNELS || port >= 8) abort();
     gAudioCtx.seqPlayers[SEQ_PLAYER_SFX].channels[channel]->seqScriptIO[port] = value;
-    printf("io,%u,%u,%u,%d\n", tick, channel, port, (int)value);
+    if (!compactTrace) printf("io,%u,%u,%u,%d\n", tick, channel, port, (int)value);
 }
 
 // Only the dry centered message path. Commands are applied synchronously.

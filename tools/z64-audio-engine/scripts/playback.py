@@ -1,5 +1,9 @@
 """Local SFX playback API. Each iteration yields one stereo signed LE16 task."""
 import argparse
+import hashlib
+import os
+import select
+import time
 from collections import OrderedDict
 from contextlib import redirect_stdout
 import subprocess
@@ -21,17 +25,21 @@ class Engine:
         self.binary, self.folder = run_task.prepare_runner("stream")
         self.catalog = sfx_scan.catalog()
         self._plans = OrderedDict()
+        self._live_plans = OrderedDict()
         self._lock = threading.Lock()
 
-    def stream(self, ident, *, seed=0x12345678, stop=None, mix="full", echo=0, spec=0):
+    def stream(self, ident, *, seed=0x12345678, stop=None, mix="full", echo=0, spec=0, live=False):
         require(ident in self.catalog, "Unknown SFX ID")
         require(isinstance(seed, int) and 0 <= seed <= 0xffffffff, "Invalid seed")
         require(isinstance(spec, int) and spec in specs.SUPPORTED, "Unknown spec")
         require(isinstance(echo, int) and 0 <= echo <= 127, "Echo outside 0..127")
         require(mix in ("dry", "full", "wet"), "Expected dry, full or wet")
-        require(stop is None or 0.1 <= stop <= 9, "Stop outside 0.1..9 seconds")
+        require(isinstance(live, bool), "Invalid live mode")
+        limit = 60 if live else 9
+        require(stop is None or (isinstance(stop, (int, float)) and 0.1 <= stop <= limit),
+                f"Stop outside 0.1..{limit} seconds")
         room = (spec << 10) | (0 if mix == "dry" else (256 if mix == "full" else 512) + echo)
-        return Stream(self, ident, seed, stop, room)
+        return (LiveStream if live else Stream)(self, ident, seed, stop, room)
 
 
 class Stream:
@@ -67,7 +75,10 @@ class Stream:
         self._cancel.set()
         proc = self._proc
         if proc is not None and proc.poll() is None:
-            proc.kill()
+            try:
+                proc.kill()
+            except ProcessLookupError:
+                pass
             proc.wait()
 
     def _blocks(self):
@@ -166,6 +177,155 @@ class Stream:
             return
 
 
+
+class LiveStream(Stream):
+    """Demand-driven task stream; release at a native task boundary, or cancel.
+
+    The consumer owns pacing. A late asset request restarts deterministically
+    and verifies the already-delivered prefix with a constant-size hash.
+    """
+    def __init__(self, engine, ident, seed, stop, room):
+        self._release = threading.Event()
+        self.delivered_tasks = 0
+        self.diagnostic_bytes = 0
+        super().__init__(engine, ident, seed, stop, room)
+
+    def release(self):
+        self._release.set()
+
+    @staticmethod
+    def _write(fd, data):
+        view = memoryview(data)
+        deadline = time.monotonic() + 30
+        while view:
+            if not select.select([], [fd], [], max(0, deadline - time.monotonic()))[1]:
+                raise TimeoutError("Live worker input timeout")
+            try:
+                view = view[os.write(fd, view):]
+            except BlockingIOError:
+                continue
+
+    @staticmethod
+    def _read(fd, size):
+        out = bytearray()
+        deadline = time.monotonic() + 30
+        while len(out) < size:
+            if not select.select([fd], [], [], max(0, deadline - time.monotonic()))[0]:
+                raise TimeoutError("Live worker output timeout")
+            try:
+                part = os.read(fd, size - len(out))
+            except BlockingIOError:
+                continue
+            if not part:
+                require(not out, "Partial live task")
+                return None
+            out.extend(part)
+        return bytes(out)
+
+    def _blocks(self):
+        ident, seed, room, stop = self.key
+        engine = self.engine
+        asset_key = ident, seed, room
+        size = self.frames * 4
+        task = 0 if stop is None else max(5, round(stop * self.rate / self.frames))
+        with engine._lock:
+            entries = list(engine._live_plans.get(asset_key, ()))
+        sent_hash = hashlib.sha256()
+        signal = False
+        while not self.cancelled:
+            packet = layered.pack(ident, entries, 1, seed, 0x80000000 | task, room)
+            cmd = [engine.binary, engine.folder / "aspMainText", engine.folder / "aspMainData",
+                   "--live", "s16le"]
+            with tempfile.TemporaryFile() as log:
+                with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                      stderr=log, bufsize=0) as proc:
+                    self._proc = proc
+                    self.launches += 1
+                    count = 0
+                    replay_hash = hashlib.sha256()
+                    finished = False
+                    try:
+                        inp, out = proc.stdin.fileno(), proc.stdout.fileno()
+                        os.set_blocking(inp, False)
+                        os.set_blocking(out, False)
+                        self._write(inp, packet)
+                        while not self.cancelled:
+                            command = b"N"
+                            if (self._release.is_set() and count >= self.delivered_tasks
+                                    and count >= 4 and (not task or task > count + 1)):
+                                task = count + 1
+                                command = b"S"
+                            try:
+                                self._write(inp, command)
+                            except BrokenPipeError:
+                                break
+                            reply = self._read(out, size + 1)
+                            if reply is None:
+                                break
+                            require(reply[0] in (0, 1), "Invalid live task header")
+                            finished = bool(reply[0])
+                            block = reply[1:]
+                            count += 1
+                            if count <= self.delivered_tasks:
+                                replay_hash.update(block)
+                                if count == self.delivered_tasks:
+                                    require(replay_hash.digest() == sent_hash.digest(),
+                                            "Live asset replay diverged")
+                            else:
+                                sent_hash.update(block)
+                                self.delivered_tasks += 1
+                                signal |= any(block)
+                                yield block
+                            if finished:
+                                break
+                        if self.cancelled:
+                            return
+                        status = proc.wait(timeout=10)
+                    except (BrokenPipeError, OSError):
+                        if self.cancelled:
+                            return
+                        raise
+                    finally:
+                        if proc.poll() is None:
+                            proc.kill()
+                        proc.wait()
+                        self._proc = None
+                log.seek(0)
+                data = log.read(65537)
+            self.diagnostic_bytes = len(data)
+            require(len(data) <= 65536, "Live diagnostic limit exceeded")
+            lines = data.decode(errors="replace").splitlines()
+            if status == 42:
+                need = next((x for x in reversed(lines) if x.startswith("need,")), None)
+                require(need is not None, "Missing sample request")
+                extra = sfx_scan.lookup(ident, *map(int, need.split(",")[1:]))
+                require(extra and not any(e[0] == extra[0][0] for e in entries), "Repeated request")
+                entries.extend(extra)
+                continue
+            reason = next((x for x in lines if x.startswith("unsupported,")), None)
+            require(status == 0, reason or f"Live worker exited {status}")
+            require(finished and count == self.delivered_tasks and
+                    f"finished,{count * self.frames}" in lines, "Incomplete live stream")
+            stopped = task and f"stop,{task}" in lines
+            self.silent = bool(not signal and sfx_scan.silent_reason(ident, lines))
+            labels = {(i, part): sample["sample"] for i, _, part, sample in entries}
+            labels.update({(128 + wave, 1): f"wave-{wave}" for wave in range(8)})
+            sources = set()
+            for line in lines:
+                if line.startswith("source,"):
+                    _, _, _, instrument, _, part, _ = line.split(",")
+                    sources.add(labels[int(instrument), int(part)])
+            require(sources or self.silent or stopped, "No live SFX sources")
+            require((room >> 8) & 3 == 2 or signal or self.silent or stopped, "Silent live SFX")
+            self.sources = tuple(sorted(sources))
+            self.scheduled_stop = (task * self.frames - 184) / self.rate if stopped else None
+            with engine._lock:
+                engine._live_plans[asset_key] = tuple(entries)
+                engine._live_plans.move_to_end(asset_key)
+                if len(engine._live_plans) > 64:
+                    engine._live_plans.popitem(last=False)
+            return
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--id", type=lambda s: int(s, 0), required=True)
@@ -173,6 +333,7 @@ def main():
     parser.add_argument("--mix", choices=("dry", "full", "wet"), default="full")
     parser.add_argument("--echo", type=int, default=0)
     parser.add_argument("--stop", type=float)
+    parser.add_argument("--live", action="store_true", help="Continue until natural end or interrupt")
     parser.add_argument("--seed", type=lambda s: int(s, 0), default=0x12345678)
     args = parser.parse_args()
     if sys.stdout.isatty():
@@ -183,7 +344,7 @@ def main():
     os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
     with output, redirect_stdout(sys.stderr):
         with Engine().stream(args.id, spec=args.spec, mix=args.mix, echo=args.echo,
-                             stop=args.stop, seed=args.seed) as stream:
+                             stop=args.stop, seed=args.seed, live=args.live) as stream:
             print(f"PCM s16le stereo {stream.rate} Hz")
             for block in stream:
                 view = memoryview(block)

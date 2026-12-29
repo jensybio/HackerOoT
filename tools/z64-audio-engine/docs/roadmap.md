@@ -34,7 +34,8 @@ Apple Silicon. Keep changes local to this tool while exploring the port.
 | HoB Audio Debug 0.1 | In-game reference | SFX Viewer with all 18 specs and 1,153 named IDs; host control-flow checks passed. ROM build and representative listening passed on Apple Silicon. See [audio-debug](../../../docs/hob/audio-debug.md). |
 | 0.8.5 | Authenticity | Representative controlled in-game listening approved on Apple Silicon; finite sustained previews differ from game lifecycle. |
 | 0.8.6 | Full SFX compatibility | 1,153/1,153 centered dry routes completed on Linux: 947 natural, 201 controlled stops, five silent. Mac spot checks pending. |
-| 0.8.7 | Sustained playback | Match explicit keep-alive and stop behavior; compare sustained and finite previews. |
+| 0.8.7 | Sustained playback | Linux: ten byte-exact live/reference comparisons, 65-second Wind Trap, timed and dynamic stop, HTTP release/cancel. Mac listening pending. |
+| SFX Lab 0.2 | Sustained transport | Vanilla/timed, release/cut, bounded WAV capture; Linux HTTP verified, browser/Mac pending. |
 | 0.9 | Dialogue Editor | Preview by ID while preserving the existing raw sample fallback. |
 | 1.0 | Stable engine | Reproduce documented builds and tests on Apple Silicon and Linux x86-64. |
 

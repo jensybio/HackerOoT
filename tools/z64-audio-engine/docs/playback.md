@@ -1,4 +1,4 @@
-# Playback foundation (0.8.4)
+# Playback (0.8.7)
 
 ## Local tool API
 
@@ -31,7 +31,34 @@ source-less routes from a normal sound whose wet output happens to be silent.
 Handle ValueError or OS errors even after delivery starts. Reject stale
 blocks in the UI when selecting another sound.
 
-## Worker and asset lifetime
+## Sustained playback (0.8.7)
+
+Pass live=True to Engine.stream to use the demand-driven native worker.
+Without a scheduled stop, this preserves sequence lifetime until completion
+or stream.release() from a transport thread. The latter issues the original
+manager stop on the next available task (at least task five); the release
+and room return continue to completion. A timed live stop accepts 0.1–60
+seconds. cancel() remains an immediate interruption for navigation or a
+second Stop. An early manual stop may precede the first sample; that is not
+a catalog Silent route.
+
+The worker receives one task request on stdin after the initial asset
+packet and replies with a completion byte plus a PCM task. The isolated
+RSP and CPU state remain alive between tasks. There is no session-duration
+timeout; I/O has a per-operation 30-second timeout. The old finite API
+remains the default for existing callers and automated scans.
+
+The live path retains only a prefix digest, task counter and a bounded
+source/asset plan. On a late asset request the already-delivered prefix is
+replayed and hash-checked before any further PCM is emitted. This can
+cause a gap on a cold late asset, especially after long playback. Full
+per-tick trace is disabled in this mode; unique source and terminal events
+remain available. Native trace and sample bounds remain guarded.
+The local HTTP service paces output and the browser limits lookahead.
+PCM capture for WAV is capped at 120 seconds in SFX Lab only; audio
+continues beyond the cap. No live parameter modulation yet.
+
+## Finite worker and asset lifetime
 
 The dedicated rsp_stream build optimizes the C++ runner and recompiled RSP
 with -O2 and retains the reference RAM checks. Each request gets isolated
@@ -47,7 +74,7 @@ The last 64 successful parameter combinations retain asset references
 and stop decisions. Repeats synthesize fresh PCM. After rebuilding assets
 or the engine restart the tool process to clear all Python lookup caches.
 
-The 60-second timeout applies per worker, including consumer backpressure.
+In finite mode the 60-second timeout applies per worker, including consumer backpressure.
 This is a finite preview interface. Live parameter changes and persistent
 native mixer state remain future work.
 
