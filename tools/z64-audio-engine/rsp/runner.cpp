@@ -1,5 +1,9 @@
 // One isolated process per test session. No game SDK headers in this TU.
 #include <bit>
+#ifdef Z64_STREAM
+#include <iostream>
+#include <unistd.h>
+#endif
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
@@ -122,8 +126,17 @@ bool run(const std::vector<uint8_t>& baseline, bool pattern) {
 // Private test stream: coefficient bytes, compressed blocks, independent PCM oracle.
 #ifdef Z64_VOICE
 bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
+#ifdef Z64_STREAM
+    // Keep diagnostics (including C sequence traces) off the PCM pipe.
+    if (std::strcmp(path, "--stream") || std::strcmp(output, "s16le")) return false;
+    int audio = dup(STDOUT_FILENO);
+    if (audio < 0 || dup2(STDERR_FILENO, STDOUT_FILENO) < 0) return false;
+    std::istream& in = std::cin;
+    in.tie(nullptr);
+#else
     std::ifstream in(path, std::ios::binary);
     std::ofstream out(output, std::ios::binary);
+#endif
     auto read = [&](auto& value) {
         return bool(in.read(reinterpret_cast<char*>(&value), sizeof(value)));
     };
@@ -132,6 +145,9 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
     if (!read(length) || !read(remaining) || !read(tap) || length > 384000 ||
         !remaining || remaining > 256 || tap > 29) return false;
     static_assert(sizeof(Expression) == 344 && sizeof(VoiceTrace) == 40);
+#ifdef Z64_STREAM
+    if (tap != 29) return false;
+#endif
     bool sequence = tap >= 8;
     unsigned test = tap - 8;
     if (sequence) {
@@ -279,13 +295,30 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
         } else {
             quietTasks = 0;
         }
+#ifdef Z64_STREAM
+        uint8_t block[544 * 4];
+        if (size > sizeof(block)) return false;
+        for (unsigned i = 0; i < size; ++i)
+            block[i] = endAtFloor ? 0 : ram[(address + i) ^ 2];
+        for (unsigned done = 0; done < size;) {
+            auto nbytes = write(audio, block + done, size - done);
+            if (nbytes <= 0) return false;
+            done += unsigned(nbytes);
+        }
+#else
         for (unsigned i = 0; i < size; ++i)
             out.put(endAtFloor ? 0 : char(ram[(address + i) ^ 3]));
+#endif
         if (total == length) break;
     }
+#ifdef Z64_STREAM
+    if (close(audio) != 0) return false;
+#else
     out.close();
+    if (!out) return false;
+#endif
     if (tracing) trace.close();
-    return (!tracing || bool(trace)) && bool(out) && !remaining && in.peek() == EOF && (length ? total == length : total < 384000);
+    return (!tracing || bool(trace)) && !remaining && in.peek() == EOF && (length ? total == length : total < 384000);
 }
 #endif
 

@@ -29,12 +29,15 @@ Apple Silicon. Keep changes local to this tool while exploring the port.
 | 0.8.1 | Reverb expansion | Eight full-rate SFX models across twelve specs, with filtering and stereo crossfeed. Mac listening confirmed. |
 | 0.8.2 | Advanced reverb | Half-rate feedback and single-bus routing tested on Linux. Mac listening confirmed. |
 | 0.8.3 | Variable sample rate | Spec 16 native 22050 Hz SFX. Nine paired Linux checks passed. Mac listening pending. |
-| 0.8.4 | Authenticity | Compare centered playback with controlled game references and record deviations. |
+| 0.8.4 | Playback foundation | Isolated optimized PCM streams, reference comparison, cancellation and timing. |
+| SFX Lab 0.1 | Preview UI | Stream to the browser and measure output latency. |
+| HoB Audio Debug 0.1 | In-game reference | Centered SFX with controlled room settings. |
+| 0.8.5 | Authenticity | Compare centered playback with controlled game references and record deviations. |
 | 0.9 | Dialogue Editor | Preview by ID while preserving the existing raw sample fallback. |
 | 1.0 | Stable engine | Reproduce documented builds and tests on Apple Silicon and Linux x86-64. |
 
 Track channel, note and envelope events alongside each milestone without changing PCM.
 
-Future investigations include SFX Lab, Music Lab for original compositions,
+Future investigations include live controls in SFX Lab, Music Lab for original compositions,
 format differences with MM and a possible Foundation port. These are separate
 decisions. A second processor is deferred.

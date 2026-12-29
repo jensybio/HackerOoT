@@ -196,8 +196,8 @@ demo-synth: $(BUILD)/test_waves
 test-expansion: demo-synth $(BUILD)/native_effects.o $(BUILD)/seq0_voice.o $(BUILD)/native_data.o $(BUILD)/task.o $(BUILD)/manager.o $(BUILD)/params.o
 	$(PYTHON) -B scripts/expansion.py
 
-.PHONY: test-reverb test-rooms test-advanced test-rates list-specs
-test-reverb test-rooms test-advanced test-rates: $(BUILD)/native_effects.o $(BUILD)/seq0_voice.o $(BUILD)/native_data.o $(BUILD)/task.o $(BUILD)/manager.o $(BUILD)/params.o
+.PHONY: test-reverb test-rooms test-advanced test-rates list-specs playback test-playback
+test-reverb test-rooms test-advanced test-rates playback test-playback: $(BUILD)/native_effects.o $(BUILD)/seq0_voice.o $(BUILD)/native_data.o $(BUILD)/task.o $(BUILD)/manager.o $(BUILD)/params.o
 test-reverb:
 	$(PYTHON) -B scripts/reverb.py
 test-rooms:
@@ -208,3 +208,8 @@ test-rates:
 	$(PYTHON) -B scripts/rates.py
 list-specs:
 	$(PYTHON) -B scripts/specs.py
+
+playback:
+	$(PYTHON) -B -c 'import run_task; run_task.prepare_runner("stream")'
+test-playback:
+	$(PYTHON) -B tests/test_playback.py

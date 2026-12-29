@@ -1,8 +1,30 @@
-# Z64 Audio Engine 0.8.3 – Variable sample rate
+# Z64 Audio Engine 0.8.4 – Playback foundation
 
 A host-side audio research project for Hero of Blocks. Centered SFX
 previews now start with a message SFX ID and pass through the game's
 request queue, channel selection, Sequence 0 and recompiled audio processor.
+
+## Stream SFX without a WAV
+
+From a built NTSC 1.0 checkout on macOS or Linux:
+
+```sh
+make -C tools/z64-audio-engine test-playback
+```
+
+This silent test compares cold and repeated streams with the reference
+runner. It prints delivery timings and checks cancellation. Use
+`make -C tools/z64-audio-engine playback` to build only the optimized worker.
+
+Optional listening example with ffplay installed:
+
+```sh
+python3 -B tools/z64-audio-engine/scripts/playback.py --id 0x6880 --spec "Fever Dream" --echo 96 | ffplay -nodisp -autoexit -f s16le -ar 32000 -ac 2 -i -
+```
+
+Use -ar 22050 for spec 16. The CLI writes raw stereo PCM to stdout and
+diagnostics to stderr. Playback controls in the browser are a later step.
+See [API, timing and limitations](docs/playback.md).
 
 ## Compare 32 kHz and 22.05 kHz SFX
 

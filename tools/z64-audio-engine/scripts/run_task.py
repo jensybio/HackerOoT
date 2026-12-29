@@ -34,6 +34,8 @@ def compile_runner(source, binary, voice=False):
     includes = [rt / "librecomp/include", rt / "librecomp/include/librecomp",
                 rt / "ultramodern/include", generator / "include"]
     flags = ["-std=c++20", "-O0", "-g", "-UNDEBUG", "-include", "cstring"]
+    if voice == "stream":
+        flags.extend(["-O2", "-DZ64_STREAM"])
     arch = platform.machine().lower()
     if arch == "x86_64":
         flags.append("-msse4.1")
@@ -51,8 +53,8 @@ def compile_runner(source, binary, voice=False):
              source, rsp.BUILD / "task.o"]
     if voice:
         args.extend(["-DZ64_VOICE", "-Wl,-dead_strip" if platform.system() == "Darwin" else "-Wl,--gc-sections"])
-        files.extend([rsp.BUILD / ("seq0_voice.o" if voice == "seq0" else "voice.o"), rsp.BUILD / "native_effects.o", rsp.BUILD / "native_data.o"])
-        if voice == "seq0":
+        files.extend([rsp.BUILD / ("seq0_voice.o" if voice in ("seq0", "stream") else "voice.o"), rsp.BUILD / "native_effects.o", rsp.BUILD / "native_data.o"])
+        if voice in ("seq0", "stream"):
             files.extend([rsp.BUILD / "manager.o", rsp.BUILD / "params.o"])
     stamp = binary.with_suffix(".inputs")
     # Include the pinned runtime headers as well as local inputs. Both
@@ -125,7 +127,7 @@ def prepare_runner(voice=False):
         rsp.translate(rsp.toolchain(), directory, settings)
     else:
         print("Reusing", source)
-    binary = rsp.BUILD / ("rsp_seq0" if voice == "seq0" else "rsp_voice" if voice else "rsp_task")
+    binary = rsp.BUILD / ("rsp_stream" if voice == "stream" else "rsp_seq0" if voice == "seq0" else "rsp_voice" if voice else "rsp_task")
     compile_runner(source, binary, voice)
     return binary, folder
 
