@@ -11,7 +11,7 @@ const title = s => s.name.replace(/^NA_SE_[A-Z]+_/, "").toLowerCase()
   .replace(/_/g, " ").replace(/\b[a-z]/g, c => c.toUpperCase());
 const labels = {natural: "Natural", stop: "Timed stop", stopped: "Timed stop", blocked: "Blocked", empty: "Empty", silent: "Silent", unscanned: "Unknown"};
 let catalog, selected, visible = [], mix = "full", job = null, take = null;
-let context, gain, serial = 0;
+let context, gain, serial = 0, scanSort = 0;
 const observed = new Map(), observedSilent = new Set(), reverse = new Map();
 const repeat = () => $("repeat").getAttribute("aria-pressed") === "true";
 function indexSources(id, sources) {
@@ -81,10 +81,18 @@ function select(s, scroll = false) {
   $("play").disabled = !!job;
   inspector();
 }
+function scanLabel(s) {
+  return observedSilent.has(s.id) ? "Silent" : labels[s.status] || s.status;
+}
+function sortSounds(sounds, direction) {
+  return sounds.sort((a,b) => (direction ? direction * scanLabel(a).localeCompare(scanLabel(b)) : 0) || a.id-b.id);
+}
 function filter(scroll = false) {
+  if (!catalog) return;
   const q = $("search").value.trim().toLowerCase();
   visible = catalog.sounds.filter(s => (!$("bank").value || s.bank === $("bank").value) &&
     (!q || [s.name, title(s), hex(s.id), String(s.id)].some(v => v.toLowerCase().includes(q))));
+  sortSounds(visible, scanSort);
   $("count").textContent = visible.length + " / " + catalog.sounds.length;
   $("sounds").replaceChildren(...visible.map(s => {
     const row = el("button", undefined, "sound");
@@ -93,7 +101,7 @@ function filter(scroll = false) {
     row.setAttribute("aria-selected", String(s === selected));
     row.title = s.name;
     row.append(el("span", hex(s.id), "id"), el("span", title(s), "name"),
-      el("span", observedSilent.has(s.id) ? "Silent" : labels[s.status] || s.status, "flag " + (observedSilent.has(s.id) ? "good" : ["blocked","empty"].includes(s.status) ? "blocked" : s.status === "unscanned" ? "" : "good")));
+      el("span", scanLabel(s), "flag " + (observedSilent.has(s.id) ? "good" : ["blocked","empty"].includes(s.status) ? "blocked" : s.status === "unscanned" ? "" : "good")));
     row.onclick = () => { select(s); $("sounds").focus({preventScroll:true}); };
     row.ondblclick = () => play();
     return row;
@@ -157,6 +165,14 @@ async function release() {
 function playbackMode() {
   $("durationRow").hidden = $("playMode").value !== "timed";
 }
+function parseSeed(value) {
+  if (!/^(?:0x[0-9a-f]+|[0-9]+)$/i.test(value.trim())) return null;
+  const seed = Number(value.trim());
+  return Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff ? seed : null;
+}
+function seedMode() {
+  $("seedValue").readOnly = $("seedMode").value === "random";
+}
 async function play() {
   if (!selected || job) return;
   clearTake();
@@ -167,6 +183,15 @@ async function play() {
       transport(false, "Duration must be 0.1–60 s"); $("duration").focus(); return;
     }
     settings.stop = duration;
+  }
+  if ($("seedMode").value === "random") {
+    settings.seed = crypto.getRandomValues(new Uint32Array(1))[0];
+    $("seedValue").value = hex(settings.seed);
+  } else {
+    settings.seed = parseSeed($("seedValue").value);
+    if (settings.seed === null) {
+      transport(false, "Seed must be an unsigned 32-bit integer"); $("seedValue").focus(); return;
+    }
   }
   const j = {request:Date.now()+"-"+(++serial)+"-"+Math.random().toString(36).slice(2),
     settings, controller:new AbortController(), nodes:new Set(), chunks:[], frames:0, rate:0, next:0, first:0, done:false, underruns:0, releasing:false, recorded:true, releasePending:false};
@@ -242,13 +267,18 @@ function message(j, msg) {
     if (!j.rate || !j.frames || msg.frames !== j.frames) throw Error("PCM frame count mismatch");
     j.done = true; j.scheduledStop = msg.stop; j.silent = msg.silent === true;
     observed.set(j.settings.id, msg.sources);
+    const wasSilent = observedSilent.has(j.settings.id);
     if (j.silent) observedSilent.add(j.settings.id); else observedSilent.delete(j.settings.id);
     const row = $("row-" + j.settings.id);
-    if (row && j.silent) {
+    if (row) {
       const flag = row.querySelector(".flag");
-      flag.textContent = "Silent"; flag.className = "flag good";
+      const sound = byId.get(j.settings.id);
+      flag.textContent = scanLabel(sound);
+      flag.className = "flag " + (j.silent ? "good" : ["blocked","empty"].includes(sound.status) ? "blocked" : sound.status === "unscanned" ? "" : "good");
     }
-    indexSources(j.settings.id, msg.sources); inspector();
+    indexSources(j.settings.id, msg.sources);
+    if (scanSort && wasSilent !== j.silent) filter(true);
+    inspector();
     if (j.recorded) {
       take = {settings:j.settings, rate:j.rate, frames:j.frames, chunks:j.chunks};
       $("export").disabled = false;
@@ -280,11 +310,18 @@ function exportWav() {
   v.setUint32(28,rate*4,true); v.setUint16(32,4,true); v.setUint16(34,16,true); v.setUint32(40,size,true);
   const url = URL.createObjectURL(new Blob([header,...chunks],{type:"audio/wav"}));
   const link = el("a"); link.href = url;
-  link.download = hex(settings.id)+"-spec-"+settings.spec+"-echo-"+settings.echo+"-"+settings.mix+".wav";
+  link.download = hex(settings.id)+"-spec-"+settings.spec+"-echo-"+settings.echo+"-"+settings.mix+"-seed-"+hex(settings.seed)+".wav";
   link.click(); setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 $("play").onclick = play; $("stop").onclick = release;
 $("playMode").onchange = playbackMode; playbackMode();
+$("seedMode").onchange = seedMode; seedMode();
+$("sortScan").onclick = () => {
+  scanSort = scanSort === 0 ? 1 : scanSort === 1 ? -1 : 0;
+  $("sortArrow").textContent = scanSort === 1 ? "↑" : scanSort === -1 ? "↓" : "↕";
+  $("sortScan").setAttribute("aria-label", "Scan sort: " + (scanSort === 1 ? "ascending" : scanSort === -1 ? "descending" : "ID order"));
+  filter(true);
+};
 $("repeat").onclick = () => $("repeat").setAttribute("aria-pressed", String(!repeat()));
 $("export").onclick = exportWav; $("volume").oninput = volume;
 $("echo").oninput = acoustic; $("spec").onchange = acoustic;

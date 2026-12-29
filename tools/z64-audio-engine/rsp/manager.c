@@ -72,11 +72,31 @@ static int compactTrace;
 void ManagerCompactTrace(void) { compactTrace = 1; }
 static u32 randomState = 0x12345678;
 
-void ManagerSeed(u32 seed) { randomState = seed; }
+// Deterministic substitute for the console's clock/AI-buffer entropy.
+static u32 entropy;
+static u32 mix32(u32 state) {
+    state ^= state >> 16;
+    state *= 0x7feb352du;
+    state ^= state >> 15;
+    state *= 0x846ca68bu;
+    return state ^ (state >> 16);
+}
+
+void ManagerAdvanceRandom(void) {
+    entropy += 0x9e3779b9u;
+    gAudioCtx.audioRandom = mix32(entropy);
+}
+
+void ManagerSeed(u32 seed) {
+    randomState = seed;
+    entropy = seed ^ 0xa53c9e39u;
+    ManagerAdvanceRandom();
+}
 
 // Reproducible offline clock instead of osGetCount.
 u32 AudioThread_NextRandom(void) {
     randomState = (tick + 0x1234567u) * (randomState + tick / gAudioCtx.audioBufferParameters.ticksPerUpdate);
+    randomState += gAudioCtx.audioRandom;
     return randomState;
 }
 

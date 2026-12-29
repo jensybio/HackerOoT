@@ -164,7 +164,7 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
     bool lifecycle = false;
     unsigned taskFrames = 544;
     uint32_t room = 0;
-    unsigned quietTasks = 0;
+    unsigned quietTasks = 0, lowTasks = 0;
     if (sequence && test == 21) {
         uint32_t seed, stopTask;
         if (!read(seed) || !read(stopTask)) return false;
@@ -286,14 +286,18 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
             if (half) silent = false; // Include staging latency in the quiet interval.
             if (!silent && (half || (spec >= 3 && spec <= 6))) {
                 int floor = half ? 2 : 1;
-                bool atFloor = true;
+                bool atFloor = true, atLowFloor = true;
                 for (unsigned j = 0; j < size; j += 2) {
                     int16_t sample;
                     std::memcpy(&sample, ram.data() + address + j, 2);
-                    if (sample < -floor || sample > floor) { atFloor = false; break; }
+                    if (sample < -floor || sample > floor) atFloor = false;
+                    if (sample < -5 || sample > 5) { atLowFloor = false; break; }
                 }
                 quietTasks = atFloor ? quietTasks + 1 : 0;
-                endAtFloor = quietTasks >= (half ? 24u : 16u);
+                // Some full-rate crossfeed tails settle at up to five PCM
+                // counts. Require sustained low output after source end.
+                lowTasks = !half && atLowFloor ? lowTasks + 1 : 0;
+                endAtFloor = quietTasks >= (half ? 24u : 16u) || lowTasks >= 60u;
             }
             if (silent || endAtFloor) {
                 std::printf("finished,%llu\n", static_cast<unsigned long long>(total));
@@ -305,7 +309,7 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
                 length += requested;
             }
         } else {
-            quietTasks = 0;
+            quietTasks = lowTasks = 0;
         }
 #ifdef Z64_STREAM
         uint8_t block[1 + 544 * 4];

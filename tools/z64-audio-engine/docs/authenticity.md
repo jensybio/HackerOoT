@@ -19,8 +19,14 @@ original gain. Report any alignment offset separately.
 
 In thread.c the random update uses the OS counter and audio buffer contents.
 A waveform pointer can reference program memory. Record these dependencies
-before treating two runs as comparable. Test controlled repeatability and
-natural variation separately.
+before treating two runs as comparable. In 0.8.8, the native SFX path
+advances a seeded 32-bit mixer once per completed synthesis task and
+feeds that entropy into the original random-call recurrence. This
+restores original script branches that depended on audioRandom, but is
+not an emulation of the console clock or preceding AI PCM. Test controlled
+repeatability and natural variation separately. A fixed seed and identical
+stop boundary are necessary for byte comparisons between host runners.
+A full dry scan with one seed is not proof of all random branches.
 
 Also render the same event with different host block sizes and compare the
 concatenated output. This catches accidental dependence on browser buffering.

@@ -1,4 +1,4 @@
-# SFX Lab 0.2 — Sustained playback
+# SFX Lab 0.3 — Randomization
 
 A local front end for Z64 Audio Engine in Hero of Blocks. Uses the locally
 built game assets; no audio downloads, exported banks or pre-rendered WAV
@@ -24,11 +24,16 @@ Web Audio and streamed fetch support is required.
 
 - Search by name, original symbol or ID; filter by SFX bank. Arrow keys
   in the list select sounds, Space toggles playback, double-click plays.
+  Click Scan to cycle ascending, descending and original ID order.
 - Vanilla (default) follows the original sequence lifetime. Timed sends a
   stop after 0.1–60 seconds. Stop releases the source and lets the room tail
   finish; a second Stop cuts immediately. Selecting another ID cuts the
-  previous sound. Repeat starts a fresh deterministic take only after
+  previous sound. Repeat starts a fresh take only after
   automatic completion, never after manual Stop.
+- Random seed (default) chooses a new unsigned 32-bit seed for each play,
+  including Repeat. Fixed uses the displayed seed (hex or decimal); switch
+  to Fixed to reproduce a random take with the same playback settings and
+  stop boundary. Exports include the seed in their filename.
 - Select any of the 18 Audio Specs; the displayed sample rate is 22050 Hz
   for Spec 16 and 32000 Hz otherwise. Room Echo ranges from 0 to 127.
   Dry is the direct mix, Full combines direct and reverb/monitor output,
@@ -52,10 +57,11 @@ Restart SFX Lab after refreshing the scan or changing/rebuilding game assets.
 Without the scan, all SFX IDs are still available and sources appear after
 successful playback. Scan results are dry-preview observations, not proof
 of in-game authenticity. The five verified silent IDs are valid, complete previews without sources.
-Refresh any older coverage scan after upgrading to engine 0.8.6. Unexpected
+Refresh older coverage scans after upgrading to engine 0.8.8. Unexpected
 unsupported routes still report a playback error.
-The engine uses a fixed random seed. The scan status is a bounded
-dry-preview observation; it does not set the live duration.
+The scan uses the fixed default engine seed; its status and sources are
+bounded dry-preview observations, not exhaustive across random seeds.
+Scan status does not set the live duration.
 
 ## Audio architecture
 

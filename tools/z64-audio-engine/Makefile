@@ -217,3 +217,7 @@ test-playback:
 .PHONY: test-sustained
 test-sustained: playback
 	$(PYTHON) -B tests/test_sustained.py
+
+.PHONY: test-randomization
+test-randomization: playback
+	$(PYTHON) -B tests/test_randomization.py

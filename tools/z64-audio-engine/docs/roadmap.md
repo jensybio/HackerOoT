@@ -36,6 +36,9 @@ Apple Silicon. Keep changes local to this tool while exploring the port.
 | 0.8.6 | Full SFX compatibility | 1,153/1,153 centered dry routes completed on Linux: 947 natural, 201 controlled stops, five silent. Mac spot checks pending. |
 | 0.8.7 | Sustained playback | Linux: ten byte-exact live/reference comparisons, 65-second Wind Trap, timed and dynamic stop, HTTP release/cancel. Mac listening pending. |
 | SFX Lab 0.2 | Sustained transport | Vanilla/timed, release/cut, bounded WAV capture; Linux HTTP verified, browser/Mac pending. |
+| 0.8.8 | Randomization | Linux: four sword-voice sets, varied footsteps and Spark retriggers, fixed-seed PCM parity, 1,153/1,153 default-seed dry routes. Mac listening pending. |
+| SFX Lab 0.3 | Seed controls and Scan sort | Random/Fixed, export seed and reversible sort; browser listening pending. |
+| 0.8.9 | Gameplay presets | Investigate representative durations and retrigger cadence from gameplay callers; separate from engine lifecycle. |
 | 0.9 | Dialogue Editor | Preview by ID while preserving the existing raw sample fallback. |
 | 1.0 | Stable engine | Reproduce documented builds and tests on Apple Silicon and Linux x86-64. |
 

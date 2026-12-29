@@ -1,8 +1,25 @@
-# Z64 Audio Engine 0.8.7 – Sustained playback
+# Z64 Audio Engine 0.8.8 – Randomization
 
 A host-side audio research project for Hero of Blocks. Centered SFX
 previews now start with a message SFX ID and pass through the game's
 request queue, channel selection, Sequence 0 and recompiled audio processor.
+
+## Seeded randomization
+
+Sequence 0 now receives deterministic task-boundary entropy in addition to
+the original random-call recurrence. Sample choice, pitch and retrigger
+timing can vary as dictated by the original scripts. The default engine
+seed remains `0x12345678`; SFX Lab 0.3 chooses a fresh seed per play unless
+Fixed is selected. The seed models entropy, not the console's exact clock
+and preceding audio buffer.
+
+```sh
+make -C tools/z64-audio-engine test-randomization
+make -C tools/z64-audio-engine scan-sfx
+```
+
+The catalog scan observes one default seed, not all possible routes.
+The SFX Lab displays the seed used and includes it in WAV filenames.
 
 ## Stream SFX without a WAV
 
@@ -26,7 +43,7 @@ python3 -B tools/z64-audio-engine/scripts/playback.py --id 0x6880 --spec "Fever 
 Use -ar 22050 for spec 16. The CLI writes raw stereo PCM to stdout and
 diagnostics to stderr. Browser playback is available in [SFX Lab](../sfx-lab/README.md).
 The live API (live=True) follows native sequence lifetime, without a four-second fallback.
-SFX Lab 0.2 uses it by default. See [API, timing and limitations](docs/playback.md).
+SFX Lab uses it by default. See [API, timing and limitations](docs/playback.md).
 
 ## Compare 32 kHz and 22.05 kHz SFX
 

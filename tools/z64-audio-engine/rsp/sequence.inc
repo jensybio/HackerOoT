@@ -339,5 +339,11 @@ int SequenceUpdate(u8* bytes, unsigned* active) {
     }
     int size = serialize(bytes, commands, tail, *active, 0);
     if (!size) printf("unsupported,%s\n", invalid ? "Unmapped synthesis address" : "Command or sample bounds");
+#ifdef Z64_SEQ0
+    if (size && mode == 6) {
+        extern void ManagerAdvanceRandom(void);
+        ManagerAdvanceRandom();
+    }
+#endif
     return size;
 }

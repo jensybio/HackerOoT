@@ -1,4 +1,4 @@
-# Playback (0.8.7)
+# Playback (0.8.8)
 
 ## Local tool API
 
@@ -86,3 +86,15 @@ signal measures receipt of a nonzero block after opening a request with
 an initialized Engine. It excludes building, browser scheduling and
 device latency. The worker produces samples faster than playback, so
 first signal does not include real-time playback of leading zero blocks.
+
+## Seeded playback (0.8.8)
+
+Pass `seed` (0 through 0xffffffff, inclusive) to the stream API or
+`--seed` to the CLI. The default remains 0x12345678. The same seed,
+settings and task-aligned stop reproduce PCM across demand-driven and
+finite runners. SFX Lab supplies its own random seed per take. Asset
+discovery replays with the same seed; the bounded plan cache is keyed
+by seed. After source completion only, full-rate crossfeed specs 3–6
+can also finish after 60 consecutive tasks at or below five signed
+16-bit PCM counts; the original short quiet-floor criterion is retained.
+This bounds near-silent preview tails without modifying the reverb DSP.

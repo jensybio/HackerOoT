@@ -44,7 +44,7 @@ class LabTests(unittest.TestCase):
                 self.assertTrue(response.read())
 
     def test_requests(self):
-        for args in ({"spec": 18}, {"echo": 128}, {"id": 0}, {"mix": "other"}):
+        for args in ({"spec": 18}, {"echo": 128}, {"id": 0}, {"mix": "other"}, {"seed": -1}, {"seed": 4294967296}):
             with self.assertRaises(HTTPError) as err:
                 self.post(**args)
             self.assertEqual(err.exception.code, 400)
@@ -101,6 +101,21 @@ class LabTests(unittest.TestCase):
                     self.assertEqual(bool(any(pcm)), not silent)
                     self.assertEqual(end["sources"], [] if silent else ["SampleBank_0_SAMPLE_0_326_Off"])
         print("[PASS] Eight compatibility routes in dry and Fever Dream through HTTP")
+
+    def test_seeded_playback(self):
+        takes = []
+        for seed in (1, 5, 1):
+            settings = dict(id=0x6800, seed=seed, live=True, mix="dry")
+            with self.post(**settings) as response:
+                messages = [json.loads(line) for line in response]
+            self.assertEqual(messages[-1]["type"], "done")
+            pcm = b"".join(base64.b64decode(m["data"], validate=True)
+                           for m in messages if m["type"] == "pcm")
+            self.assertEqual(pcm, decode.little_endian(sfx_scan.playback(
+                self.reference, 0x6800, seed=seed, mix="dry")[0]))
+            takes.append(pcm)
+        self.assertEqual(takes[0], takes[2])
+        self.assertTrue(takes[0] != takes[1], "Different known variants produced identical PCM")
 
     def test_live_release(self):
         rid = "live-release-test"

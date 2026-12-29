@@ -42,3 +42,8 @@ input[type="range"]{width:100%;accent-color:var(--accent);margin:0;cursor:pointe
 @media(max-width:850px){main{grid-template-columns:minmax(0,1fr);padding:12px}.library{max-height:55vh;min-height:340px}.inspector{max-height:250px}.transport{flex-wrap:wrap;gap:10px;padding:10px}.progress{order:3;flex-basis:100%}.volume{margin-left:auto}.top{padding:14px}.controls button span{display:none}.primary{min-width:40px}}
 
 .field[hidden]{display:none}.acoustics .field select{width:auto}.acoustics input[type="number"]{width:85px;background:#202b33;border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+
+#sortScan{padding:0;text-align:left;background:transparent;border:0;border-radius:3px;font:inherit;text-transform:inherit;letter-spacing:inherit;color:inherit}
+#sortScan:hover{color:var(--text)}
+#seedValue{width:120px;min-width:0;background:#202b33;border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:12px ui-monospace,monospace}
+#seedValue[readonly]{color:var(--muted)}
