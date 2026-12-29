@@ -8,5 +8,9 @@ start = general.rindex("#define DEFINE_SFX", 0, general.index("u8 gIsLargeSfxBan
 end = general.index("};", general.index("u8 gUsedChannelsPerBank")) + 2
 freq = general.index("f32 Audio_ComputeSfxFreqScale(u8 bankId, u8 entryIdx) {")
 data = general[start:end] + "\n" + general[freq:general.index("\n}", freq)+2]
+reverb = general.index("s8 Audio_ComputeSfxReverb(u8 bankId, u8 entryIdx, u8 channelIdx) {")
+data += "\n" + general[reverb:general.index("\n}", reverb)+2]
+settings = (src / "session_config.c").read_text()
+data += "\n" + settings[settings.index("#define DEFAULT_REVERB_SETTINGS"):]
 Path("build/sfx_data.inc").write_text(data)
 Path("build/sfx_manager.inc").write_text((src / "sfx.c").read_text())

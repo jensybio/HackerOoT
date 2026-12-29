@@ -43,9 +43,9 @@ def packet(ident, slots, tasks, seed):
     return pack(ident, list(zones(int(ident in ENEMIES), slots)), tasks, seed, 120 if ident == 0x2857 else 0)
 
 
-def pack(ident, entries, tasks, seed, stop_task=0):
+def pack(ident, entries, tasks, seed, stop_task=0, room=0):
     require(len(entries) <= 12, "Too many sample zones")
-    out = bytearray(struct.pack("<5I", tasks*544, len(entries) or 1, 29, seed, stop_task))
+    out = bytearray(struct.pack("<6I", tasks*544, len(entries) or 1, 29, seed, stop_task, room))
     if not entries:
         return out + struct.pack("<II", 0, ident) + bytes(80+4+32)
     for index, inst, part, sample in entries:

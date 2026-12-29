@@ -1,8 +1,29 @@
-# Z64 Audio Engine 0.7.6 – SFX playback lifecycle
+# Z64 Audio Engine 0.8.0 – Native reverb
 
-A host-side audio research project for Hero of Blocks. Dry centered SFX
+A host-side audio research project for Hero of Blocks. Centered SFX
 previews now start with a message SFX ID and pass through the game's
 request queue, channel selection, Sequence 0 and recompiled audio processor.
+
+## Listen to Audio Spec 0
+
+```sh
+make -C tools/z64-audio-engine test-reverb
+code -n tools/z64-audio-engine/build/rendered/reverb/
+```
+
+Compare 01-hello-dry, 01-hello-full-096 and 01-hello-wet-096 at the same
+volume. The last file isolates the return. Sweep the first three effects
+from 000 to 127. Listen for the tail after Wind Trap stops at 1.5 seconds.
+
+```sh
+make -C tools/z64-audio-engine render-sfx ID=0x6880 MIX=full ECHO=96
+```
+
+Single-ID playback defaults to MIX=full ECHO=0. ECHO sets the room contribution
+(0–127). Sequence sends can remain audible at zero. MIX=dry bypasses the buses,
+and MIX=wet can yield silence for a zero send. Repeated renders of the same ID
+overwrite its WAV and CSV. Catalog scans and older demos stay dry.
+See [signal path and tests](docs/development-log/2026-12-29-reverb.md).
 
 ## Duration and stop controls
 

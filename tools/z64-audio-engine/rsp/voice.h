@@ -1,6 +1,7 @@
 #ifndef Z64_VOICE_H
 #define Z64_VOICE_H
 enum {
+    ROOM_BASE = 0x7A0000, ROOM_BYTES = (48 + 32) * 64 * 2 * 2,
     VOICE_PCM = 0x6000, VOICE_BOOK = 0x7000, VOICE_STATE = 0x8000, VOICE_LOOP = 0x9000,
     VOICE_WAVE = 0xD000, VOICE_FILTER = 0xB000, VOICE_HISTORY = 0xC000, VOICE_TAP = 0xA000, VOICE_DATA = 0x10000, VOICE_STRIDE = 0xA0000,
     VOICE_LIMIT = VOICE_STRIDE - 64, VOICE_LIST_SIZE = 4096, VOICES = 8, ASSET_SLOTS = 12, WAVE_BYTES = 8 * 512
@@ -28,7 +29,7 @@ typedef struct {
 #ifdef __cplusplus
 extern "C" {
 #endif
-void SequenceSeed(unsigned seed, unsigned stopTask);
+void SequenceSeed(unsigned seed, unsigned stopTask, unsigned room);
 int SequenceFinished(void);
 void WaveBank(unsigned char* dest);
 int SequenceAsset(const VoiceEvent* event, unsigned slot, const unsigned char zone[4]);

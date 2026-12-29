@@ -67,12 +67,12 @@ TASKS = 705
 TASK_SECONDS = 544 / 32000
 
 
-def probe(runner, ident, seed=0x12345678, stop_task=0):
+def probe(runner, ident, seed=0x12345678, stop_task=0, room=0):
     entries = []
     with tempfile.TemporaryDirectory(dir=decode.BUILD) as tmp:
         source, result = Path(tmp) / "sequence", Path(tmp) / "pcm"
         while True:
-            source.write_bytes(layered.pack(ident, entries, TASKS, seed, 0x80000000 | stop_task))
+            source.write_bytes(layered.pack(ident, entries, TASKS, seed, 0x80000000 | stop_task, room))
             proc = run_task.execute(*runner, source, result, stdout=-1, stderr=-1, timeout=60)
             lines = proc.stdout.decode().splitlines()
             if proc.returncode != 42:
@@ -91,7 +91,7 @@ def probe(runner, ident, seed=0x12345678, stop_task=0):
     finished = f"finished,{len(pcm)//4}" in lines
     stopped = stop_task > 0 and f"stop,{stop_task}" in lines
     require(len(pcm) % (544*4) == 0 and (finished or len(pcm) == TASKS*544*4), "Incomplete PCM")
-    if not any(pcm):
+    if not any(pcm) and room >> 8 != 2:
         if ident in (0x38FE, 0x6840, 0x6841, 0x6842) and not any(
                 line.startswith("source,") for line in lines):
             raise ValueError("Empty channel")
@@ -99,29 +99,35 @@ def probe(runner, ident, seed=0x12345678, stop_task=0):
     labels = {(i, part): s["sample"] for i, _, part, s in entries}
     for wave in range(8):
         labels[128 + wave, 1] = f"wave-{wave}"
+    sends = {}
     rows = []
     for line in lines:
+        if line.startswith("send,"):
+            t, v, bus, level = map(int, line.split(",")[1:])
+            sends[t, v] = (bus, level)
         if line.startswith("source,"):
             tick, slot, inst, split, part, gain = map(int, line.split(",")[1:])
-            rows.append((tick, slot, inst, part, gain, labels[inst, part]))
+            rows.append((tick, slot, inst, part, gain, labels[inst, part], *sends.get((tick, slot), ("", ""))))
     require(rows, "No sources")
     return pcm, rows, finished, stopped
 
 
-def playback(runner, ident, seed=0x12345678, stop=None):
+def playback(runner, ident, seed=0x12345678, stop=None, mix="dry", echo=0):
+    require(mix in ("dry", "full", "wet") and 0 <= echo <= 127, "Expected dry/full/wet and echo 0..127")
+    room = 0 if mix == "dry" else (256 if mix == "full" else 512) + echo
     if stop is not None:
         require(0.1 <= stop <= 9, "STOP must be 0.1 to 9 seconds from preview start")
     task = 0 if stop is None else round(stop / TASK_SECONDS)
-    pcm, rows, finished, stopped = probe(runner, ident, seed, task)
-    sources = {r[-1] for r in rows}
+    pcm, rows, finished, stopped = probe(runner, ident, seed, task, room)
+    sources = {r[5] for r in rows}
     if not finished and stop is None:
         # Keep late source links from the observation pass, even for shorter previews.
         task = round(4 / TASK_SECONDS)
         reference = pcm
-        pcm, rows, finished, stopped = probe(runner, ident, seed, task)
+        pcm, rows, finished, stopped = probe(runner, ident, seed, task, room)
         prefix = (task - 1) * 544 * 4
         require(stopped and pcm[:prefix] == reference[:prefix], "Stop replay diverged")
-        sources.update(r[-1] for r in rows)
+        sources.update(r[5] for r in rows)
     require(finished, "Release exceeded preview limit")
     last = (len(pcm.rstrip(bytes(1))) + 3) // 4
     return pcm, rows, sorted(sources), last / 32000, timeline.frame(3 * task - 1) / 32000 if stopped else 0
@@ -143,16 +149,16 @@ DEMOS = {
 }
 
 
-def render(runner, ident, name, seed=0x12345678, stop=None):
-    pcm, rows, sources, last, when = playback(runner, ident, seed, stop)
+def render(runner, ident, name, seed=0x12345678, stop=None, mix="dry", echo=0):
+    pcm, rows, sources, last, when = playback(runner, ident, seed, stop, mix, echo)
     action = f"stop at {when:.3f}s" if when else "natural"
     print(f"{ident:#06x} {action}, last sound {last:.3f}s")
     timeline.save(name, pcm)
     with (timeline.OUTPUT / (name + ".csv")).open("w", newline="") as out:
         writer = csv.writer(out)
-        writer.writerow(["step", "voice", "source_id", "zone", "gain", "sample", "id", "font"])
+        writer.writerow(["step", "voice", "source_id", "zone", "gain", "sample", "bus", "send", "id", "font"])
         writer.writerows((*row, f"0x{ident:04X}", int(ident >> 12 == 3)) for row in rows)
-    return {row[-1] for row in rows}
+    return {row[5] for row in rows}
 
 
 def demos(runner):

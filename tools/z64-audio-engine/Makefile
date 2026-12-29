@@ -157,7 +157,7 @@ test-sequence-zero: $(BUILD)/manager.o $(BUILD)/params.o $(BUILD)/native_effects
 	$(PYTHON) -B scripts/sequence_zero.py
 
 GAME_SRC ?= $(ROOT)/src/audio/game
-$(BUILD)/manager.o: rsp/manager.c scripts/native_sfx.py $(GAME_SRC)/sfx.c $(GAME_SRC)/general.c Makefile | $(BUILD)
+$(BUILD)/manager.o: rsp/manager.c scripts/native_sfx.py $(GAME_SRC)/sfx.c $(GAME_SRC)/general.c $(GAME_SRC)/session_config.c Makefile | $(BUILD)
 	$(PYTHON) -B scripts/native_sfx.py $(GAME_SRC)
 	$(CC) $(NATIVE_FLAGS) -I$(BUILD) -MMD -MP -c $< -o $@
 
@@ -169,7 +169,7 @@ $(BUILD)/params.o: $(GAME_SRC)/sfx_params.c Makefile | $(BUILD)
 ID ?= 0x6880
 .PHONY: test-layered
 test-layered test-sfx render-sfx: $(BUILD)/native_effects.o $(BUILD)/seq0_voice.o $(BUILD)/native_data.o $(BUILD)/task.o $(BUILD)/manager.o $(BUILD)/params.o
-	$(PYTHON) -B scripts/sfx.py $(if $(filter test-layered,$@),--layered,$(if $(filter test-sfx,$@),--test,--id "$(ID)" $(if $(STOP),--stop "$(STOP)") $(if $(SEED),--seed "$(SEED)")))
+	$(PYTHON) -B scripts/sfx.py $(if $(filter test-layered,$@),--layered,$(if $(filter test-sfx,$@),--test,--id "$(ID)" --mix "$(or $(MIX),full)" --echo "$(or $(ECHO),0)" $(if $(STOP),--stop "$(STOP)") $(if $(SEED),--seed "$(SEED)")))
 
 .PHONY: test-small-adpcm test-enemy
 test-small-adpcm: $(BUILD)/task.o
@@ -195,3 +195,7 @@ demo-synth: $(BUILD)/test_waves
 
 test-expansion: demo-synth $(BUILD)/native_effects.o $(BUILD)/seq0_voice.o $(BUILD)/native_data.o $(BUILD)/task.o $(BUILD)/manager.o $(BUILD)/params.o
 	$(PYTHON) -B scripts/expansion.py
+
+.PHONY: test-reverb
+test-reverb: $(BUILD)/native_effects.o $(BUILD)/seq0_voice.o $(BUILD)/native_data.o $(BUILD)/task.o $(BUILD)/manager.o $(BUILD)/params.o
+	$(PYTHON) -B scripts/reverb.py

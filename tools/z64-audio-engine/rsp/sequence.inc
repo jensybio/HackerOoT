@@ -106,10 +106,13 @@ int SequenceFinished(void) {
 #endif
 }
 
-void SequenceSeed(unsigned seed, unsigned stopTask) {
+void SequenceSeed(unsigned seed, unsigned stopTask, unsigned room) {
 #ifdef Z64_SEQ0
     extern void ManagerSeed(u32);
     extern void ManagerStopAt(unsigned);
+    extern void ManagerRoom(unsigned echo, s16* rings);
+    roomMode = room >> 8;
+    if (roomMode) ManagerRoom(room & 127, roomRings);
     ManagerSeed(seed);
     ManagerStopAt(stopTask);
 #endif
@@ -232,6 +235,8 @@ int SequenceUpdate(u8* bytes, unsigned* active) {
                     } else instrument = 256 + j;
                 }
             }
+            if (roomMode) printf("send,%u,%u,%u,%u\n", step - 3 + i / VOICES, i % VOICES,
+                                 (unsigned)n->bitField1.reverbIndex, (unsigned)n->reverbVol);
             printf("source,%u,%u,%u,%u,%u,%u\n", step - 3 + i / VOICES, i % VOICES, instrument,
                    (unsigned)n->bitField1.hasTwoParts, zone, (unsigned)n->gain);
         }

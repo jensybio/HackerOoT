@@ -22,7 +22,37 @@ u8 gSfxBankSizes[] = {
     ARRAY_COUNT(D_8016C2E0), ARRAY_COUNT(D_8016C6A0), ARRAY_COUNT(D_8016C820), ARRAY_COUNT(D_8016C8B0)
 };
 static u8 sAudioBaseFilter2, sAudioExtraFilter2;
+static s8 sAudioEnvReverb, sAudioCodeReverb, sSpecReverb;
+static int roomEnabled;
 #include "sfx_data.inc"
+
+// Audio spec 0, centered stereo. No positional or gameplay overrides.
+void ManagerRoom(unsigned echo, s16* rings) {
+    AudioSpec* spec = &gAudioSpecs[0];
+    if (spec->numReverbs != 2 || echo > 127) abort();
+    roomEnabled = 1;
+    sAudioEnvReverb = echo;
+    gAudioCtx.numSynthesisReverbs = 2;
+    for (unsigned i = 0; i < 2; i++) {
+        ReverbSettings* cfg = &spec->reverbSettings[i];
+        SynthesisReverb* bus = &gAudioCtx.synthesisReverbs[i];
+        if (cfg->downsampleRate != 1 || cfg->windowSize != (i ? 32 : 48) ||
+            cfg->unk_6 || cfg->unk_10 != -1 || cfg->leakLtr || cfg->leakRtl ||
+            cfg->lowPassFilterCutoffLeft || cfg->lowPassFilterCutoffRight) abort();
+        bus->windowSize = bus->bufSizePerChan = cfg->windowSize * 64;
+        bus->downsampleRate = 1;
+        bus->decayRatio = cfg->decayRatio;
+        bus->volume = cfg->volume;
+        bus->unk_05 = cfg->unk_10;
+        bus->unk_08 = cfg->unk_12;
+        bus->useReverb = 8;
+        bus->leftRingBuf = rings;
+        bus->rightRingBuf = rings + bus->windowSize;
+        rings += 2 * bus->windowSize;
+        bus->framesToIgnore = 2;
+        bus->resampleFlags = 1;
+    }
+}
 
 static unsigned tick;
 static u32 randomState = 0x12345678;
@@ -53,6 +83,8 @@ void Audio_SetSfxProperties(u8 bank, u8 index, u8 channel) {
     SfxBankEntry* entry = &gSfxBanks[bank][index];
     SequenceChannel* c = gAudioCtx.seqPlayers[SEQ_PLAYER_SFX].channels[channel];
     if (entry->posX != &gSfxDefaultPos.x || entry->dist != 0) abort();
+    if (roomEnabled && bank != BANK_SYSTEM)
+        c->targetReverbVol = Audio_ComputeSfxReverb(bank, index, channel);
     c->freqScale = Audio_ComputeSfxFreqScale(bank, index) * *entry->freqScale;
     c->changes.s.freqScale = true;
     AUDIOCMD_CHANNEL_SET_IO(SEQ_PLAYER_SFX, channel, 2, (s8)(127 * *entry->vol));

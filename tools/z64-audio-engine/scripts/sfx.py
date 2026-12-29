@@ -71,6 +71,8 @@ def main():
     choice.add_argument("--layered", action="store_true")
     parser.add_argument("--stop", type=float, help="Stop at 0.1–9 seconds from preview start")
     parser.add_argument("--seed", type=lambda s: int(s, 0), default=0x12345678)
+    parser.add_argument("--mix", choices=("dry", "full", "wet"), default="full")
+    parser.add_argument("--echo", type=int, default=0)
     args = parser.parse_args()
     require(0 <= args.seed <= 0xffffffff, "Seed must be an unsigned 32-bit integer")
     if args.demos:
@@ -84,7 +86,7 @@ def main():
             parser.error("Expected a non-dummy catalog ID including the 0x800 flag")
         timeline.OUTPUT = decode.BUILD / "rendered" / "sfx"
         return sfx_scan.render(run_task.prepare_runner("seq0"), args.id, f"sfx-{args.id:04X}",
-                               args.seed, args.stop)
+                               args.seed, args.stop, args.mix, args.echo)
     effects = assets.load()
     runner = run_task.prepare_runner("seq0")
     timeline.OUTPUT = decode.BUILD / "rendered" / "sfx"

@@ -51,7 +51,7 @@ bool readAsset(uint8_t* ram, unsigned addr, const char* path, unsigned size) {
 }
 
 bool submit(std::vector<uint8_t>& ram, std::vector<uint8_t>& expected, unsigned commandBytes, unsigned voiceBytes = 0,
-            unsigned active = 0, bool tap = false, bool filter = false) {
+            unsigned active = 0, bool tap = false, bool filter = false, bool room = false) {
     OSTask task{};
     task.t.type = 2;
     task.t.ucode_boot = task.t.ucode = text;
@@ -63,7 +63,8 @@ bool submit(std::vector<uint8_t>& ram, std::vector<uint8_t>& expected, unsigned 
     result = RspExitReason::Invalid;
     if (!recomp::rsp::run_task(ram.data(), &task) || result != RspExitReason::Broke) return false;
     if (voiceBytes) {
-        // Only the two persistent histories and this tick’s PCM are writable.
+        if (room) std::memcpy(expected.data() + ROOM_BASE, ram.data() + ROOM_BASE, ROOM_BYTES);
+        // Persistent histories, active ring buffers and this task's PCM are writable.
         for (unsigned i = 0; i < VOICES; ++i) {
             if (!(active & (1u << i))) continue;
             unsigned addr = VOICE_STATE + 64*i;
@@ -132,12 +133,15 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
     tap &= 1;
     std::ofstream trace;
     if (tracing) trace.open(std::string(output) + ".trace", std::ios::binary);
+    static_assert(VOICE_DATA + ASSET_SLOTS * VOICE_STRIDE <= ROOM_BASE && ROOM_BASE + ROOM_BYTES <= ramSize);
     bool lifecycle = false;
+    uint32_t room = 0;
     if (sequence && test == 21) {
         uint32_t seed, stopTask;
         if (!read(seed) || !read(stopTask)) return false;
         lifecycle = (stopTask & 0x80000000u) != 0;
-        SequenceSeed(seed, stopTask & 0x7fffffffu);
+        if (!read(room) || (room && ((room >> 8) < 1 || (room >> 8) > 2 || (room & 255) > 127))) return false;
+        SequenceSeed(seed, stopTask & 0x7fffffffu, room);
     }
     VoiceEvent event{};
     if (!read(event) || (sequence && event.start != 0)) return false;
@@ -208,7 +212,7 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
         put(ram.data(), list, bytes, count);
         put(expected.data(), list, bytes, count);
         std::memset(dmem, 0, 4096);
-        if (!submit(ram, expected, count, frames * 4, active, tap, sequence && test >= 15)) return false;
+        if (!submit(ram, expected, count, frames * 4, active, tap, sequence && test >= 15, room != 0)) return false;
         unsigned n = length && total + frames > length ? length - total : frames;
         unsigned address = tap ? VOICE_TAP : VOICE_PCM;
         unsigned size = tap ? n * 5 / 4 : n * 4;
@@ -218,6 +222,10 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
         if (lifecycle && !active && SequenceFinished()) {
             bool silent = true;
             for (unsigned j = 0; j < size; ++j) silent &= ram[address + j] == 0;
+            // A quiet task can be a gap between reflections.
+            if (room) {
+                for (unsigned j = 0; j < ROOM_BYTES; ++j) silent &= ram[ROOM_BASE + j] == 0;
+            }
             if (silent) {
                 std::printf("finished,%u\n", total);
                 length = total;

@@ -27,6 +27,8 @@ static int invalid;
 static EnvelopePoint attack[] = { { 60, 32000 }, { ADSR_HANG, 0 } };
 
 #ifdef Z64_SEQ0
+static _Alignas(16) s16 roomRings[ROOM_BYTES / 2];
+static unsigned roomMode;
 static const void* identityFilters[16];
 static unsigned filterCount;
 
@@ -39,6 +41,8 @@ static unsigned waveIndex(const void* ptr) {
 #endif
 static u32 VoiceAddress(const void* ptr) {
 #ifdef Z64_SEQ0
+    __UINTPTR_TYPE__ offset = (__UINTPTR_TYPE__)ptr - (__UINTPTR_TYPE__)roomRings;
+    if (roomMode && offset < ROOM_BYTES) return ROOM_BASE + offset;
     unsigned wave = waveIndex(ptr);
     if (wave < 32) return VOICE_WAVE + wave*128;
     for (unsigned i = 0; i < filterCount; ++i)
@@ -283,6 +287,19 @@ static int serialize(u8* bytes, Acmd* commands, Acmd* tail, unsigned active, int
     unsigned count = 0;
     for (Acmd* p = commands; p < tail; p++) {
         unsigned op = p->words.w0 >> 24;
+#ifdef Z64_SEQ0
+        if (roomMode && (op == A_LOADBUFF || op == A_SAVEBUFF) && p->words.w1 >= ROOM_BASE) {
+            unsigned off = p->words.w1 - ROOM_BASE;
+            unsigned bytesLeft = off < 12288 ? 6144 - off % 6144 : 4096 - (off - 12288) % 4096;
+            if (off >= ROOM_BYTES || ((p->words.w0 >> 16) & 255) * 16 > bytesLeft) return 0;
+        } else if (roomMode == 2 && op == A_ENVMIXER) {
+            // Wet audition only. Send the direct pair to unused scratch after resampling.
+            // Keep the original wet destinations, mixer ramps and feedback untouched.
+            if (p->words.w1 != sEnvMixerDefaultDmemDests ||
+                ((p->words.w0 >> 16) & 255) != DMEM_TEMP >> 4) return 0;
+            p->words.w1 = AUDIO_MK_CMD(0x58, 0x72, DMEM_WET_LEFT_CH >> 4, DMEM_WET_RIGHT_CH >> 4);
+        } else
+#endif
         if (op == A_LOADBUFF && !(p->words.w1 >= VOICE_WAVE && p->words.w1 < VOICE_WAVE + WAVE_BYTES &&
                                   ((p->words.w0 >> 16) & 255) == 8)) {
             unsigned off = p->words.w1 - VOICE_DATA, i = off / VOICE_STRIDE;
