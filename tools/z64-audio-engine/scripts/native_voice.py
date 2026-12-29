@@ -49,6 +49,15 @@ p = p.replace("(__UINTPTR_TYPE__)gAudioCtx.soundFontList[fontId].soundEffects < 
               "gAudioCtx.soundFontList[fontId].soundEffects == NULL")
 p = p.replace("(__UINTPTR_TYPE__)gAudioCtx.soundFontList[fontId].drums < AUDIO_RELOCATED_ADDRESS_START",
               "gAudioCtx.soundFontList[fontId].drums == NULL")
+# Observe the original two-part saturation branch without changing its math.
+limit = "if (resamplingRateInput > 3.99996f) {"
+if p.count(limit) != 1:
+    raise ValueError("Check original resampling ceiling")
+p = p.replace(limit, limit + """
+#ifdef Z64_SEQ0
+            extern int printf(const char*, ...);
+            printf("clamp,%.8f\\n", (double)resamplingRateInput);
+#endif""")
 (dest / "playback.inc").write_text(p)
 
 

@@ -7,6 +7,7 @@ extern void abort(void);
 static SequenceChannel channels[SEQ_NUM_CHANNELS];
 static unsigned playerIndex;
 static unsigned channelCount, bufferCount, step, budget;
+static unsigned sequenceRate = 32000, sequenceTicks = 3;
 static NoteSubEu snapshots[3 * VOICES];
 static float decayTable[256];
 static SoundFont font;
@@ -19,7 +20,7 @@ static u8 program[192];
 #endif
 
 void SequenceStep(unsigned sub) {
-    if (sub != 2 - step % 3) abort();
+    if (sub != sequenceTicks - 1 - step % sequenceTicks) abort();
     step++;
     budget = 64;
 #ifdef Z64_SEQ0
@@ -147,6 +148,7 @@ void SequenceSeed(unsigned seed, unsigned stopTask, unsigned room) {
     extern void ManagerSeed(u32);
     extern void ManagerStopAt(unsigned);
     extern void ManagerRoom(unsigned id, unsigned echo, s16* rings, s16* history);
+    sequenceRate = gAudioSpecs[room >> 10].samplingFrequency;
     roomMode = (room >> 8) & 3;
     if (roomMode) ManagerRoom(room >> 10, room & 127, roomRings, roomHistory);
     SynthesisReverb* bus = &gAudioCtx.synthesisReverbs[1];
@@ -220,13 +222,19 @@ int SequenceStart(const VoiceEvent* e, unsigned test, const short* alternate) {
     gAudioCtx.numNotes = VOICES;
     gAudioCtx.noteSubsEu = snapshots;
     gAudioCtx.soundOutputMode = SOUND_OUTPUT_STEREO;
+    // Match AudioHeap_Init for NTSC, using the nominal AI buffer length.
+    unsigned frames = (sequenceRate / REFRESH_RATE_NTSC + 15) & ~15u;
+    sequenceTicks = (frames + 16) / 208 + 1;
+    unsigned chunk = (frames / sequenceTicks) & ~7u;
+    if (frames > ARRAY_COUNT(pcm) / 2 || sequenceTicks > ARRAY_COUNT(snapshots) / VOICES) return -1;
     gAudioCtx.audioBufferParameters = (AudioBufferParameters){
-        .ticksPerUpdate = 3, .ticksPerUpdateInv = 1.0f / 3, .ticksPerUpdateScaled = 0.75f,
-        .ticksPerUpdateInvScaled = 1.0f / 768, .numSequencePlayers = playerIndex + 1, .resampleRate = 1,
-        .samplesPerTick = 176, .samplesPerTickMin = 168, .samplesPerTickMax = 184,
-        .samplesPerFrameTarget = 544, .samplingFrequency = 32000
+        .ticksPerUpdate = sequenceTicks, .ticksPerUpdateInv = 1.0f / sequenceTicks,
+        .ticksPerUpdateScaled = sequenceTicks / 4.0f, .ticksPerUpdateInvScaled = (1.0f / 256) / sequenceTicks,
+        .numSequencePlayers = playerIndex + 1, .resampleRate = 32000.0f / sequenceRate,
+        .samplesPerTick = chunk, .samplesPerTickMin = chunk - 8, .samplesPerTickMax = chunk + 8,
+        .samplesPerFrameTarget = frames, .samplingFrequency = sequenceRate
     };
-    gAudioCtx.maxTempo = (s16)(180000.0f / (1000 * REFRESH_RATE_DEVIATION_NTSC / REFRESH_RATE_NTSC));
+    gAudioCtx.maxTempo = (s16)(sequenceTicks * 60000.0f / (1000 * REFRESH_RATE_DEVIATION_NTSC / REFRESH_RATE_NTSC));
     for (unsigned i = 0; i < 256; ++i) decayTable[i] = decayStep(i);
     gAudioCtx.adsrDecayTable = decayTable;
     Audio_NoteInitAll();
@@ -247,13 +255,13 @@ int SequenceStart(const VoiceEvent* e, unsigned test, const short* alternate) {
 int SequenceUpdate(u8* bytes, unsigned* active) {
     Acmd commands[VOICE_LIST_SIZE / 8 * 3];
     s32 count;
-    Acmd* tail = AudioSynth_Update(commands, &count, pcm, 544);
+    Acmd* tail = AudioSynth_Update(commands, &count, pcm, gAudioCtx.audioBufferParameters.samplesPerFrameTarget);
     if (gAudioCtx.audioErrorFlags || count != tail - commands) {
         printf("unsupported,Audio error %u or command count mismatch\n", (unsigned)gAudioCtx.audioErrorFlags);
         return 0;
     }
     *active = 0;
-    for (unsigned i = 0; i < ARRAY_COUNT(snapshots); ++i) {
+    for (unsigned i = 0; i < sequenceTicks * VOICES; ++i) {
         NoteSubEu* n = &snapshots[i];
         if (!n->bitField0.enabled) continue;
         *active |= 1u << (i % VOICES);
@@ -283,13 +291,13 @@ int SequenceUpdate(u8* bytes, unsigned* active) {
                     } else instrument = 256 + j;
                 }
             }
-            if (roomMode) printf("send,%u,%u,%u,%u\n", step - 3 + i / VOICES, i % VOICES,
+            if (roomMode) printf("send,%u,%u,%u,%u\n", step - sequenceTicks + i / VOICES, i % VOICES,
                                  (unsigned)n->bitField1.reverbIndex, (unsigned)n->reverbVol);
-            printf("source,%u,%u,%u,%u,%u,%u\n", step - 3 + i / VOICES, i % VOICES, instrument,
+            printf("source,%u,%u,%u,%u,%u,%u\n", step - sequenceTicks + i / VOICES, i % VOICES, instrument,
                    (unsigned)n->bitField1.hasTwoParts, zone, (unsigned)n->gain);
         }
 #endif
-        printf("voice,%u,%u,%u,%u,%u\n", step - 3 + i / VOICES, i % VOICES,
+        printf("voice,%u,%u,%u,%u,%u\n", step - sequenceTicks + i / VOICES, i % VOICES,
                (unsigned)n->targetVolLeft, (unsigned)n->resamplingRateFixedPoint,
                (unsigned)n->targetVolRight);
     }

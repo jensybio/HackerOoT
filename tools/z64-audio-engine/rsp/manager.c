@@ -26,11 +26,11 @@ static s8 sAudioEnvReverb, sAudioCodeReverb, sSpecReverb;
 static int roomEnabled;
 #include "sfx_data.inc"
 
-// 32 kHz specs, centered stereo. No positional or gameplay overrides.
+// NTSC specs, centered stereo. No positional or gameplay overrides.
 void ManagerRoom(unsigned id, unsigned echo, s16* rings, s16* history) {
     if (id >= ARRAY_COUNT(gAudioSpecs)) abort();
     AudioSpec* spec = &gAudioSpecs[id];
-    if (spec->samplingFrequency != 32000) abort();
+    if (spec->samplingFrequency != 32000 && spec->samplingFrequency != 22050) abort();
     if ((spec->numReverbs != 1 && spec->numReverbs != 2) || echo > 127) abort();
     roomEnabled = 1;
     sAudioEnvReverb = echo;
@@ -74,7 +74,7 @@ void ManagerSeed(u32 seed) { randomState = seed; }
 
 // Reproducible offline clock instead of osGetCount.
 u32 AudioThread_NextRandom(void) {
-    randomState = (tick + 0x1234567u) * (randomState + tick / 3);
+    randomState = (tick + 0x1234567u) * (randomState + tick / gAudioCtx.audioBufferParameters.ticksPerUpdate);
     return randomState;
 }
 
@@ -112,12 +112,13 @@ int ManagerFinished(void) { return started && !live; }
 
 void ManagerStep(unsigned step, u16 id, unsigned mode) {
     tick = step - 1;
-    if (step == 12 || (mode == 4 && step == 195)) {
+    unsigned task = step / gAudioCtx.audioBufferParameters.ticksPerUpdate;
+    if (task == 4 || (mode == 4 && task == 65)) {
         SFX_PLAY_CENTERED(id);
     }
-    if ((mode == 5 && step == 30) || (mode == 6 && live && step / 3 == stopTask)) {
+    if ((mode == 5 && task == 10) || (mode == 6 && live && task == stopTask)) {
         Audio_StopSfxById(id);
-        if (mode == 6) printf("stop,%u\n", step / 3);
+        if (mode == 6) printf("stop,%u\n", task);
     }
     Audio_ProcessSfxRequests();
     func_800F8F88();

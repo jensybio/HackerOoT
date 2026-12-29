@@ -135,7 +135,7 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
     bool sequence = tap >= 8;
     unsigned test = tap - 8;
     if (sequence) {
-        if ((test == 21 ? remaining > ASSET_SLOTS : remaining != 1) || !length || length % 544) return false;
+        if ((test == 21 ? remaining > ASSET_SLOTS : remaining != 1) || !length) return false;
         tap = 0;
     }
     bool extended = tap & 2, tracing = tap & 4;
@@ -144,6 +144,7 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
     if (tracing) trace.open(std::string(output) + ".trace", std::ios::binary);
     static_assert(VOICE_DATA + ASSET_SLOTS * VOICE_STRIDE <= ROOM_BASE && ROOM_RESAMPLE + ROOM_RESAMPLE_BYTES <= ramSize);
     bool lifecycle = false;
+    unsigned taskFrames = 544;
     uint32_t room = 0;
     unsigned quietTasks = 0;
     if (sequence && test == 21) {
@@ -152,14 +153,17 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
         lifecycle = (stopTask & 0x80000000u) != 0;
         if (!read(room)) return false;
         unsigned spec = room >> 10, mode = (room >> 8) & 3;
-        if (room && (!mode || mode > 2 || (room & 128) || spec >= 18 || spec == 16)) return false;
+        if (mode > 2 || (room & 128) || spec >= 18 || (!mode && (room & 127))) return false;
+        if (spec == 16) taskFrames = 368;
         SequenceSeed(seed, stopTask & 0x7fffffffu, room);
+        if (!mode) room = 0; // Dry still carries the spec for timing.
         if (room) {
             uint8_t coeffs[16]{};
             RoomCoefficients(coeffs);
             put(ram.data(), ROOM_FILTER, coeffs, sizeof(coeffs));
         }
     }
+    if (sequence && length % taskFrames) return false;
     VoiceEvent event{};
     if (!read(event) || (sequence && event.start != 0)) return false;
     if (sequence && test == 21) {
@@ -172,7 +176,7 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
     unsigned total = 0;
     const unsigned requested = length;
     for (unsigned tick = 0; total < 384000 || (room && total < length); ++tick) {
-        unsigned frames = sequence ? 544 : tick % 3 == 0 ? 176 : 184;
+        unsigned frames = sequence ? taskFrames : tick % 3 == 0 ? 176 : 184;
         while (remaining && event.start == tick) {
             Expression expression{};
             if (extended && !read(expression)) return false;
@@ -270,7 +274,7 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
             } else if (room && total == requested) {
                 // A finished source with a long return must not trigger the
                 // four-second stop replay used for still-running sequences.
-                length += 705 * 544;
+                length += requested;
             }
         } else {
             quietTasks = 0;

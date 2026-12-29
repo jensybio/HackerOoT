@@ -1,5 +1,6 @@
 """Reviewed instrument and synthetic routes in the pinned Sequence 0."""
 import struct
+import specs
 import tempfile
 from pathlib import Path
 
@@ -45,7 +46,7 @@ def packet(ident, slots, tasks, seed):
 
 def pack(ident, entries, tasks, seed, stop_task=0, room=0):
     require(len(entries) <= 12, "Too many sample zones")
-    out = bytearray(struct.pack("<6I", tasks*544, len(entries) or 1, 29, seed, stop_task, room))
+    out = bytearray(struct.pack("<6I", tasks * specs.timing(room >> 10)[1], len(entries) or 1, 29, seed, stop_task, room))
     if not entries:
         return out + struct.pack("<II", 0, ident) + bytes(80+4+32)
     for index, inst, part, sample in entries:
@@ -67,9 +68,9 @@ def render(runner, ident, name, seed=0x12345678):
     ops, io, sources, events = [], [], {}, []
     for line in trace.splitlines():
         kind, *args = line.split(",")
-        fields = tuple(map(int, args))
-        if kind == "stop":
+        if kind in ("stop", "clamp"):
             continue
+        fields = tuple(map(int, args))
         if kind == "source":
             t, slot, instrument, split, part, gain = fields
             sources[t, slot] = instrument, split, part, gain

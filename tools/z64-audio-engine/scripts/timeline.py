@@ -87,11 +87,11 @@ def render(runner, effects, doc, tap=False, trace=None):
     return pcm
 
 
-def save(name, pcm):
+def save(name, pcm, rate=32000):
     OUTPUT.mkdir(parents=True, exist_ok=True)
     path = OUTPUT / (name + ".wav")
     with wave.open(str(path), "wb") as out:
-        out.setparams((2, 2, 32000, 0, "NONE", ""))
+        out.setparams((2, 2, rate, 0, "NONE", ""))
         out.writeframes(decode.little_endian(pcm))
     print(path, hashlib.sha256(pcm).hexdigest(), flush=True)
 

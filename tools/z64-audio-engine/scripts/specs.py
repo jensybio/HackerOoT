@@ -6,7 +6,12 @@ TABLE = Path(__file__).resolve().parents[1] / "include" / "spec_names.inc"
 NAMES = {int(i): name for i, name in re.findall(r'^Z64_SPEC\((\d+), "([^"]+)"\)$', TABLE.read_text(), re.M)}
 if tuple(NAMES) != tuple(range(18)) or len(set(NAMES.values())) != 18:
     raise ValueError("Invalid spec name table")
-SUPPORTED = tuple(i for i in NAMES if i != 16)
+SUPPORTED = tuple(NAMES)
+
+
+def timing(spec):
+    """Nominal NTSC rate and stereo frames per task."""
+    return (22050, 368) if spec == 16 else (32000, 544)
 
 
 def resolve(value):

@@ -196,13 +196,15 @@ demo-synth: $(BUILD)/test_waves
 test-expansion: demo-synth $(BUILD)/native_effects.o $(BUILD)/seq0_voice.o $(BUILD)/native_data.o $(BUILD)/task.o $(BUILD)/manager.o $(BUILD)/params.o
 	$(PYTHON) -B scripts/expansion.py
 
-.PHONY: test-reverb test-rooms test-advanced list-specs
-test-reverb test-rooms test-advanced: $(BUILD)/native_effects.o $(BUILD)/seq0_voice.o $(BUILD)/native_data.o $(BUILD)/task.o $(BUILD)/manager.o $(BUILD)/params.o
+.PHONY: test-reverb test-rooms test-advanced test-rates list-specs
+test-reverb test-rooms test-advanced test-rates: $(BUILD)/native_effects.o $(BUILD)/seq0_voice.o $(BUILD)/native_data.o $(BUILD)/task.o $(BUILD)/manager.o $(BUILD)/params.o
 test-reverb:
 	$(PYTHON) -B scripts/reverb.py
 test-rooms:
 	$(PYTHON) -B scripts/rooms.py
 test-advanced:
 	$(PYTHON) -B scripts/advanced.py
+test-rates:
+	$(PYTHON) -B scripts/rates.py
 list-specs:
 	$(PYTHON) -B scripts/specs.py

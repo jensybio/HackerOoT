@@ -65,16 +65,16 @@ def lookup(ident, font, kind, index):
 
 
 SPECS = specs.SUPPORTED
-TASKS = 705
-TASK_SECONDS = 544 / 32000
 
 
-def probe(runner, ident, seed=0x12345678, stop_task=0, room=0):
+def probe(runner, ident, seed=0x12345678, stop_task=0, room=0, trace=None):
+    rate, frames = specs.timing(room >> 10)
+    tasks = 12 * rate // frames
     entries = []
     with tempfile.TemporaryDirectory(dir=decode.BUILD) as tmp:
         source, result = Path(tmp) / "sequence", Path(tmp) / "pcm"
         while True:
-            source.write_bytes(layered.pack(ident, entries, TASKS, seed, 0x80000000 | stop_task, room))
+            source.write_bytes(layered.pack(ident, entries, tasks, seed, 0x80000000 | stop_task, room))
             proc = run_task.execute(*runner, source, result, stdout=-1, stderr=-1, timeout=60)
             lines = proc.stdout.decode().splitlines()
             if proc.returncode != 42:
@@ -89,10 +89,12 @@ def probe(runner, ident, seed=0x12345678, stop_task=0, room=0):
                 raise ValueError(line.split(",", 1)[1])
         require(proc.returncode == 0, proc.stderr.decode().split(" at tick")[0].strip()[:90]
                 or f"Runner exit {proc.returncode}")
+        if trace is not None:
+            trace[:] = lines
         pcm = result.read_bytes()
     finished = f"finished,{len(pcm)//4}" in lines
     stopped = stop_task > 0 and f"stop,{stop_task}" in lines
-    require(len(pcm) % (544*4) == 0 and (finished or len(pcm) == TASKS*544*4), "Incomplete PCM")
+    require(len(pcm) % (frames*4) == 0 and (finished or len(pcm) == tasks*frames*4), "Incomplete PCM")
     if not any(pcm) and (room >> 8) & 3 != 2:
         if ident in (0x38FE, 0x6840, 0x6841, 0x6842) and not any(
                 line.startswith("source,") for line in lines):
@@ -114,26 +116,27 @@ def probe(runner, ident, seed=0x12345678, stop_task=0, room=0):
     return pcm, rows, finished, stopped
 
 
-def playback(runner, ident, seed=0x12345678, stop=None, mix="dry", echo=0, spec=0):
+def playback(runner, ident, seed=0x12345678, stop=None, mix="dry", echo=0, spec=0, trace=None):
     require(mix in ("dry", "full", "wet") and 0 <= echo <= 127, "Expected dry/full/wet and echo 0..127")
     require(spec in SPECS, "Unsupported reverb spec")
-    room = 0 if mix == "dry" else (spec << 10) + (256 if mix == "full" else 512) + echo
+    rate, frames = specs.timing(spec)
+    room = (spec << 10) | (0 if mix == "dry" else (256 if mix == "full" else 512) + echo)
     if stop is not None:
         require(0.1 <= stop <= 9, "STOP must be 0.1 to 9 seconds from preview start")
-    task = 0 if stop is None else round(stop / TASK_SECONDS)
-    pcm, rows, finished, stopped = probe(runner, ident, seed, task, room)
+    task = 0 if stop is None else round(stop * rate / frames)
+    pcm, rows, finished, stopped = probe(runner, ident, seed, task, room, trace)
     sources = {r[5] for r in rows}
     if not finished and stop is None:
         # Keep late source links from the observation pass, even for shorter previews.
-        task = round(4 / TASK_SECONDS)
+        task = round(4 * rate / frames)
         reference = pcm
-        pcm, rows, finished, stopped = probe(runner, ident, seed, task, room)
-        prefix = (task - 1) * 544 * 4
+        pcm, rows, finished, stopped = probe(runner, ident, seed, task, room, trace)
+        prefix = (task - 1) * frames * 4
         require(stopped and pcm[:prefix] == reference[:prefix], "Stop replay diverged")
         sources.update(r[5] for r in rows)
     require(finished, "Release exceeded preview limit")
     last = (len(pcm.rstrip(bytes(1))) + 3) // 4
-    return pcm, rows, sorted(sources), last / 32000, timeline.frame(3 * task - 1) / 32000 if stopped else 0
+    return pcm, rows, sorted(sources), last / rate, (task * frames - 184) / rate if stopped else 0
 
 
 def scan(runner, ident):
@@ -156,7 +159,7 @@ def render(runner, ident, name, seed=0x12345678, stop=None, mix="dry", echo=0, s
     pcm, rows, sources, last, when = playback(runner, ident, seed, stop, mix, echo, spec)
     action = f"stop at {when:.3f}s" if when else "natural"
     print(f"{ident:#06x} {action}, last sound {last:.3f}s")
-    timeline.save(name, pcm)
+    timeline.save(name, pcm, specs.timing(spec)[0])
     with (timeline.OUTPUT / (name + ".csv")).open("w", newline="") as out:
         writer = csv.writer(out)
         writer.writerow(["step", "voice", "source_id", "zone", "gain", "sample", "bus", "send", "id", "font"])

@@ -92,14 +92,14 @@ void* AudioLoad_DmaSampleData(u32 addr, u32 size, s32 flags, u8* index, s32 medi
 #include "playback.inc"
 #include "synthesis.inc"
 
-// Equivalent to AudioHeap_InitAdsrDecayTable for three logical NTSC ticks.
+// Equivalent to AudioHeap_InitAdsrDecayTable for the active NTSC tick count.
 static float decayStep(unsigned index) {
     static const float shortTimes[] = { 0.75f, 0.66f, 0.5f, 0.33f, 0.25f };
     if (!index) return 0;
     float scale = index >= 251 ? shortTimes[index - 251] :
                   index >= 128 ? 251 - index :
                   index >= 16 ? 4 * (143 - index) : 60 * (23 - index);
-    return (1.0f / 3) / scale;
+    return gAudioCtx.audioBufferParameters.ticksPerUpdateInv / scale;
 }
 
 static int mapSample(const VoiceEvent* e, unsigned i, int small) {

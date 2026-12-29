@@ -1,8 +1,30 @@
-# Z64 Audio Engine 0.8.2 – Advanced reverb
+# Z64 Audio Engine 0.8.3 – Variable sample rate
 
 A host-side audio research project for Hero of Blocks. Centered SFX
 previews now start with a message SFX ID and pass through the game's
 request queue, channel selection, Sequence 0 and recompiled audio processor.
+
+## Compare 32 kHz and 22.05 kHz SFX
+
+```sh
+make -C tools/z64-audio-engine test-rates
+code -n tools/z64-audio-engine/build/rendered/rates/
+```
+
+Compare the two 08-wind-trap dry files for the original resampling ceiling.
+Use 01-hello for pitch and its isolated returns for delay. Spec 0 and
+Spec 16 use the same nominal reverb windows at different sample rates.
+The suite generates 30 stereo WAVs and rates.csv (timing, peak applied
+rate, count of clamp events and largest clamped input).
+
+```sh
+make -C tools/z64-audio-engine render-sfx ID=0x2857 SPEC="Low Fidelity" MIX=dry STOP=1.5
+```
+
+Spec 16 uses native 22050 Hz synthesis for centered SFX previews, including
+dry playback. Other specs, scans and standalone timeline fixtures retain
+32000 Hz. These deterministic previews use nominal NTSC task lengths.
+See [timing and limitations](docs/development-log/2026-12-29-rates.md).
 
 ## Half-rate and single-bus listening tests
 
@@ -23,7 +45,7 @@ make -C tools/z64-audio-engine render-sfx ID=0x6880 SPEC="Fever Dream" ECHO=48
 
 Names in [spec_names.inc](include/spec_names.inc) are HoB working labels.
 Use the numeric IDs for persistent settings. Names are case insensitive and
-may change. Spec 16 is listed for reference and cannot yet be rendered.
+may change. Spec 16 uses the working name Low Fidelity.
 See [routing and checks](docs/development-log/2026-12-29-advanced.md).
 
 ## Compare room acoustics
@@ -45,7 +67,7 @@ make -C tools/z64-audio-engine render-sfx ID=0x6880 SPEC=4 ECHO=48 MIX=full
 code -n tools/z64-audio-engine/build/rendered/sfx/
 ```
 
-SPEC selects the scene's reverb model. Supported IDs are 0–15 and 17. ECHO controls the room contribution. These previews use centered
+SPEC selects the scene's reverb model. Supported IDs are 0–17. ECHO controls the room contribution. These previews use centered
 playback without gameplay overrides. No scene files are edited.
 
 An explicit SPEC adds the spec, mix and echo to each WAV and CSV name,
@@ -91,7 +113,7 @@ make -C tools/z64-audio-engine render-sfx ID=0x2857 STOP=1.5
 ```
 
 STOP is optional (0.1–9 seconds from file start). By default the renderer
-waits for natural completion. Sequences still active after 11.985 seconds
+waits for natural completion. Sequences still active after approximately 12 seconds
 are replayed with a stop near four seconds. The release can extend beyond
 the stop time. See [policy and CSV fields](docs/development-log/2026-12-28-lifecycle.md).
 

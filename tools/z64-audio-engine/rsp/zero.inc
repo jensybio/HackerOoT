@@ -98,7 +98,7 @@ static void initZero(void) {
     fonts[font].numInstruments = font ? 51 : ARRAY_COUNT(byId);
     static u16 table[] = { 2, 0x0102, 0 };
     gAudioCtx.sequenceFontTable = (u8*)table;
-    gAudioCtx.unk_2870 = 180.0f / 32000 / gAudioCtx.maxTempo;
+    gAudioCtx.unk_2870 = (float)(REFRESH_RATE_NTSC * sequenceTicks) / sequenceRate / gAudioCtx.maxTempo;
     if (mode != 6) effects[effectIndex].tunedSample = slots[0].tuned;
     fonts[font].soundEffects = effects;
     fonts[font].numSfx = font ? 41 : ARRAY_COUNT(effects);
@@ -107,7 +107,7 @@ static void initZero(void) {
 
 static void trigger(void) {
     if (mode >= 3) {
-        if (step % 3 == 0) ManagerStep(step, requestId, mode);
+        if (step % sequenceTicks == 0) ManagerStep(step, requestId, mode);
         return;
     }
     // The handler writes the filter operand at 0x5FE0 via STSEQ.
