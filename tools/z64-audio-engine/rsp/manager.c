@@ -26,9 +26,11 @@ static s8 sAudioEnvReverb, sAudioCodeReverb, sSpecReverb;
 static int roomEnabled;
 #include "sfx_data.inc"
 
-// Audio spec 0, centered stereo. No positional or gameplay overrides.
-void ManagerRoom(unsigned echo, s16* rings) {
-    AudioSpec* spec = &gAudioSpecs[0];
+// Full-rate two-bus specs, centered stereo. No positional or gameplay overrides.
+void ManagerRoom(unsigned id, unsigned echo, s16* rings, s16* history) {
+    if (id >= ARRAY_COUNT(gAudioSpecs)) abort();
+    AudioSpec* spec = &gAudioSpecs[id];
+    if (spec->samplingFrequency != 32000) abort();
     if (spec->numReverbs != 2 || echo > 127) abort();
     roomEnabled = 1;
     sAudioEnvReverb = echo;
@@ -36,9 +38,17 @@ void ManagerRoom(unsigned echo, s16* rings) {
     for (unsigned i = 0; i < 2; i++) {
         ReverbSettings* cfg = &spec->reverbSettings[i];
         SynthesisReverb* bus = &gAudioCtx.synthesisReverbs[i];
-        if (cfg->downsampleRate != 1 || cfg->windowSize != (i ? 32 : 48) ||
-            cfg->unk_6 || cfg->unk_10 != -1 || cfg->leakLtr || cfg->leakRtl ||
-            cfg->lowPassFilterCutoffLeft || cfg->lowPassFilterCutoffRight) abort();
+        if (cfg->downsampleRate != 1 || !cfg->windowSize || cfg->windowSize > (i ? 64 : 48) ||
+            cfg->unk_6 || cfg->unk_10 != -1 || cfg->unk_8) abort();
+        bus->leakLtr = cfg->leakLtr;
+        bus->leakRtl = cfg->leakRtl;
+        unsigned cutoff = cfg->lowPassFilterCutoffLeft;
+        if (cutoff >= 16 || cutoff != cfg->lowPassFilterCutoffRight || (!i && cutoff)) abort();
+        if (cutoff) {
+            bus->filterLeft = bus->filterRight = &gLowPassFilterData[8 * cutoff];
+            bus->filterLeftState = history;
+            bus->filterRightState = history + 32;
+        }
         bus->windowSize = bus->bufSizePerChan = cfg->windowSize * 64;
         bus->downsampleRate = 1;
         bus->decayRatio = cfg->decayRatio;

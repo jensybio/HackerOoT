@@ -63,6 +63,7 @@ def lookup(ident, font, kind, index):
     return [(256 + index, dict(lo=0, hi=127, points=[(-1, 0)], decay=0), 1, table[index])]
 
 
+SPECS = (0, 1, 2, 3, 4, 5, 6, 8, 10, 13, 15, 17)
 TASKS = 705
 TASK_SECONDS = 544 / 32000
 
@@ -91,7 +92,7 @@ def probe(runner, ident, seed=0x12345678, stop_task=0, room=0):
     finished = f"finished,{len(pcm)//4}" in lines
     stopped = stop_task > 0 and f"stop,{stop_task}" in lines
     require(len(pcm) % (544*4) == 0 and (finished or len(pcm) == TASKS*544*4), "Incomplete PCM")
-    if not any(pcm) and room >> 8 != 2:
+    if not any(pcm) and (room >> 8) & 3 != 2:
         if ident in (0x38FE, 0x6840, 0x6841, 0x6842) and not any(
                 line.startswith("source,") for line in lines):
             raise ValueError("Empty channel")
@@ -112,9 +113,10 @@ def probe(runner, ident, seed=0x12345678, stop_task=0, room=0):
     return pcm, rows, finished, stopped
 
 
-def playback(runner, ident, seed=0x12345678, stop=None, mix="dry", echo=0):
+def playback(runner, ident, seed=0x12345678, stop=None, mix="dry", echo=0, spec=0):
     require(mix in ("dry", "full", "wet") and 0 <= echo <= 127, "Expected dry/full/wet and echo 0..127")
-    room = 0 if mix == "dry" else (256 if mix == "full" else 512) + echo
+    require(spec in SPECS, "Unsupported reverb spec")
+    room = 0 if mix == "dry" else (spec << 10) + (256 if mix == "full" else 512) + echo
     if stop is not None:
         require(0.1 <= stop <= 9, "STOP must be 0.1 to 9 seconds from preview start")
     task = 0 if stop is None else round(stop / TASK_SECONDS)
@@ -149,8 +151,8 @@ DEMOS = {
 }
 
 
-def render(runner, ident, name, seed=0x12345678, stop=None, mix="dry", echo=0):
-    pcm, rows, sources, last, when = playback(runner, ident, seed, stop, mix, echo)
+def render(runner, ident, name, seed=0x12345678, stop=None, mix="dry", echo=0, spec=0):
+    pcm, rows, sources, last, when = playback(runner, ident, seed, stop, mix, echo, spec)
     action = f"stop at {when:.3f}s" if when else "natural"
     print(f"{ident:#06x} {action}, last sound {last:.3f}s")
     timeline.save(name, pcm)

@@ -28,6 +28,7 @@ static EnvelopePoint attack[] = { { 60, 32000 }, { ADSR_HANG, 0 } };
 
 #ifdef Z64_SEQ0
 static _Alignas(16) s16 roomRings[ROOM_BYTES / 2];
+static _Alignas(16) s16 roomHistory[64];
 static unsigned roomMode;
 static const void* identityFilters[16];
 static unsigned filterCount;
@@ -43,6 +44,12 @@ static u32 VoiceAddress(const void* ptr) {
 #ifdef Z64_SEQ0
     __UINTPTR_TYPE__ offset = (__UINTPTR_TYPE__)ptr - (__UINTPTR_TYPE__)roomRings;
     if (roomMode && offset < ROOM_BYTES) return ROOM_BASE + offset;
+    if (roomMode) {
+        SynthesisReverb* bus = &gAudioCtx.synthesisReverbs[1];
+        if (ptr && ptr == bus->filterLeft) return ROOM_FILTER;
+        if (ptr == roomHistory) return ROOM_HISTORY;
+        if (ptr == roomHistory + 32) return ROOM_HISTORY + 64;
+    }
     unsigned wave = waveIndex(ptr);
     if (wave < 32) return VOICE_WAVE + wave*128;
     for (unsigned i = 0; i < filterCount; ++i)
@@ -290,7 +297,10 @@ static int serialize(u8* bytes, Acmd* commands, Acmd* tail, unsigned active, int
 #ifdef Z64_SEQ0
         if (roomMode && (op == A_LOADBUFF || op == A_SAVEBUFF) && p->words.w1 >= ROOM_BASE) {
             unsigned off = p->words.w1 - ROOM_BASE;
-            unsigned bytesLeft = off < 12288 ? 6144 - off % 6144 : 4096 - (off - 12288) % 4096;
+            unsigned first = gAudioCtx.synthesisReverbs[0].windowSize * 2;
+            unsigned second = gAudioCtx.synthesisReverbs[1].windowSize * 2;
+            if (off >= 2 * (first + second)) return 0;
+            unsigned bytesLeft = off < 2 * first ? first - off % first : second - (off - 2 * first) % second;
             if (off >= ROOM_BYTES || ((p->words.w0 >> 16) & 255) * 16 > bytesLeft) return 0;
         } else if (roomMode == 2 && op == A_ENVMIXER) {
             // Wet audition only. Send the direct pair to unused scratch after resampling.

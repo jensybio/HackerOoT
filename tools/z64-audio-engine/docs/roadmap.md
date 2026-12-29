@@ -25,9 +25,10 @@ Apple Silicon. Keep changes local to this tool while exploring the port.
 | 0.7.4 | SFX coverage | Linux scan of 1,153 IDs produced 787 previews ending in silence, 313 with tails and 53 blocked. Reverse index verified. Mac listening pending. |
 | 0.7.5 | Expanded SFX and oscillator demos | Linux scan verified 821 quiet endings, 324 tails, five empty routes and three guarded font selectors. Mac listening pending. |
 | 0.7.6 | SFX playback lifecycle | Linux verified 944 natural endings, 201 controlled stops, five empty routes and three guarded selectors. Mac listening pending. |
-| 0.8.0 | Native reverb | Audio Spec 0, seven Linux dry/full/wet comparisons passed. Mac listening pending. |
-| 0.8.1 | Additional presets | Investigate downsampling, filtering and crossfeed for other specs. |
-| 0.8.2 | Authenticity | Compare centered playback with controlled game references and record deviations. |
+| 0.8.0 | Native reverb | Audio Spec 0, seven Linux dry/full/wet comparisons passed. Mac listening confirmed. |
+| 0.8.1 | Reverb expansion | Eight full-rate SFX models across twelve specs, with filtering and stereo crossfeed. Mac listening pending. |
+| 0.8.2 | Other configurations | Investigate downsampling, single-bus routing and the 22050 Hz spec. |
+| 0.8.3 | Authenticity | Compare centered playback with controlled game references and record deviations. |
 | 0.9 | Dialogue Editor | Preview by ID while preserving the existing raw sample fallback. |
 | 1.0 | Stable engine | Reproduce documented builds and tests on Apple Silicon and Linux x86-64. |
 

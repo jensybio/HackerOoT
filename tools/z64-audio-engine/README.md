@@ -1,8 +1,36 @@
-# Z64 Audio Engine 0.8.0 – Native reverb
+# Z64 Audio Engine 0.8.1 – Reverb expansion
 
 A host-side audio research project for Hero of Blocks. Centered SFX
 previews now start with a message SFX ID and pass through the game's
 request queue, channel selection, Sequence 0 and recompiled audio processor.
+
+## Compare room acoustics
+
+From a built NTSC 1.0 checkout:
+
+```sh
+make -C tools/z64-audio-engine test-rooms
+code -n tools/z64-audio-engine/build/rendered/rooms/
+```
+
+Compare 01-hello-spec-00-full, 06-full and 04-full at the same volume.
+All use ECHO=96. The 53 WAVs include five dry references, eight full mixes
+per sound and eight isolated returns for Hello. Silence near the end of
+some files can be very quiet feedback.
+
+```sh
+make -C tools/z64-audio-engine render-sfx ID=0x6880 SPEC=4 ECHO=48 MIX=full
+code -n tools/z64-audio-engine/build/rendered/sfx/
+```
+
+SPEC selects the scene's reverb model. Supported IDs are 0–6, 8, 10, 13,
+15 and 17. ECHO controls the room contribution. These previews use centered
+playback without gameplay overrides. No scene files are edited.
+
+An explicit SPEC adds the spec, mix and echo to each WAV and CSV name,
+e.g. sfx-6880-spec-04-full-048.wav. Changing only STOP or SEED overwrites
+the same take. Omitting SPEC keeps the original Spec 0 filenames.
+See [model mapping and tail handling](docs/development-log/2026-12-29-rooms.md).
 
 ## Listen to Audio Spec 0
 
@@ -21,7 +49,7 @@ make -C tools/z64-audio-engine render-sfx ID=0x6880 MIX=full ECHO=96
 
 Single-ID playback defaults to MIX=full ECHO=0. ECHO sets the room contribution
 (0–127). Sequence sends can remain audible at zero. MIX=dry bypasses the buses,
-and MIX=wet can yield silence for a zero send. Repeated renders of the same ID
+and MIX=wet can yield silence for a zero send. Without SPEC, repeated renders of the same ID
 overwrite its WAV and CSV. Catalog scans and older demos stay dry.
 See [signal path and tests](docs/development-log/2026-12-29-reverb.md).
 

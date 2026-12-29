@@ -106,13 +106,25 @@ int SequenceFinished(void) {
 #endif
 }
 
+void RoomCoefficients(unsigned char* bytes) {
+#ifdef Z64_SEQ0
+    s16* filter = gAudioCtx.synthesisReverbs[1].filterLeft;
+    if (filter) {
+        for (unsigned i = 0; i < 8; ++i) {
+            bytes[2*i] = (u16)filter[i] >> 8;
+            bytes[2*i+1] = (u8)filter[i];
+        }
+    }
+#endif
+}
+
 void SequenceSeed(unsigned seed, unsigned stopTask, unsigned room) {
 #ifdef Z64_SEQ0
     extern void ManagerSeed(u32);
     extern void ManagerStopAt(unsigned);
-    extern void ManagerRoom(unsigned echo, s16* rings);
-    roomMode = room >> 8;
-    if (roomMode) ManagerRoom(room & 127, roomRings);
+    extern void ManagerRoom(unsigned id, unsigned echo, s16* rings, s16* history);
+    roomMode = (room >> 8) & 3;
+    if (roomMode) ManagerRoom(room >> 10, room & 127, roomRings, roomHistory);
     ManagerSeed(seed);
     ManagerStopAt(stopTask);
 #endif

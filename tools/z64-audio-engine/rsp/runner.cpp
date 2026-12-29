@@ -63,7 +63,10 @@ bool submit(std::vector<uint8_t>& ram, std::vector<uint8_t>& expected, unsigned 
     result = RspExitReason::Invalid;
     if (!recomp::rsp::run_task(ram.data(), &task) || result != RspExitReason::Broke) return false;
     if (voiceBytes) {
-        if (room) std::memcpy(expected.data() + ROOM_BASE, ram.data() + ROOM_BASE, ROOM_BYTES);
+        if (room) {
+            std::memcpy(expected.data() + ROOM_BASE, ram.data() + ROOM_BASE, ROOM_BYTES);
+            std::memcpy(expected.data() + ROOM_HISTORY, ram.data() + ROOM_HISTORY, 128);
+        }
         // Persistent histories, active ring buffers and this task's PCM are writable.
         for (unsigned i = 0; i < VOICES; ++i) {
             if (!(active & (1u << i))) continue;
@@ -133,15 +136,24 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
     tap &= 1;
     std::ofstream trace;
     if (tracing) trace.open(std::string(output) + ".trace", std::ios::binary);
-    static_assert(VOICE_DATA + ASSET_SLOTS * VOICE_STRIDE <= ROOM_BASE && ROOM_BASE + ROOM_BYTES <= ramSize);
+    static_assert(VOICE_DATA + ASSET_SLOTS * VOICE_STRIDE <= ROOM_BASE && ROOM_FILTER + 16 <= ramSize);
     bool lifecycle = false;
     uint32_t room = 0;
+    unsigned quietTasks = 0;
     if (sequence && test == 21) {
         uint32_t seed, stopTask;
         if (!read(seed) || !read(stopTask)) return false;
         lifecycle = (stopTask & 0x80000000u) != 0;
-        if (!read(room) || (room && ((room >> 8) < 1 || (room >> 8) > 2 || (room & 255) > 127))) return false;
+        if (!read(room)) return false;
+        unsigned spec = room >> 10, mode = (room >> 8) & 3;
+        if (room && (!mode || mode > 2 || (room & 128) || spec >= 18 ||
+                     (spec > 6 && spec != 8 && spec != 10 && spec != 13 && spec != 15 && spec != 17))) return false;
         SequenceSeed(seed, stopTask & 0x7fffffffu, room);
+        if (room) {
+            uint8_t coeffs[16]{};
+            RoomCoefficients(coeffs);
+            put(ram.data(), ROOM_FILTER, coeffs, sizeof(coeffs));
+        }
     }
     VoiceEvent event{};
     if (!read(event) || (sequence && event.start != 0)) return false;
@@ -153,7 +165,8 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
     unsigned asset = 0;
     auto expected = ram;
     unsigned total = 0;
-    for (unsigned tick = 0; total < 384000; ++tick) {
+    const unsigned requested = length;
+    for (unsigned tick = 0; total < 384000 || (room && total < length); ++tick) {
         unsigned frames = sequence ? 544 : tick % 3 == 0 ? 176 : 184;
         while (remaining && event.start == tick) {
             Expression expression{};
@@ -216,9 +229,9 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
         unsigned n = length && total + frames > length ? length - total : frames;
         unsigned address = tap ? VOICE_TAP : VOICE_PCM;
         unsigned size = tap ? n * 5 / 4 : n * 4;
-        for (unsigned i = 0; i < size; ++i) out.put(char(ram[(address + i) ^ 3]));
         total += n;
         // Fixed regression fixtures retain their full requested length.
+        bool endAtFloor = false;
         if (lifecycle && !active && SequenceFinished()) {
             bool silent = true;
             for (unsigned j = 0; j < size; ++j) silent &= ram[address + j] == 0;
@@ -226,11 +239,32 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
             if (room) {
                 for (unsigned j = 0; j < ROOM_BYTES; ++j) silent &= ram[ROOM_BASE + j] == 0;
             }
-            if (silent) {
+            // Crossfeed can sustain a one-LSB limit cycle indefinitely. Observe
+            // more than two full 128 ms returns after the source has finished.
+            unsigned spec = room >> 10;
+            if (!silent && spec >= 3 && spec <= 6) {
+                bool atFloor = true;
+                for (unsigned j = 0; j < size; j += 2) {
+                    int16_t sample;
+                    std::memcpy(&sample, ram.data() + address + j, 2);
+                    if (sample < -1 || sample > 1) { atFloor = false; break; }
+                }
+                quietTasks = atFloor ? quietTasks + 1 : 0;
+                endAtFloor = quietTasks >= 16;
+            }
+            if (silent || endAtFloor) {
                 std::printf("finished,%u\n", total);
                 length = total;
+            } else if (room && total == requested) {
+                // A finished source with a long return must not trigger the
+                // four-second stop replay used for still-running sequences.
+                length += 705 * 544;
             }
+        } else {
+            quietTasks = 0;
         }
+        for (unsigned i = 0; i < size; ++i)
+            out.put(endAtFloor ? 0 : char(ram[(address + i) ^ 3]));
         if (total == length) break;
     }
     out.close();
