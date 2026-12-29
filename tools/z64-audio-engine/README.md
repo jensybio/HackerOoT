@@ -1,4 +1,4 @@
-# Z64 Audio Engine 0.8.4 – Playback foundation
+# Z64 Audio Engine 0.8.6 – Full SFX compatibility
 
 A host-side audio research project for Hero of Blocks. Centered SFX
 previews now start with a message SFX ID and pass through the game's
@@ -23,7 +23,7 @@ python3 -B tools/z64-audio-engine/scripts/playback.py --id 0x6880 --spec "Fever 
 ```
 
 Use -ar 22050 for spec 16. The CLI writes raw stereo PCM to stdout and
-diagnostics to stderr. Playback controls in the browser are a later step.
+diagnostics to stderr. Browser playback is available in [SFX Lab](../sfx-lab/README.md).
 See [API, timing and limitations](docs/playback.md).
 
 ## Compare 32 kHz and 22.05 kHz SFX
@@ -178,8 +178,10 @@ code -n tools/z64-audio-engine/build/coverage/
 The scan takes several minutes. It renders temporary PCM for the 1,153
 non-dummy IDs, retaining only coverage.csv and shared-with.csv. Filter the
 latter by sample symbol to find related IDs. The scan reports natural endings,
-controlled stops, empty routes and blocked requests. It includes timing
-and late sources from the longer observation pass.
+controlled stops, verified silent routes and any blocked requests. It includes timing
+and late sources from the longer observation pass. The 0.8.6 Linux scan
+completed all 1,153 IDs (947 natural, 201 controlled stops, five silent).
+This covers the default centered dry preview, not every possible game context.
 
 ## Enemy SFX
 

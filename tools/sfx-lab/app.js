@@ -9,10 +9,10 @@ const el = (tag, text, cls) => {
 const hex = id => "0x" + id.toString(16).toUpperCase().padStart(4, "0");
 const title = s => s.name.replace(/^NA_SE_[A-Z]+_/, "").toLowerCase()
   .replace(/_/g, " ").replace(/\b[a-z]/g, c => c.toUpperCase());
-const labels = {natural: "Natural", stop: "Timed stop", stopped: "Timed stop", blocked: "Blocked", empty: "Empty", unscanned: "Unknown"};
+const labels = {natural: "Natural", stop: "Timed stop", stopped: "Timed stop", blocked: "Blocked", empty: "Empty", silent: "Silent", unscanned: "Unknown"};
 let catalog, selected, visible = [], mix = "full", job = null, take = null;
 let context, gain, serial = 0;
-const observed = new Map(), reverse = new Map();
+const observed = new Map(), observedSilent = new Set(), reverse = new Map();
 const repeat = () => $("repeat").getAttribute("aria-pressed") === "true";
 function indexSources(id, sources) {
   for (const source of sources) {
@@ -26,9 +26,13 @@ function sourceLabel(source) {
 function inspector() {
   if (!selected) return;
   const actual = observed.get(selected.id), sources = actual || selected.sources;
-  $("sourceOrigin").textContent = actual ? "Last playback" : sources.length ? "Dry scan" : "Not inspected";
+  const silent = observedSilent.has(selected.id) || (!actual && selected.status === "silent");
+  $("sourceOrigin").textContent = actual ? "Last playback" : (sources.length || silent) ? "Dry scan" : "Not inspected";
   $("sources").replaceChildren(...(sources.length ? sources.map(s => el("div", sourceLabel(s), "source")) :
-    [el("span", "Play to inspect source components.", "muted")]));
+    [el("span", silent ? "Silent SFX · no sound sources." : "Play to inspect source components.", "muted")]));
+  if (actual) {
+    $("scanStatus").textContent = silent ? "Last playback: Silent SFX" : "Last playback: Completed";
+  }
   const matches = new Set(sources.flatMap(s => [...(reverse.get(s) || [])]));
   matches.delete(selected.id);
   $("sharedCount").textContent = matches.size + " known";
@@ -89,7 +93,7 @@ function filter(scroll = false) {
     row.setAttribute("aria-selected", String(s === selected));
     row.title = s.name;
     row.append(el("span", hex(s.id), "id"), el("span", title(s), "name"),
-      el("span", labels[s.status] || s.status, "flag " + (["blocked","empty"].includes(s.status) ? "blocked" : s.status === "unscanned" ? "" : "good")));
+      el("span", observedSilent.has(s.id) ? "Silent" : labels[s.status] || s.status, "flag " + (observedSilent.has(s.id) ? "good" : ["blocked","empty"].includes(s.status) ? "blocked" : s.status === "unscanned" ? "" : "good")));
     row.onclick = () => { select(s); $("sounds").focus({preventScroll:true}); };
     row.ondblclick = () => play();
     return row;
@@ -193,8 +197,14 @@ function message(j, msg) {
     j.chunks.push(bytes); j.frames += frames;
   } else if (msg.type === "done") {
     if (!j.rate || !j.frames || msg.frames !== j.frames) throw Error("PCM frame count mismatch");
-    j.done = true; j.scheduledStop = msg.stop;
+    j.done = true; j.scheduledStop = msg.stop; j.silent = msg.silent === true;
     observed.set(j.settings.id, msg.sources);
+    if (j.silent) observedSilent.add(j.settings.id); else observedSilent.delete(j.settings.id);
+    const row = $("row-" + j.settings.id);
+    if (row && j.silent) {
+      const flag = row.querySelector(".flag");
+      flag.textContent = "Silent"; flag.className = "flag good";
+    }
     indexSources(j.settings.id, msg.sources); inspector();
     take = {settings:j.settings, rate:j.rate, frames:j.frames, chunks:j.chunks};
     $("export").disabled = false;
@@ -207,7 +217,7 @@ function tick(j) {
   $("clock").textContent = elapsed.toFixed(2) + " s" + (j.done ? " / " + (j.frames/j.rate).toFixed(2) + " s" : "");
   $("progressBar").style.width = (j.done ? Math.min(100,elapsed*j.rate/j.frames*100) : 0) + "%";
   if (j.done && context.currentTime >= j.next && !j.nodes.size) {
-    job = null; transport(false, j.underruns ? "Finished · "+j.underruns+" stream gaps" : j.scheduledStop !== null ? "Finished · timed stop" : "Finished");
+    job = null; transport(false, j.underruns ? "Finished · "+j.underruns+" stream gaps" : j.silent ? "Finished · Silent SFX" : j.scheduledStop !== null ? "Finished · timed stop" : "Finished");
     $("clock").textContent = (j.frames/j.rate).toFixed(2) + " s";
     $("progressBar").style.width = "100%";
     if (repeat()) play();

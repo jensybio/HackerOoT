@@ -19,6 +19,19 @@ static Instrument* instruments[54];
 static u8 program[192];
 #endif
 
+// Only the digest-reviewed channel fallthrough may consult the legacy
+// offset-table byte, derived from the actual local SequenceFontTable.
+int SequenceLegacyFontSelector(unsigned selector, unsigned count, SeqScriptState* state) {
+#ifdef Z64_SEQ0
+    if (mode == 6 && selector == 126 && count == 2 &&
+        (requestId == 0x3914 || requestId == 0x3919 || requestId == 0x393B) &&
+        state->pc == program + 0x482B) {
+        return legacyFont126;
+    }
+#endif
+    return -1;
+}
+
 void SequenceStep(unsigned sub) {
     if (sub != sequenceTicks - 1 - step % sequenceTicks) abort();
     step++;

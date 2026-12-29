@@ -46,7 +46,9 @@ make -C tools/z64-audio-engine scan-sfx
 Restart SFX Lab after refreshing the scan or changing/rebuilding game assets.
 Without the scan, all SFX IDs are still available and sources appear after
 successful playback. Scan results are dry-preview observations, not proof
-of in-game authenticity. Empty or blocked IDs may report a playback error.
+of in-game authenticity. The five verified silent IDs are valid, complete previews without sources.
+Refresh any older coverage scan after upgrading to engine 0.8.6. Unexpected
+unsupported routes still report a playback error.
 The engine uses a fixed random seed and a controlled stop for sustained
 sounds when needed.
 
@@ -77,6 +79,8 @@ origin rejection and six byte-identical reference comparisons (including
 Fever Dream, low sample rate, silent wet, synthetic Cursor, layered Dead
 Hand and sustained Wind Trap). First PCM arrived in 47–204 ms after
 request for those tests; excludes the browser cushion and audio device.
+Engine 0.8.6 also passed all eight formerly blocked/empty routes in
+dry and Fever Dream full mix (16 byte-identical HTTP comparisons).
 The JavaScript syntax check passed. Actual browser scheduling, listening
 and download verification on Apple Silicon remain pending; Chromium was
 not installed in the test environment.

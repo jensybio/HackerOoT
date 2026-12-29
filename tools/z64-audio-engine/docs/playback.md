@@ -26,7 +26,9 @@ the consumer queue separately. Always leave the context on the consuming
 thread. A scheduled stop (stop=1.5 in seconds) lets the release play out.
 After successful exhaustion, stream.sources names observed samples and
 synthetic waveforms, and stream.scheduled_stop reports the actual stop time
-(or None). Handle ValueError or OS errors even after delivery starts. Reject stale
+(or None). Since 0.8.6, stream.silent distinguishes the five verified
+source-less routes from a normal sound whose wet output happens to be silent.
+Handle ValueError or OS errors even after delivery starts. Reject stale
 blocks in the UI when selecting another sound.
 
 ## Worker and asset lifetime

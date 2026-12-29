@@ -32,7 +32,11 @@ def library(engine):
     sounds = []
     for ident, name in engine.catalog.items():
         row = rows.get(ident, {})
-        if row.get("name") != name:
+        if row.get("name") != name or (row.get("status") in ("empty", "blocked") and
+                                      ident in (playback.sfx_scan.EMPTY_CHANNEL_IDS |
+                                                playback.sfx_scan.FORMERLY_BLOCKED_IDS | {0x687C})):
+            # An older compatibility scan is not evidence that these known
+            # routes are still blocked. Refresh the scan or inspect playback.
             row = {}
         sounds.append({"id": ident, "name": name, "bank": BANKS[ident >> 12],
                        "font": int(ident >> 12 == 3), "status": row.get("status", "unscanned"),
@@ -141,7 +145,7 @@ class Handler(BaseHTTPRequestHandler):
                         self.send_pcm(batch)
                     if not stream.cancelled:
                         self.send_line({"type": "done", "frames": total // 4, "sources": stream.sources,
-                                        "stop": stream.scheduled_stop})
+                                        "stop": stream.scheduled_stop, "silent": stream.silent})
                     else:
                         self.send_line({"type": "cancelled"})
             except (BrokenPipeError, ConnectionResetError):

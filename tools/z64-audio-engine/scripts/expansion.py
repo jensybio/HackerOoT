@@ -32,12 +32,13 @@ def suite(runner):
         if ident == 0x28E5:
             require(int(rows[0]["step"]) >= 360, "Expected delayed entry")
         print(f"[PASS] {ident:#06x} {label}")
-    for ident in (0x3914, 0x3919, 0x393B):
-        require(sfx_scan.scan(runner, ident)[:2] == ("blocked", "Invalid font selector 126"),
-                "Expected out-of-range font selector")
-    for ident in (0x38FE, 0x6840, 0x6841, 0x6842, 0x687C):
-        require(sfx_scan.scan(runner, ident)[0] == "empty", "Expected empty route")
-    print("[PASS] Three guarded selectors and five empty routes")
+    for ident in sorted(sfx_scan.FORMERLY_BLOCKED_IDS):
+        result = sfx_scan.scan(runner, ident)
+        require(result[0] == "natural" and result[2] == ["SampleBank_0_SAMPLE_0_326_Off"],
+                "Expected original legacy font routing")
+    for ident in sorted(sfx_scan.EMPTY_CHANNEL_IDS | {0x687C}):
+        require(sfx_scan.scan(runner, ident)[0] == "silent", "Expected silent route")
+    print("[PASS] Three legacy font routes and five verified silent routes")
 
 
 if __name__ == "__main__":

@@ -43,6 +43,7 @@ class Stream:
         self.key = ident, seed, room, stop
         self.launches = 0
         self.sources = ()
+        self.silent = False
         self.scheduled_stop = None
         self._cancel = threading.Event()
         self._proc = None
@@ -139,8 +140,11 @@ class Stream:
                 require(not prepared and not task and count == tasks, "Release exceeded preview limit")
                 task = auto
                 continue
-            require(any(x.startswith("source,") for x in lines), "No SFX sources")
-            require((room >> 8) & 3 == 2 or any(map(any, sent)) or any(map(any, held)), "Silent SFX")
+            signal = any(map(any, sent)) or any(map(any, held))
+            has_sources = any(x.startswith("source,") for x in lines)
+            self.silent = bool(not signal and sfx_scan.silent_reason(ident, lines))
+            require(has_sources or self.silent, "No SFX sources")
+            require((room >> 8) & 3 == 2 or signal or self.silent, "Silent SFX")
             labels = {(i, part): sample["sample"] for i, _, part, sample in entries}
             labels.update({(128 + wave, 1): f"wave-{wave}" for wave in range(8)})
             sources = set()

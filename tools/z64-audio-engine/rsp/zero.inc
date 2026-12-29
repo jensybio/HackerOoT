@@ -16,6 +16,11 @@ static unsigned loadedCount;
 extern void exit(int);
 static void checkAsset(unsigned fontId, unsigned kind, unsigned id) {
     if (mode != 6) return;
+    // The verified NULL slot is not a request for an unloaded sample.
+    if (requestId == 0x687C && fontId == 0 && kind == 1 && id == 133 && emptyVoice133) {
+        printf("empty_effect,0,133\n");
+        return;
+    }
     if (fontId != ((requestId >> 12) == 3) ||
         (kind == 2 && (fontId || id >= 4 || !drumList[id])) ||
         (!kind && (id >= ARRAY_COUNT(byId) || !byId[id])) ||

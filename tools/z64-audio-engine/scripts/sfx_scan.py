@@ -65,6 +65,19 @@ def lookup(ident, font, kind, index):
 
 
 SPECS = specs.SUPPORTED
+EMPTY_CHANNEL_IDS = frozenset((0x38FE, 0x6840, 0x6841, 0x6842))
+FORMERLY_BLOCKED_IDS = frozenset((0x3914, 0x3919, 0x393B))
+
+
+def silent_reason(ident, lines):
+    """Prove an intentionally silent route; never treat arbitrary silence as success."""
+    if any(line.startswith("source,") for line in lines):
+        return None
+    if ident in EMPTY_CHANNEL_IDS:
+        return "Empty channel"
+    if ident == 0x687C and "empty_effect,0,133" in lines and effects(0)[133] is None:
+        return "Empty effect"
+    return None
 
 
 def probe(runner, ident, seed=0x12345678, stop_task=0, room=0, trace=None):
@@ -95,11 +108,9 @@ def probe(runner, ident, seed=0x12345678, stop_task=0, room=0, trace=None):
     finished = f"finished,{len(pcm)//4}" in lines
     stopped = stop_task > 0 and f"stop,{stop_task}" in lines
     require(len(pcm) % (frames*4) == 0 and (finished or len(pcm) == tasks*frames*4), "Incomplete PCM")
+    silent = silent_reason(ident, lines)
     if not any(pcm) and (room >> 8) & 3 != 2:
-        if ident in (0x38FE, 0x6840, 0x6841, 0x6842) and not any(
-                line.startswith("source,") for line in lines):
-            raise ValueError("Empty channel")
-        raise ValueError("Silent after extended probe")
+        require(finished and silent, "Silent after extended probe")
     labels = {(i, part): s["sample"] for i, _, part, s in entries}
     for wave in range(8):
         labels[128 + wave, 1] = f"wave-{wave}"
@@ -112,7 +123,7 @@ def probe(runner, ident, seed=0x12345678, stop_task=0, room=0, trace=None):
         if line.startswith("source,"):
             tick, slot, inst, split, part, gain = map(int, line.split(",")[1:])
             rows.append((tick, slot, inst, part, gain, labels[inst, part], *sends.get((tick, slot), ("", ""))))
-    require(rows, "No sources")
+    require(rows or (finished and silent and not any(pcm)), "No sources")
     return pcm, rows, finished, stopped
 
 
@@ -141,11 +152,14 @@ def playback(runner, ident, seed=0x12345678, stop=None, mix="dry", echo=0, spec=
 
 def scan(runner, ident):
     try:
-        pcm, _, sources, last, stop = playback(runner, ident)
-        return ("stopped" if stop else "natural", "", sources, last, stop or "", len(pcm)/128000)
+        lines = []
+        pcm, _, sources, last, stop = playback(runner, ident, trace=lines)
+        if not sources:
+            return "silent", silent_reason(ident, lines), [], 0, "", len(pcm)/128000
+        return ("stopped" if stop else "natural"), "", sources, last, stop or "", len(pcm)/128000
     except (ValueError, subprocess.TimeoutExpired) as exc:
         reason = "Timeout" if isinstance(exc, subprocess.TimeoutExpired) else str(exc)
-        return ("empty" if reason in ("Empty channel", "Empty effect") else "blocked"), reason, [], "", "", ""
+        return "blocked", reason, [], "", "", ""
 
 
 DEMOS = {

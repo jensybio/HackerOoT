@@ -1,5 +1,6 @@
 """Controlled dispatch through the reviewed HoB Sequence 0 object."""
 import hashlib
+import re
 import struct
 import sys
 import tempfile
@@ -24,6 +25,60 @@ def image():
     return obj.payload
 
 
+def legacy_font_selector():
+    """Recover the byte selected by CHAN_4826's layer-as-channel fallthrough.
+
+    The N64 computes Fonts_0 + count - 126, landing inside the big-endian
+    offset table. Read the actual local object when present; the generated
+    assembler is sufficient to derive its offset table without any other
+    sequence payloads. Refuse unreviewed selector targets.
+    """
+    binary = assets.local("sequence_font_table.o")
+    if binary.is_file():
+        obj = Object(binary.read_bytes())
+        symbols = [(value, section) for name, value, _, section in obj.symbols
+                   if name == "gSequenceFontTable"]
+        require(symbols == [(0, obj.ro)], "Unexpected sequence font table base")
+        table = obj.payload
+        first = int.from_bytes(table[:2], "big")
+        require(first + 3 <= len(table) and table[first:first+3] == bytes([2, 1, 0]),
+                "Unexpected Sequence 0 font entries")
+        prefix = table[:first]
+    else:
+        text = assets.local("sequence_font_table.s").read_text()
+        header = re.findall(r"^\s*\.half Fonts_(\d+) - gSequenceFontTable\s*$", text, re.M)
+        blocks = re.split(r"^Fonts_(\d+):[ \t]*$", text, flags=re.M)
+        require(header == [str(i) for i in range(len(header))] and
+                blocks[1::2] == header and header, "Unexpected font table assembly")
+        first = offset = len(header) * 2
+        offsets = []
+        for number, body in zip(blocks[1::2], blocks[2::2]):
+            offsets.append(offset)
+            count = None
+            for line in body.splitlines():
+                line = line.strip()
+                if not line or line.startswith(".balign"):
+                    continue
+                m = re.fullmatch(r"\.byte (\d+)", line)
+                if m:
+                    require(count is None, "Duplicate font count")
+                    count = int(m[1])
+                    offset += 1
+                    continue
+                m = re.fullmatch(r'\.incbin "[^"]+", (0x[0-9A-Fa-f]+|\d+), (\d+)', line)
+                require(m and count == int(m[2]), "Unexpected font table directive")
+                if number == "0":
+                    require(count == 2, "Unexpected Sequence 0 font count")
+                offset += int(m[2])
+            require(count is not None and offset == offsets[-1] + 1 + count,
+                    "Unexpected font table block")
+        prefix = b"".join(struct.pack(">H", offset) for offset in offsets)
+    index = first + 2 - 126
+    require(0 <= index < len(prefix) and prefix[index] == 1,
+            "Review Sequence 0 legacy font selector")
+    return prefix[index]
+
+
 def generate():
     data = image()
     lines = [",".join(map(str, data[i:i+32])) for i in range(0, len(data), 32)]
@@ -31,6 +86,11 @@ def generate():
     text = "static const unsigned char original[] = {\n" + ",\n".join(lines) + "\n};\n"
     from sfx_catalog import catalog
     text += "static const unsigned short knownIds[] = {" + ",".join(map(str, catalog())) + "};\n"
+    import sfx_scan
+    text += f"static const unsigned legacyFont126 = {legacy_font_selector()};\n"
+    slots = sfx_scan.effects(0)
+    require(len(slots) > 133, "Missing voice effect 133")
+    text += f"static const unsigned emptyVoice133 = {int(slots[133] is None)};\n"
     if not target.exists() or target.read_text() != text:
         target.write_text(text)
 

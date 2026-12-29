@@ -81,6 +81,27 @@ class LabTests(unittest.TestCase):
                 self.assertTrue(done["sources"])
                 print(f"[PASS] {ident:#06x} spec {spec} {mix}: byte identical, first PCM {first*1000:.0f} ms")
 
+    def test_compatibility(self):
+        for ident in sorted(sfx_scan.FORMERLY_BLOCKED_IDS | sfx_scan.EMPTY_CHANNEL_IDS | {0x687C}):
+            silent = ident not in sfx_scan.FORMERLY_BLOCKED_IDS
+            for spec, echo, mix in ((0, 0, "dry"), (4, 96, "full")):
+                with self.subTest(id=hex(ident), spec=spec):
+                    settings = dict(spec=spec, echo=echo, mix=mix)
+                    expected = decode.little_endian(sfx_scan.playback(self.reference, ident, **settings)[0])
+                    with self.post(id=ident, **settings) as response:
+                        messages = [json.loads(line) for line in response]
+                    self.assertEqual(messages[0]["type"], "format")
+                    end = messages[-1]
+                    self.assertEqual(end["type"], "done")
+                    self.assertEqual(end["silent"], silent)
+                    pcm = b"".join(base64.b64decode(m["data"], validate=True)
+                                   for m in messages if m["type"] == "pcm")
+                    self.assertEqual(pcm, expected)
+                    self.assertEqual(len(pcm), end["frames"]*4)
+                    self.assertEqual(bool(any(pcm)), not silent)
+                    self.assertEqual(end["sources"], [] if silent else ["SampleBank_0_SAMPLE_0_326_Off"])
+        print("[PASS] Eight compatibility routes in dry and Fever Dream through HTTP")
+
     def test_cancel(self):
         rid = "cancel-test"
         with self.post(request=rid, id=0x2857, spec=4, echo=96) as response:

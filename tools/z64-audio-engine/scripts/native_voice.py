@@ -67,7 +67,8 @@ for old, new in [
 #undef IS_SEQUENCE_CHANNEL_VALID
 #define IS_SEQUENCE_CHANNEL_VALID(ptr) ((ptr) != &gAudioCtx.sequenceChannelNone)
 extern void SequenceOp(unsigned kind, SeqScriptState* state);
-extern void SequenceStep(unsigned sub);'''),
+extern void SequenceStep(unsigned sub);
+extern int SequenceLegacyFontSelector(unsigned selector, unsigned count, SeqScriptState* state);'''),
     ("        cmd = AudioSeq_ScriptReadU8(state);\n\n        // To be processed",
      "        SequenceOp(2, state);\n        cmd = AudioSeq_ScriptReadU8(state);\n\n        // To be processed"),
     ("u8 cmd = AudioSeq_ScriptReadU8(scriptState);",
@@ -97,9 +98,14 @@ lookup = "cmd = gAudioCtx.sequenceFontTable[cmdArgU16 + lowBits - cmd];"
 if q.count(lookup) != 2:
     raise ValueError("Review sequence font selectors")
 q = q.replace(lookup, """if (cmd >= lowBits) {
-                            printf("unsupported,Invalid font selector %u\\n", (unsigned)cmd);
-                            exit(43);
-                        }
-                        """ + lookup)
+                            int font = SequenceLegacyFontSelector(cmd, lowBits, scriptState);
+                            if (font < 0) {
+                                printf("unsupported,Invalid font selector %u\\n", (unsigned)cmd);
+                                exit(43);
+                            }
+                            cmd = (u8)font;
+                        } else {
+                            """ + lookup + """
+                        }""")
 q = "extern int printf(const char*, ...);\nextern void exit(int);\n" + q
 (dest / "seqplayer.c").write_text(q)
