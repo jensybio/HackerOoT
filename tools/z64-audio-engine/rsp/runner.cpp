@@ -51,7 +51,7 @@ bool readAsset(uint8_t* ram, unsigned addr, const char* path, unsigned size) {
 }
 
 bool submit(std::vector<uint8_t>& ram, std::vector<uint8_t>& expected, unsigned commandBytes, unsigned voiceBytes = 0,
-            unsigned active = 0, bool tap = false, bool filter = false, bool room = false) {
+            unsigned active = 0, bool tap = false, bool filter = false, bool room = false, bool half = false) {
     OSTask task{};
     task.t.type = 2;
     task.t.ucode_boot = task.t.ucode = text;
@@ -64,7 +64,13 @@ bool submit(std::vector<uint8_t>& ram, std::vector<uint8_t>& expected, unsigned 
     if (!recomp::rsp::run_task(ram.data(), &task) || result != RspExitReason::Broke) return false;
     if (voiceBytes) {
         if (room) {
-            std::memcpy(expected.data() + ROOM_BASE, ram.data() + ROOM_BASE, ROOM_BYTES);
+            // The second ring is read-only to the RSP in half-rate mode.
+            unsigned writable = half ? 48 * 64 * 4 : ROOM_BYTES;
+            std::memcpy(expected.data() + ROOM_BASE, ram.data() + ROOM_BASE, writable);
+            if (half) {
+                std::memcpy(expected.data() + ROOM_STAGE, ram.data() + ROOM_STAGE, ROOM_STAGE_BYTES);
+                std::memcpy(expected.data() + ROOM_RESAMPLE, ram.data() + ROOM_RESAMPLE, ROOM_RESAMPLE_BYTES);
+            }
             std::memcpy(expected.data() + ROOM_HISTORY, ram.data() + ROOM_HISTORY, 128);
         }
         // Persistent histories, active ring buffers and this task's PCM are writable.
@@ -136,7 +142,7 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
     tap &= 1;
     std::ofstream trace;
     if (tracing) trace.open(std::string(output) + ".trace", std::ios::binary);
-    static_assert(VOICE_DATA + ASSET_SLOTS * VOICE_STRIDE <= ROOM_BASE && ROOM_FILTER + 16 <= ramSize);
+    static_assert(VOICE_DATA + ASSET_SLOTS * VOICE_STRIDE <= ROOM_BASE && ROOM_RESAMPLE + ROOM_RESAMPLE_BYTES <= ramSize);
     bool lifecycle = false;
     uint32_t room = 0;
     unsigned quietTasks = 0;
@@ -146,8 +152,7 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
         lifecycle = (stopTask & 0x80000000u) != 0;
         if (!read(room)) return false;
         unsigned spec = room >> 10, mode = (room >> 8) & 3;
-        if (room && (!mode || mode > 2 || (room & 128) || spec >= 18 ||
-                     (spec > 6 && spec != 8 && spec != 10 && spec != 13 && spec != 15 && spec != 17))) return false;
+        if (room && (!mode || mode > 2 || (room & 128) || spec >= 18 || spec == 16)) return false;
         SequenceSeed(seed, stopTask & 0x7fffffffu, room);
         if (room) {
             uint8_t coeffs[16]{};
@@ -208,6 +213,7 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
         }
         unsigned active;
         uint8_t bytes[VOICE_LIST_SIZE];
+        bool half = room && RoomExchange(ram.data(), 0);
         int count = sequence ? SequenceUpdate(bytes, &active) : VoiceTick(bytes, frames, tick, &active, tap);
         if (!count) {
             std::fprintf(stderr, "Voice failure at tick %u. Check effective rate [0.125, 2).\n", tick);
@@ -222,10 +228,14 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
             }
         }
         if (!length && !active && !remaining) break;
+        if (half) {
+            RoomExchange(ram.data(), 1);
+            RoomExchange(expected.data(), 1);
+        }
         put(ram.data(), list, bytes, count);
         put(expected.data(), list, bytes, count);
         std::memset(dmem, 0, 4096);
-        if (!submit(ram, expected, count, frames * 4, active, tap, sequence && test >= 15, room != 0)) return false;
+        if (!submit(ram, expected, count, frames * 4, active, tap, sequence && test >= 15, room != 0, half)) return false;
         unsigned n = length && total + frames > length ? length - total : frames;
         unsigned address = tap ? VOICE_TAP : VOICE_PCM;
         unsigned size = tap ? n * 5 / 4 : n * 4;
@@ -239,18 +249,20 @@ bool voiceRun(std::vector<uint8_t>& ram, const char* path, const char* output) {
             if (room) {
                 for (unsigned j = 0; j < ROOM_BYTES; ++j) silent &= ram[ROOM_BASE + j] == 0;
             }
-            // Crossfeed can sustain a one-LSB limit cycle indefinitely. Observe
-            // more than two full 128 ms returns after the source has finished.
+            // Crossfeed can sustain a limit cycle of one count at full rate,
+            // two with resampling. Observe over two returns after source end.
             unsigned spec = room >> 10;
-            if (!silent && spec >= 3 && spec <= 6) {
+            if (half) silent = false; // Include staging latency in the quiet interval.
+            if (!silent && (half || (spec >= 3 && spec <= 6))) {
+                int floor = half ? 2 : 1;
                 bool atFloor = true;
                 for (unsigned j = 0; j < size; j += 2) {
                     int16_t sample;
                     std::memcpy(&sample, ram.data() + address + j, 2);
-                    if (sample < -1 || sample > 1) { atFloor = false; break; }
+                    if (sample < -floor || sample > floor) { atFloor = false; break; }
                 }
                 quietTasks = atFloor ? quietTasks + 1 : 0;
-                endAtFloor = quietTasks >= 16;
+                endAtFloor = quietTasks >= (half ? 24u : 16u);
             }
             if (silent || endAtFloor) {
                 std::printf("finished,%u\n", total);

@@ -1,8 +1,30 @@
-# Z64 Audio Engine 0.8.1 – Reverb expansion
+# Z64 Audio Engine 0.8.2 – Advanced reverb
 
 A host-side audio research project for Hero of Blocks. Centered SFX
 previews now start with a message SFX ID and pass through the game's
 request queue, channel selection, Sequence 0 and recompiled audio processor.
+
+## Half-rate and single-bus listening tests
+
+```sh
+make -C tools/z64-audio-engine test-advanced
+code -n tools/z64-audio-engine/build/rendered/advanced/
+```
+
+Compare Hello at specs 14, 9 and 7. All three use a 16 kHz return
+with different send offsets. Compare with 4 (Fever Dream). Echo is
+48 throughout. In 11 and 12 Hello stays dry while Warp In and Warp Out
+retain their bus 0 return. The 25 WAVs use 32 kHz stereo output.
+
+```sh
+make -C tools/z64-audio-engine list-specs
+make -C tools/z64-audio-engine render-sfx ID=0x6880 SPEC="Fever Dream" ECHO=48
+```
+
+Names in [spec_names.inc](include/spec_names.inc) are HoB working labels.
+Use the numeric IDs for persistent settings. Names are case insensitive and
+may change. Spec 16 is listed for reference and cannot yet be rendered.
+See [routing and checks](docs/development-log/2026-12-29-advanced.md).
 
 ## Compare room acoustics
 
@@ -23,8 +45,7 @@ make -C tools/z64-audio-engine render-sfx ID=0x6880 SPEC=4 ECHO=48 MIX=full
 code -n tools/z64-audio-engine/build/rendered/sfx/
 ```
 
-SPEC selects the scene's reverb model. Supported IDs are 0–6, 8, 10, 13,
-15 and 17. ECHO controls the room contribution. These previews use centered
+SPEC selects the scene's reverb model. Supported IDs are 0–15 and 17. ECHO controls the room contribution. These previews use centered
 playback without gameplay overrides. No scene files are edited.
 
 An explicit SPEC adds the spec, mix and echo to each WAV and CSV name,

@@ -106,6 +106,30 @@ int SequenceFinished(void) {
 #endif
 }
 
+// RDRAM is word-swapped on the little-endian host. Exchange only the
+// CPU-owned half-rate ring and the six RSP-owned stereo staging blocks.
+int RoomExchange(unsigned char* ram, int upload) {
+#ifdef Z64_SEQ0
+    SynthesisReverb* bus = &gAudioCtx.synthesisReverbs[1];
+    if (bus->downsampleRate == 2) {
+        if (upload) {
+            unsigned offset = (unsigned)(bus->leftRingBuf - roomRings);
+            for (unsigned i = 0; i < 2 * bus->windowSize; i++) {
+                u16 sample = roomRings[offset + i];
+                unsigned addr = ROOM_BASE + (offset + i) * 2;
+                ram[addr ^ 3] = sample >> 8;
+                ram[(addr + 1) ^ 3] = sample;
+            }
+        } else {
+            for (unsigned i = 0; i < ROOM_STAGE_BYTES; i++)
+                ((u8*)roomStage)[i] = ram[(ROOM_STAGE + i) ^ 2];
+        }
+        return 1;
+    }
+#endif
+    return 0;
+}
+
 void RoomCoefficients(unsigned char* bytes) {
 #ifdef Z64_SEQ0
     s16* filter = gAudioCtx.synthesisReverbs[1].filterLeft;
@@ -125,6 +149,18 @@ void SequenceSeed(unsigned seed, unsigned stopTask, unsigned room) {
     extern void ManagerRoom(unsigned id, unsigned echo, s16* rings, s16* history);
     roomMode = (room >> 8) & 3;
     if (roomMode) ManagerRoom(room >> 10, room & 127, roomRings, roomHistory);
+    SynthesisReverb* bus = &gAudioCtx.synthesisReverbs[1];
+    if (roomMode && bus->downsampleRate == 2) {
+        bus->unk_0E = 0x8000 / bus->downsampleRate;
+        bus->unk_30 = roomResample[0];
+        bus->unk_34 = roomResample[1];
+        for (unsigned f = 0; f < 2; ++f) {
+            for (unsigned t = 0; t < 3; ++t) {
+                bus->items[f][t].toDownsampleLeft = roomStage[f][t];
+                bus->items[f][t].toDownsampleRight = roomStage[f][t] + DMEM_1CH_SIZE / 2;
+            }
+        }
+    }
     ManagerSeed(seed);
     ManagerStopAt(stopTask);
 #endif

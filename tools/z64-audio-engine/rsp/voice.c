@@ -29,6 +29,9 @@ static EnvelopePoint attack[] = { { 60, 32000 }, { ADSR_HANG, 0 } };
 #ifdef Z64_SEQ0
 static _Alignas(16) s16 roomRings[ROOM_BYTES / 2];
 static _Alignas(16) s16 roomHistory[64];
+_Static_assert(DMEM_2CH_SIZE == ROOM_BLOCK, "Unexpected stereo buffer size");
+static _Alignas(16) s16 roomStage[2][3][ROOM_BLOCK / 2];
+static _Alignas(16) u8 roomResample[2][32];
 static unsigned roomMode;
 static const void* identityFilters[16];
 static unsigned filterCount;
@@ -46,6 +49,12 @@ static u32 VoiceAddress(const void* ptr) {
     if (roomMode && offset < ROOM_BYTES) return ROOM_BASE + offset;
     if (roomMode) {
         SynthesisReverb* bus = &gAudioCtx.synthesisReverbs[1];
+        if (bus->downsampleRate == 2) {
+            offset = (__UINTPTR_TYPE__)ptr - (__UINTPTR_TYPE__)roomStage;
+            if (offset < ROOM_STAGE_BYTES && offset % ROOM_BLOCK == 0) return ROOM_STAGE + offset;
+            if (ptr == roomResample[0]) return ROOM_RESAMPLE;
+            if (ptr == roomResample[1]) return ROOM_RESAMPLE + 32;
+        }
         if (ptr && ptr == bus->filterLeft) return ROOM_FILTER;
         if (ptr == roomHistory) return ROOM_HISTORY;
         if (ptr == roomHistory + 32) return ROOM_HISTORY + 64;
@@ -296,12 +305,23 @@ static int serialize(u8* bytes, Acmd* commands, Acmd* tail, unsigned active, int
         unsigned op = p->words.w0 >> 24;
 #ifdef Z64_SEQ0
         if (roomMode && (op == A_LOADBUFF || op == A_SAVEBUFF) && p->words.w1 >= ROOM_BASE) {
-            unsigned off = p->words.w1 - ROOM_BASE;
-            unsigned first = gAudioCtx.synthesisReverbs[0].windowSize * 2;
-            unsigned second = gAudioCtx.synthesisReverbs[1].windowSize * 2;
-            if (off >= 2 * (first + second)) return 0;
-            unsigned bytesLeft = off < 2 * first ? first - off % first : second - (off - 2 * first) % second;
-            if (off >= ROOM_BYTES || ((p->words.w0 >> 16) & 255) * 16 > bytesLeft) return 0;
+            unsigned size = ((p->words.w0 >> 16) & 255) * 16;
+            int half = gAudioCtx.synthesisReverbs[1].downsampleRate == 2;
+            if (p->words.w1 >= ROOM_STAGE) {
+                unsigned slot = p->words.w1 - ROOM_STAGE;
+                if (!half || op != A_SAVEBUFF || size != ROOM_BLOCK ||
+                    slot >= ROOM_STAGE_BYTES || slot % ROOM_BLOCK) return 0;
+            } else {
+                unsigned off = p->words.w1 - ROOM_BASE;
+                unsigned first = gAudioCtx.synthesisReverbs[0].windowSize * 2;
+                unsigned second = gAudioCtx.synthesisReverbs[1].windowSize * 2;
+                if (off >= 2 * (first + second)) return 0;
+                unsigned bytesLeft = off < 2 * first ? first - off % first : second - (off - 2 * first) % second;
+                // Half-rate loads prefetch a full channel. The wrap command replaces
+                // the unused suffix before resampling. Never extend a write.
+                if (off + size > ROOM_BYTES || (size > bytesLeft &&
+                    !(half && off >= 2 * first && op == A_LOADBUFF && size == DMEM_1CH_SIZE))) return 0;
+            }
         } else if (roomMode == 2 && op == A_ENVMIXER) {
             // Wet audition only. Send the direct pair to unused scratch after resampling.
             // Keep the original wet destinations, mixer ramps and feedback untouched.

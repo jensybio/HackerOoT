@@ -6,6 +6,7 @@ import sys
 
 import assets
 import sfx_scan
+import specs
 import layered
 import decode
 from elf_reader import require
@@ -71,7 +72,7 @@ def main():
     choice.add_argument("--layered", action="store_true")
     parser.add_argument("--stop", type=float, help="Stop at 0.1–9 seconds from preview start")
     parser.add_argument("--seed", type=lambda s: int(s, 0), default=0x12345678)
-    parser.add_argument("--spec", type=int, choices=sfx_scan.SPECS)
+    parser.add_argument("--spec", type=specs.resolve, choices=sfx_scan.SPECS)
     parser.add_argument("--mix", choices=("dry", "full", "wet"), default="full")
     parser.add_argument("--echo", type=int, default=0)
     args = parser.parse_args()
@@ -88,6 +89,7 @@ def main():
         timeline.OUTPUT = decode.BUILD / "rendered" / "sfx"
         name = f"sfx-{args.id:04X}"
         if args.spec is not None:
+            print(f"Spec {args.spec} - {specs.NAMES[args.spec]} | {args.mix} | echo {args.echo}")
             name += f"-spec-{args.spec:02}-{args.mix}-{args.echo:03}"
         return sfx_scan.render(run_task.prepare_runner("seq0"), args.id, name,
                                args.seed, args.stop, args.mix, args.echo, args.spec or 0)

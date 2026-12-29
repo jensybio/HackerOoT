@@ -9,6 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 
 import assets
+import specs
 import decode
 import layered
 import run_task
@@ -63,7 +64,7 @@ def lookup(ident, font, kind, index):
     return [(256 + index, dict(lo=0, hi=127, points=[(-1, 0)], decay=0), 1, table[index])]
 
 
-SPECS = (0, 1, 2, 3, 4, 5, 6, 8, 10, 13, 15, 17)
+SPECS = specs.SUPPORTED
 TASKS = 705
 TASK_SECONDS = 544 / 32000
 
