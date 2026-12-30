@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8 — 2026-12-30 — Workspace
+
+- Replace page scrolling with a message library, numbered page rail, fixed-aspect monitor and full-width Text/Audio/Code workspace.
+- Add message search, draggable/keyboard-adjustable row split, panel maximization and Reset Workspace.
+- Remember the preferred row split per browser origin; launch on a stable loopback port with collision fallback.
+- Keep existing message storage, parser, native audio bridge, preview and Undo semantics.
+
 ## 0.5 — 2026-12-23
 
 - Preview one local WAV for the selected SFX when a mapping is available.

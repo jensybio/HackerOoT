@@ -5,6 +5,7 @@ from sfx_preview import preview_files
 from message_store import Conflict, write_messages
 from audio_bridge import AudioBridge, load_engine
 import argparse
+import errno
 import subprocess
 import webbrowser
 import json
@@ -148,15 +149,30 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
+DEFAULT_PORT = 38471
+
+
+def editor_server(port=None):
+    """Use a stable origin for workspace preferences, without blocking a second editor."""
+    try:
+        return ThreadingHTTPServer(("127.0.0.1", DEFAULT_PORT if port is None else port), Handler)
+    except OSError as error:
+        if port is not None or error.errno != errno.EADDRINUSE:
+            raise
+        print(f"Dialogue Editor port {DEFAULT_PORT} is occupied; using a temporary port.", flush=True)
+        return ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--raw-only", action="store_true", help="skip the native engine")
     parser.add_argument("--no-build", action="store_true", help="use prepared engine objects")
     parser.add_argument("--no-browser", action="store_true")
+    parser.add_argument("--port", type=int, help="override the default loopback port; 0 chooses a free port")
     args = parser.parse_args()
     if not HEADER.is_file():
         raise SystemExit(f"Missing message file: {HEADER}")
-    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+    with editor_server(args.port) as server:
         try:
             server.previews = preview_files(HERE.parent.parent)
         except (OSError, ValueError) as error:

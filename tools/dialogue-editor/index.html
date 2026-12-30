@@ -2,141 +2,177 @@
 <html lang="no">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dialogue Editor 0.7</title>
+<title>Dialogue Editor 0.8</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#111719;color:#e5ebe8;font:14px system-ui,sans-serif}
-main{max-width:900px;margin:auto;padding:20px}
-header,.row,.toolbar,nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+[hidden]{display:none!important}
+:root{color-scheme:dark;--bg:#111719;--panel:#192225;--line:#354347;--muted:#a6b6b4;--accent:#8ccfbd}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--bg);color:#e5ebe8;font:13px system-ui,sans-serif}
+main{height:100vh;height:100dvh;display:flex;flex-direction:column;padding:6px;gap:4px;min-width:0}
+header,.row,.toolbar,nav{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 header,.row{justify-content:space-between}
-h1{font-size:23px;margin:5px 0;font-weight:600;letter-spacing:-.7px}
-small,footer{color:#a6b6b4;font-size:12px}
-.brand{font-size:10px;letter-spacing:2.5px;color:#c5b88a;font-weight:700}
-.badge{padding:5px 10px;background:#233b35;color:#9be0bd;border:1px solid #365449;border-radius:20px;font-size:11px}
-section{margin-top:16px;border:1px solid #334044;background:#192124;border-radius:12px;overflow:hidden}
-.pad{padding:16px}
-button,select{font:inherit;background:#253034;color:#dce7e4;border:1px solid #3a484b;border-radius:6px;padding:8px 12px;cursor:pointer}
-button:hover,select:hover{background:#344448}
-button:disabled{opacity:.45;cursor:default}
-:focus-visible{outline:2px solid #8ccfbd}
+header{flex:none;padding:2px 6px}
+h1{font-size:17px;margin:0;font-weight:650;letter-spacing:-.3px}
+small,footer{color:var(--muted);font-size:11px}
+.brand{font-size:9px;letter-spacing:1.6px;color:#c5b88a;font-weight:700}
+.badge{color:#a7dbbf;font-size:11px}
+button,select{font:inherit;background:#253034;color:#dce7e4;border:1px solid #3a484b;border-radius:4px;padding:5px 8px;cursor:pointer;min-width:0}
+button:hover:not(:disabled),select:hover:not(:disabled){background:#344448}
+button:disabled,select:disabled{opacity:.45;cursor:default}
 button.active{background:#314b43;border-color:#78af98;color:#c6f4df}
-nav{margin-top:18px}
-#pageTools{margin-top:12px}
-#pageTools button{font-size:13px}
-#naviNote:not([hidden]){display:block;margin:10px 0;padding:9px 12px;border-left:3px solid #78af98;background:#152b29;color:#bce5d6}
-#naviNote[data-extra="true"]:not([hidden]){border-color:#edb769;background:#35291d;color:#ffdb9c}
-nav button{flex:1;font:13px monospace}
-nav span{display:block;font:11px system-ui;margin-top:3px;opacity:.8}
-.stage{position:relative;min-height:196px;overflow:auto;max-height:70vh;background:linear-gradient(120deg,transparent 15%,#a7eeff0b 15% 23%,transparent 23% 68%,#a7eeff0a 68% 80%,transparent 80%),radial-gradient(ellipse at 50% 95%,#547d92,#274657 50%,#162b36)}
-#preview{display:block;image-rendering:pixelated;margin:auto}
-#resources{display:block;padding:8px 16px;background:#101719}
-label,strong{font-weight:600;font-size:13px}
-textarea{width:100%;margin:12px 0 7px;resize:vertical;min-height:88px;border-radius:7px;border:1px solid #46565a;background:#101719;color:#f1f3eb;padding:13px;font:16px/1.5 system-ui;caret-color:#a6e2c6}
-.toolbar{gap:6px}
-#colors{margin:12px 0}
-#colors button{display:flex;align-items:center;gap:6px;padding:7px 9px;font-size:12px}
-i{width:12px;height:12px;border-radius:50%;box-shadow:0 0 0 1px #ffffff40}
-hr{border:0;border-top:1px solid #334044;margin:14px 0}
-select{max-width:100%;font-size:13px}
-#saveStatus{font-size:13px;color:#a7dbbf;overflow-wrap:anywhere}
-#saveStatus.error{color:#f6c98a}
-#saveBar{margin:12px 0}
-dialog{background:#192124;color:#e5ebe8;width:min(680px,94vw);padding:20px;border:1px solid #46565a;border-radius:12px}
-dialog::backdrop{background:#060b0dbb}
-#importSource{font:13px/1.5 ui-monospace,monospace;max-height:46vh}
-#importInfo{margin:10px 0 16px;font-size:13px;color:#a7dbbf}
-#importInfo.error{color:#f6c98a}
-#importTarget{margin-left:6px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+input:not([type=checkbox]){background:#101719;color:#e5ebe8;padding:6px;border:1px solid #46565a;border-radius:4px;max-width:100%;font:inherit;min-width:0}
+label,strong{font-weight:600;font-size:12px}
 #saveCurrent,#copy,#applyImport{background:#b4d9c6;color:#12291f;font-weight:600}
-pre{margin:0;padding:16px;background:#0d1416;color:#c0e0ce;font:12.5px/1.6 ui-monospace,monospace;overflow:auto}
-#warning{color:#f6c98a;font-size:12px}
-#feedback{color:#a7dbbf;font-size:12px;margin-top:9px}
-footer{padding:14px 2px;line-height:1.6}
-@media(max-width:480px){main{padding:11px}.pad{padding:12px}nav button{padding:8px 4px}.stage{min-height:174px}nav{gap:5px}}
-
-input:not([type=checkbox]){background:#101719;color:#e5ebe8;padding:8px;border:1px solid #46565a;border-radius:6px;max-width:100%}
-#search{width:100%;margin-top:7px}
+#saveStatus{color:#a7dbbf;overflow-wrap:anywhere}
+#saveStatus.error{color:#f6c98a}
+#app{flex:1;min-height:0;display:grid;grid-template-rows:minmax(0,var(--upper-height,57%)) 8px minmax(0,1fr);gap:0}
+#topWorkspace{display:grid;grid-template-columns:minmax(0,1fr) 48px var(--monitor-width,50%);gap:4px;min-height:0;min-width:0}
+.panel{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:5px;min-width:0;min-height:0;overflow:hidden}
+.panel-head{min-height:33px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 8px;border-bottom:1px solid var(--line)}
+.panel-head strong{font-size:13px}
+.icon-btn{display:inline-grid;place-items:center;padding:4px;min-width:26px;height:26px;background:transparent;border-color:transparent}
+.icon-btn svg,.mode-tab svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#sourceFilters{padding:7px;display:grid;gap:5px;flex:none}
+#range,#messageSearch{width:100%}
+#sourceList{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 6px 6px;scrollbar-gutter:stable}
+.message-row{width:100%;text-align:left;display:grid;grid-template-columns:66px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 8px;margin:2px 0;background:#202c2e;border-color:transparent}
+.message-row .message-id{font:12px ui-monospace,monospace;color:#bfd9d0}
+.message-row .excerpt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.message-row .meta{font-size:10px;color:var(--muted);white-space:nowrap}
+.message-row:disabled{opacity:.48}
+#nav{flex:none;padding:5px 7px;border-top:1px solid var(--line);max-height:70px;overflow:auto;justify-content:flex-start}
+#nav button{font:11px ui-monospace,monospace;padding:4px 6px}
+#pagePanel{align-items:stretch}
+#pagePanel .panel-head{justify-content:center;padding:4px}
+#pages{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:3px;padding:4px;scrollbar-width:thin}
+#pages button{flex:none;width:100%;padding:5px 0;font:13px ui-monospace,monospace}
+#pages.single{opacity:.48}
+#pageTools{flex:none;display:flex;flex-direction:column;align-items:center;gap:3px;border-top:1px solid var(--line);padding:4px}
+#pageTools button{width:100%;height:25px;padding:0;font-size:17px}
+.stage{flex:1;min-height:0;min-width:0;display:grid;place-items:center;overflow:hidden;background:#101719}
+#preview{display:block;image-rendering:pixelated;max-width:100%;max-height:100%;aspect-ratio:4/3;background:linear-gradient(120deg,transparent 15%,#a7eeff0b 15% 23%,transparent 23% 68%,#a7eeff0a 68% 80%,transparent 80%),radial-gradient(ellipse at 50% 95%,#547d92,#274657 50%,#162b36)}
+.monitor-tools{height:33px;flex:none;display:flex;align-items:center;gap:5px;padding:3px 6px;border-top:1px solid var(--line);overflow:hidden}
+.monitor-tools select{font-size:11px;padding:3px 5px}
+.monitor-tools .monitor-info{margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#splitter{cursor:row-resize;touch-action:none;position:relative;display:grid;place-items:center;border-radius:3px}
+#splitter::after{content:"";width:34px;height:3px;border-radius:2px;background:#647a72}
+#splitter:hover,#splitter:focus-visible,#splitter.dragging{background:#2c463d}
+#splitter:hover::after,#splitter:focus-visible::after{background:var(--accent)}
+body.resizing{cursor:row-resize;user-select:none}
+#workPanel{display:grid;grid-template-columns:42px minmax(0,1fr)}
+#modeTabs{display:flex;flex-direction:column;align-items:center;gap:5px;padding:6px 4px;background:#162022;border-right:1px solid var(--line)}
+.mode-tab{width:32px;height:32px;display:grid;place-items:center;padding:3px;background:transparent;border-color:transparent;color:#9eb7af}
+.mode-tab.active{background:#314b43;border-color:#78af98;color:#c6f4df}
+#workBody{display:flex;flex-direction:column;min-width:0;min-height:0}
+#workBody .panel-head{flex-wrap:wrap}
+#workActions{margin-left:auto;justify-content:flex-end}
+#workActions button{font-size:11px;padding:4px 6px}
+.work-view{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:8px;scrollbar-gutter:stable}
+#textView{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:9px 14px;align-content:start}
+#textFields,#textTools{min-width:0}
+#textFields>.toolbar{margin-bottom:6px}
+#textFields textarea{width:100%;margin:5px 0;resize:vertical;min-height:84px;border-radius:5px;border:1px solid #46565a;background:#101719;color:#f1f3eb;padding:9px;font:15px/1.45 system-ui;caret-color:#a6e2c6}
+#textTools{display:flex;flex-direction:column;gap:5px}
+#textTools .toolbar{gap:4px}
+#colors button{display:flex;align-items:center;gap:4px;padding:4px 6px;font-size:11px}
+i{width:12px;height:12px;border-radius:50%;box-shadow:0 0 0 1px #ffffff40}
+#symbols button,#accents button{padding:4px;min-width:24px}
+#symbols canvas{width:20px;display:block;image-rendering:pixelated}
+details{margin:3px 0}
+summary{cursor:pointer;color:#b4d9c6}
+#accents{margin-top:5px}
+#warning{color:#f6c98a;font-size:12px;grid-column:1/-1}
+#warning:empty,#feedback:empty,#saveStatus:empty{display:none}
+#search{width:100%;margin:5px 0}
 #sound{min-width:0;flex:1}
 #play{white-space:nowrap;color:#a7dbbf}
 #playStatus{display:block;margin-top:5px}
-#previewAudioSettings{margin-top:8px;align-items:center}
-#previewAudioSettings select,#previewAudioSettings input{font-size:12px;padding:6px 8px}
+#previewAudioSettings{margin-top:8px}
 #previewEcho{width:64px}
 #previewSpec{max-width:205px}
-#previewAudioSettings label{font-size:12px}
-details{margin:10px 0}
-summary{cursor:pointer;color:#b4d9c6}
-#symbols,#accents{margin:8px 0}
-#symbols button{padding:5px}
-#symbols canvas{width:24px;display:block;image-rendering:pixelated}
-#warning{margin-top:10px}
-#workspace>div{min-width:0}
-#workspace.split .stage{max-height:62vh}
-@media(min-width:950px){
- main:has(.split){max-width:1500px}
- #workspace.split{display:grid;grid-template-columns:1.15fr 1fr}
- .split>div:first-child{position:sticky;top:0;align-self:start}
- #workspace.split{overflow:visible}
-}
+#naviNote:not([hidden]){display:block;margin:8px 0;padding:7px 9px;border-left:3px solid #78af98;background:#152b29;color:#bce5d6}
+#naviNote[data-extra="true"]:not([hidden]){border-color:#edb769;background:#35291d;color:#ffdb9c}
+#codeView{display:flex;flex-direction:column;gap:6px;overflow:hidden}
+pre{margin:0;padding:10px;background:#0d1416;color:#c0e0ce;font:12px/1.5 ui-monospace,monospace;overflow:auto;flex:1;min-height:0}
+footer{flex:none;display:flex;gap:9px;align-items:center;flex-wrap:wrap;padding:1px 5px;min-height:18px}
+#status{margin:0}
+#resources{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:36%;margin-left:auto}
+#feedback{color:#a7dbbf}
+dialog{background:var(--panel);color:#e5ebe8;width:min(680px,94vw);max-height:90dvh;overflow:auto;padding:16px;border:1px solid #46565a;border-radius:8px}
+dialog::backdrop{background:#060b0dbb}
+#importSource{width:100%;margin:9px 0;resize:vertical;min-height:88px;border-radius:5px;border:1px solid #46565a;background:#101719;color:#f1f3eb;padding:9px;font:13px/1.5 ui-monospace,monospace;max-height:46vh}
+#importInfo{margin:10px 0 16px;font-size:13px;color:#a7dbbf}
+#importInfo.error{color:#f6c98a}
+#importTarget{margin-left:6px}
+#monitorSettings .toolbar{margin:12px 0}
+#app[data-maximized] {grid-template-rows:minmax(0,1fr)}
+#app[data-maximized] #splitter{display:none}
+#app[data-maximized="work"] #topWorkspace{display:none}
+#app[data-maximized="monitor"] #workPanel,#app[data-maximized="source"] #workPanel{display:none}
+#app[data-maximized="monitor"] #topWorkspace,#app[data-maximized="source"] #topWorkspace{grid-template-columns:minmax(0,1fr)}
+#app[data-maximized="monitor"] #sourcePanel,#app[data-maximized="monitor"] #pagePanel,#app[data-maximized="source"] #monitorPanel,#app[data-maximized="source"] #pagePanel{display:none}
+@media(max-width:700px){#topWorkspace{grid-template-columns:minmax(0,1fr) 37px var(--monitor-width,46%)}#textView{grid-template-columns:minmax(0,1fr)}.message-row{grid-template-columns:1fr;gap:2px;padding:4px}.message-row .meta{display:none}#workActions{gap:3px}#resources{max-width:25%}.brand{display:none}}
+@media(max-height:500px){#sourceFilters{gap:2px;padding:4px}#sourceFilters input,#sourceFilters select{padding:3px}.panel-head{min-height:28px}.monitor-tools{height:28px}#pageTools{padding:2px;gap:1px}}
 </style>
 <main>
 <header>
-<div><div class="brand">HERO OF BLOCKS</div>
-<h1>Dialogue Editor</h1>
-<small>Custom messages</small></div>
-<span class="badge">Prototype 0.7</span>
+<div class="toolbar"><div><div class="brand">HERO OF BLOCKS</div><h1>Dialogue Editor</h1></div><span class="badge">0.8</span></div>
+<div class="toolbar" id="saveBar" hidden>
+<small id="dirtyCount"></small><button id="saveCurrent" title="⌘S / Ctrl+S">Lagre</button><button id="saveAll">Lagre alle</button>
+<button id="resetWorkspace" title="Gjenopprett standard arbeidsområde">Reset Workspace</button>
+</div>
 </header>
-<p id="status">Laster meldinger …</p><div id="app" hidden>
-<div class="toolbar">
-<label for="range">Range</label><select id="range"><option value="">All Custom Messages</option></select>
-<label for="picker">Message ID</label><select id="picker" style="flex:1 1 300px;min-width:0"></select>
-<label><input type="checkbox" id="hideVanilla"> Skjul vanilla</label>
-</div><small id="rangeInfo"></small>
-<div id="saveBar" class="toolbar">
-<button id="saveCurrent" title="⌘S / Ctrl+S">Lagre</button>
-<button id="saveAll">Lagre alle</button>
-<small id="dirtyCount"></small><span role="status" id="saveStatus"></span>
+<div id="app" hidden>
+<div id="topWorkspace">
+<section class="panel" id="sourcePanel">
+<div class="panel-head" data-maximize="source"><strong>Meldinger</strong><button type="button" class="icon-btn maximize" data-panel="source" title="Maksimer panel" aria-label="Maksimer panel" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg></button></div>
+<div id="sourceFilters">
+<select id="range" aria-label="Range"><option value="">All Custom Messages</option></select>
+<input type="search" id="messageSearch" placeholder="Søk etter ID eller tekst …" aria-label="Søk etter melding">
+<div class="row"><label><input type="checkbox" id="hideVanilla"> Skjul vanilla</label><small id="rangeInfo"></small></div>
 </div>
-<nav id="nav"></nav><nav id="pages"></nav>
-<div class="toolbar" id="pageTools">
-<small id="pageCount"></small>
-<button id="addPage">+ Legg til side</button>
-<button id="removePage">− Fjern side</button>
+<select id="picker" hidden aria-label="Message ID"></select>
+<div id="sourceList" role="group" aria-label="Meldinger"></div>
+<nav id="nav" aria-label="Koblede meldinger"></nav>
+</section>
+<section class="panel" id="pagePanel" aria-label="Dialogbokser">
+<div class="panel-head" title="Dialogbokser"><strong>Boks</strong></div>
+<nav id="pages" aria-label="Velg dialogboks"></nav>
+<div id="pageTools"><button id="addPage" title="Legg til side" aria-label="Legg til side">+</button><button id="removePage" title="Fjern side" aria-label="Fjern side">−</button></div>
+</section>
+<section class="panel" id="monitorPanel">
+<div class="panel-head" data-maximize="monitor"><strong>Monitor</strong><small>320 × 240</small><button type="button" class="icon-btn maximize" data-panel="monitor" title="Maksimer panel" aria-label="Maksimer panel" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg></button></div>
+<div class="stage"><canvas id="preview" width="320" height="240" role="img"></canvas></div>
+<div class="monitor-tools"><small class="monitor-info">4:3 · NTSC</small>
+<select id="zoom" aria-label="Monitorzoom" title="Zoom begrenses til tilgjengelig plass"><option value="fit" selected>Tilpass</option><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option><option value="4">4×</option></select>
+<button class="icon-btn" id="openMonitorSettings" title="Monitorinnstillinger og bakgrunnsbilde" aria-label="Monitorinnstillinger og bakgrunnsbilde"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="2" fill="#192225"/><circle cx="16" cy="12" r="2" fill="#192225"/><circle cx="10" cy="17" r="2" fill="#192225"/></svg></button></div>
+</section>
 </div>
-<p><label><input id="split" type="checkbox"> Side om side på brede skjermer</label></p>
-<section id="workspace"><div>
-<div class="row pad">
-<label for="placement">Vis ved variabel posisjon</label>
-<select id="placement"><option value="38">Øverst</option><option value="90">Midten</option><option value="142" selected>Nederst</option></select>
-<label for="zoom">320 × 240</label>
-<select id="zoom"><option value="fit">Tilpass</option><option value="1">1×</option><option value="2" selected>2×</option><option value="3">3×</option><option value="4">4×</option></select>
+<div id="splitter" role="separator" aria-label="Høyde på øvre rad" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="57" tabindex="0" title="Dra for å justere. Piltaster eller dobbeltklikk for standard."></div>
+<section class="panel" id="workPanel">
+<div id="modeTabs" role="tablist" aria-label="Arbeidsmodus" aria-orientation="vertical">
+<button class="mode-tab active" id="textTab" role="tab" data-mode="text" aria-selected="true" aria-controls="textView" title="Tekst" aria-label="Tekst"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M12 5v15M8 20h8M4 5v3m16-3v3"/></svg></button>
+<button class="mode-tab" id="audioTab" role="tab" data-mode="audio" aria-selected="false" aria-controls="audioView" tabindex="-1" title="Lyd" aria-label="Lyd"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4"/></svg></button>
+<button class="mode-tab" id="codeTab" role="tab" data-mode="code" aria-selected="false" aria-controls="codeView" tabindex="-1" title="Kode" aria-label="Kode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 6-6 6 6 6m8-12 6 6-6 6m-2-15-4 18"/></svg></button>
 </div>
-<div class="toolbar pad">
-<label for="bars">Letterbox</label>
-<select id="bars"><option value="0">Av</option><option value="26" selected>Liten · 26</option><option value="27">Medium · 27</option><option value="32">Stor · 32</option></select>
-<details><summary>Bakgrunnsbilde</summary><input type="file" id="picture" accept="image/*"><button id="clear">Fjern</button>
-<label for="scaleMode">Tilpasning</label>
-<select id="scaleMode">
-<option value="stretch">Stretch to 4:3 · Strekk</option>
-<option value="cover">Cover · Beskjær</option>
-<option value="contain">Contain · Vis hele</option>
-</select></details>
-</div><div class="stage"><canvas id="preview" width="320" height="240" role="img"></canvas></div>
-<small id="resources"></small></div>
-<div class="pad">
-<div class="toolbar" style="margin-bottom:14px"><label for="kind">Boks</label><select id="kind"></select>
+<div id="workBody">
+<div class="panel-head" data-maximize="work"><strong id="workTitle">Tekst-editor</strong><small id="pageCount"></small><small id="next"></small><div class="toolbar" id="workActions"><button id="undo">↶ Angre</button><button id="reset">Gjenopprett original</button><button type="button" class="icon-btn maximize" data-panel="work" title="Maksimer panel" aria-label="Maksimer panel" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg></button></div></div>
+<div class="work-view" id="textView" role="tabpanel" aria-labelledby="textTab"><div id="textFields">
+<div class="toolbar"><label for="kind">Boks</label><select id="kind"></select>
 <label for="position">Posisjon i kode</label><select id="position"></select></div>
 <div class="row"><label for="editor">Replikk</label><small id="count"></small></div>
 <textarea id="editor" spellcheck="false" rows="3"></textarea>
 <small>Marker et ord og velg en farge. Enter gir nytt linjeskift i spillet.</small>
-<div class="toolbar" id="colors"></div>
+</div><div id="textTools"><small>Farger</small><div class="toolbar" id="colors"></div><small>Symboler</small>
 <label><input id="auto" type="checkbox" checked> Automatisk knappfarge ved innsetting</label>
 <div class="toolbar" id="symbols"></div>
 <details><summary>Aksenter og spesialtegn</summary><div class="toolbar" id="accents"></div></details>
-<div class="row"><button id="undo">↶ Angre</button><button id="reset">Gjenopprett original</button></div>
-<div id="warning"></div>
-<hr>
-<div class="row"><label for="sound">Lyd per melding</label><input type="search" id="search" placeholder="Søk etter lyd-ID …" aria-label="Søk etter lyd"></div>
+
+</div><div id="warning"></div></div>
+<div class="work-view" id="audioView" role="tabpanel" aria-labelledby="audioTab" hidden>
+<label for="sound">Lyd per melding</label><input type="search" id="search" placeholder="Søk etter lyd-ID …" aria-label="Søk etter lyd">
 <div class="toolbar" style="margin-top:8px">
 <select id="sound"></select>
 <button id="play" type="button" disabled>▶ Spill av</button>
@@ -151,19 +187,29 @@ summary{cursor:pointer;color:#b4d9c6}
 </div>
 <small id="naviNote" role="status" hidden></small>
 <small id="playStatus" role="status"></small>
-<div class="row" style="margin-top:12px"><small id="type"></small><small id="next"></small></div>
+
+<small id="type"></small>
 </div>
-</section>
-<section>
-<div class="row pad">
-<div><strong>C-kode <span style="color:#8bd5ac">●</span></strong><br><small>assets/text/message_data.h</small></div>
-<div class="toolbar"><button id="all">Vis kjeden</button><button id="paste">Lim inn kode</button><button id="copy">Kopier kode</button></div>
-</div>
+<div class="work-view" id="codeView" role="tabpanel" aria-labelledby="codeTab" hidden>
+<div class="row"><small>assets/text/message_data.h</small><div class="toolbar"><button id="all">Vis kjeden</button><button id="paste">Lim inn kode</button><button id="copy">Kopier kode</button></div></div>
 <pre id="code" tabindex="0"></pre>
+</div>
+</div>
 </section>
-<div id="feedback" aria-live="polite"></div>
-<footer>NTSC 1.0 · 4:3 · Filtrering og gjennomsiktighet er tilnærmet. • markerer ulagrede endringer. Lagre før du lukker editoren.</footer>
-</div></main>
+</div>
+<footer><span id="status">Laster meldinger …</span><span id="saveStatus" role="status"></span><span id="feedback" aria-live="polite"></span><small id="resources"></small></footer>
+</main>
+<dialog id="monitorSettings" aria-labelledby="monitorSettingsTitle">
+<div class="row"><strong id="monitorSettingsTitle">Monitorinnstillinger</strong><button id="closeMonitorSettings">Lukk</button></div>
+<div class="toolbar">
+<label for="placement">Vis ved variabel posisjon</label>
+<select id="placement"><option value="38">Øverst</option><option value="90">Midten</option><option value="142" selected>Nederst</option></select>
+<label for="bars">Letterbox</label>
+<select id="bars"><option value="0">Av</option><option value="26" selected>Liten · 26</option><option value="27">Medium · 27</option><option value="32">Stor · 32</option></select></div>
+<div class="toolbar"><label for="picture">Bakgrunnsbilde</label><input type="file" id="picture" accept="image/*"><button id="clear">Fjern</button></div>
+<div class="toolbar"><label for="scaleMode">Tilpasning</label><select id="scaleMode"><option value="stretch">Stretch to 4:3 · Strekk</option><option value="cover">Cover · Beskjær</option><option value="contain">Contain · Vis hele</option></select></div>
+<small>Monitorinnstillingene påvirker bare forhåndsvisningen.</small><br><small id="monitorResources"></small>
+</dialog>
 <dialog id="importBox" aria-labelledby="importTitle">
 <div class="row"><strong id="importTitle">Importer én melding</strong><small>Lagre etter import</small></div>
 <textarea id="importSource" rows="12" spellcheck="false" autofocus aria-label="C-kode" placeholder="Lim inn én komplett DEFINE_MESSAGE(…)"></textarea>
@@ -174,6 +220,163 @@ summary{cursor:pointer;color:#b4d9c6}
 <script src="/audio-preview.js"></script>
 <script>
 const $ = id => document.getElementById(id);
+// Workspace state is UI-only; keep message drafts and preview state in the
+// existing editor model. Save only the preferred split, not edited content.
+const workspace = $("app"), splitter = $("splitter"), stage = document.querySelector(".stage");
+const splitKey = "hob.dialogue.workspace.split";
+const defaultSplit = .57;
+let upperShare = defaultSplit, maximized = "", workMode = "text", layoutFrame = 0;
+try {
+    const saved = Number(localStorage.getItem(splitKey));
+    if (saved >= .2 && saved <= .85) upperShare = saved;
+} catch { /* Storage is optional. */ }
+function saveSplit() {
+    try { localStorage.setItem(splitKey, String(upperShare)); } catch {}
+}
+function splitLimits() {
+    const available = Math.max(0, workspace.clientHeight - splitter.offsetHeight);
+    const min = Math.min(190, available * .42);
+    const max = Math.max(min, available - Math.min(145, available * .38));
+    return {available, min, max};
+}
+function clampSplit(requested, limits) {
+    return Math.max(limits.min, Math.min(limits.max, requested));
+}
+function fitMonitor() {
+    if (!stage.clientWidth || !stage.clientHeight) return;
+    const zoom = $("zoom").value;
+    const width = Math.min(stage.clientWidth, stage.clientHeight * 4 / 3,
+        zoom === "fit" ? Infinity : 320 * Number(zoom));
+    $("preview").style.width = width + "px";
+    $("preview").style.height = width * 3 / 4 + "px";
+}
+function layoutWorkspace() {
+    if (workspace.hidden) return;
+    if (!maximized) {
+        const limits = splitLimits();
+        const height = clampSplit(upperShare * limits.available, limits);
+        workspace.style.setProperty("--upper-height", height + "px");
+        splitter.setAttribute("aria-valuemin", String(Math.round(limits.min / limits.available * 100) || 0));
+        splitter.setAttribute("aria-valuemax", String(Math.round(limits.max / limits.available * 100) || 100));
+        splitter.setAttribute("aria-valuenow", String(Math.round(height / limits.available * 100) || 0));
+        const top = $("topWorkspace"), panel = $("monitorPanel");
+        const chrome = panel.querySelector(".panel-head").offsetHeight +
+            panel.querySelector(".monitor-tools").offsetHeight + 2;
+        const desired = Math.max(0, top.clientHeight - chrome) * 4 / 3 + 2;
+        const reserved = top.clientWidth < 700 ? Math.min(140, top.clientWidth * .4) : 180;
+        const max = Math.max(0, top.clientWidth - $("pagePanel").offsetWidth - 8 - reserved);
+        workspace.style.setProperty("--monitor-width", Math.min(desired, max) + "px");
+    }
+    fitMonitor();
+}
+function scheduleLayout() {
+    if (!layoutFrame) layoutFrame = requestAnimationFrame(() => {
+        layoutFrame = 0;
+        layoutWorkspace();
+    });
+}
+function setUpperPixels(pixels) {
+    const limits = splitLimits();
+    if (limits.available) upperShare = clampSplit(pixels, limits) / limits.available;
+    layoutWorkspace();
+}
+let dragPointer = null, dragOffset = 0;
+splitter.addEventListener("pointerdown", e => {
+    if (e.button !== 0 || dragPointer !== null) return;
+    dragPointer = e.pointerId;
+    dragOffset = e.clientY - splitter.getBoundingClientRect().top;
+    splitter.setPointerCapture(e.pointerId);
+    splitter.classList.add("dragging");
+    document.body.classList.add("resizing");
+});
+splitter.addEventListener("pointermove", e => {
+    if (e.pointerId === dragPointer) setUpperPixels(e.clientY - workspace.getBoundingClientRect().top - dragOffset);
+});
+function endDrag(e) {
+    if (e.pointerId !== dragPointer) return;
+    dragPointer = null;
+    splitter.classList.remove("dragging");
+    document.body.classList.remove("resizing");
+    saveSplit();
+}
+for (const name of ["pointerup","pointercancel","lostpointercapture"]) splitter.addEventListener(name,endDrag);
+splitter.addEventListener("keydown", e => {
+    const limits = splitLimits(), height = $("topWorkspace").clientHeight;
+    if (e.key === "ArrowUp") setUpperPixels(height - (e.shiftKey ? 40 : 10));
+    else if (e.key === "ArrowDown") setUpperPixels(height + (e.shiftKey ? 40 : 10));
+    else if (e.key === "Home") setUpperPixels(limits.min);
+    else if (e.key === "End") setUpperPixels(limits.max);
+    else return;
+    e.preventDefault();
+    saveSplit();
+});
+splitter.ondblclick = () => { upperShare = defaultSplit; saveSplit(); layoutWorkspace(); };
+function maximizePanel(target) {
+    maximized = maximized === target ? "" : target;
+    if (maximized) workspace.dataset.maximized = maximized;
+    else delete workspace.dataset.maximized;
+    if (maximized && maximized !== "work" && workMode === "audio") stopPreview();
+    for (const button of document.querySelectorAll(".maximize")) {
+        const active = maximized === button.dataset.panel;
+        button.setAttribute("aria-pressed", String(active));
+        button.title = active ? "Gjenopprett panel" : "Maksimer panel";
+        const panelName = {source:"meldinger",monitor:"monitor",work:"arbeidsområde"}[button.dataset.panel];
+        button.setAttribute("aria-label", button.title + " – " + panelName);
+        button.querySelector("path").setAttribute("d", active ?
+            "M3 9h6V3m12 6h-6V3M9 21v-6H3m12 6v-6h6" :
+            "M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6");
+    }
+    layoutWorkspace();
+}
+for (const button of document.querySelectorAll(".maximize")) {
+    button.setAttribute("aria-label", "Maksimer panel – " + {source:"meldinger",monitor:"monitor",work:"arbeidsområde"}[button.dataset.panel]);
+    button.onclick = () => maximizePanel(button.dataset.panel);
+}
+for (const heading of document.querySelectorAll("[data-maximize]")) {
+    heading.ondblclick = e => {
+        if (!e.target.closest("button,input,select")) maximizePanel(heading.dataset.maximize);
+    };
+}
+$("resetWorkspace").onclick = () => {
+    upperShare = defaultSplit;
+    saveSplit();
+    if (maximized) maximizePanel(maximized);
+    else layoutWorkspace();
+};
+window.addEventListener("keydown", e => {
+    if (e.key === "Escape" && maximized && !document.querySelector("dialog[open]")) maximizePanel(maximized);
+});
+function setWorkMode(mode, focus = false) {
+    if (workMode === "audio" && mode !== "audio") stopPreview();
+    workMode = mode;
+    $("workTitle").textContent = {text:"Tekst-editor",audio:"Lyd-editor",code:"C-kode"}[mode];
+    for (const tab of document.querySelectorAll(".mode-tab")) {
+        const active = tab.dataset.mode === mode;
+        tab.classList.toggle("active", active);
+        tab.setAttribute("aria-selected", String(active));
+        tab.tabIndex = active ? 0 : -1;
+        $(tab.getAttribute("aria-controls")).hidden = !active;
+        if (active && focus) tab.focus();
+    }
+}
+const modeButtons = [...document.querySelectorAll(".mode-tab")];
+modeButtons.forEach((tab,i) => {
+    tab.onclick = () => setWorkMode(tab.dataset.mode);
+    tab.onkeydown = e => {
+        const next = e.key === "ArrowDown" ? (i + 1) % modeButtons.length :
+            e.key === "ArrowUp" ? (i + modeButtons.length - 1) % modeButtons.length :
+            e.key === "Home" ? 0 : e.key === "End" ? modeButtons.length - 1 : -1;
+        if (next < 0) return;
+        e.preventDefault();
+        setWorkMode(modeButtons[next].dataset.mode, true);
+    };
+});
+$("openMonitorSettings").onclick = () => $("monitorSettings").showModal();
+$("closeMonitorSettings").onclick = () => $("monitorSettings").close();
+const workspaceObserver = new ResizeObserver(scheduleLayout);
+workspaceObserver.observe(workspace);
+workspaceObserver.observe(stage);
+
 const palette = {
     DEFAULT: ["Hvit", "#ffffff"],
     RED: ["Rød", "#ff3c3c"],
@@ -378,6 +581,84 @@ function selectId(id) {
     if (m) load(m);
 }
 
+// The native select remains the range/index model; the visible library is a
+// scrollable one-click list. Search does not change the active draft.
+const sourceList = $("sourceList");
+let sourceRows = new Map();
+function sourceMeta(option) {
+    const m = entries.get(+option.value);
+    const dirty = m && makeCode(m) !== m.raw;
+    return {
+        label: m ? m.state.pages[0].text.replaceAll("\n", " / ").trim() || (m.draft ? "Empty" : "Custom") :
+            option.text.split(" · ").slice(1).join(" · "),
+        meta: m && !option.disabled && (!m.draft || dirty) ?
+            (dirty ? "• " : "") + m.state.pages.length + " " + (m.state.pages.length === 1 ? "boks" : "bokser") : "",
+        dirty
+    };
+}
+function updateSourceRow(option, row) {
+    const {label,meta,dirty} = sourceMeta(option);
+    const active = Boolean(current && +current.id === +option.value);
+    row.classList.toggle("active", active);
+    row.setAttribute("aria-pressed", String(active));
+    row.querySelector(".excerpt").textContent = label;
+    row.querySelector(".meta").textContent = meta;
+    row.title = option.value + " · " + label + (dirty ? " · Ulagret" : "");
+}
+function scrollWithin(container, child) {
+    if (!child) return;
+    const parent = container.getBoundingClientRect(), rect = child.getBoundingClientRect();
+    if (rect.top < parent.top) container.scrollTop -= parent.top - rect.top;
+    else if (rect.bottom > parent.bottom) container.scrollTop += rect.bottom - parent.bottom;
+}
+function renderSourceList(reveal = false) {
+    const previous = sourceList.scrollTop;
+    const terms = $("messageSearch").value.toLowerCase().trim().split(/\s+/);
+    const fragment = document.createDocumentFragment();
+    sourceRows = new Map();
+    for (const option of picker.options) {
+        const {label} = sourceMeta(option);
+        const body = entries.get(+option.value)?.state.pages.map(p => p.text).join(" ") || "";
+        const haystack = (option.value + " " + label + " " + body).toLowerCase();
+        if (!terms.every(term => haystack.includes(term))) continue;
+        const row = document.createElement("button");
+        row.type = "button";
+        row.className = "message-row";
+        row.dataset.id = option.value;
+        row.disabled = option.disabled;
+        for (const cls of ["message-id","excerpt","meta"]) {
+            const span = document.createElement("span");
+            span.className = cls;
+            row.append(span);
+        }
+        row.firstChild.textContent = option.value;
+        updateSourceRow(option,row);
+        row.onclick = () => selectId(option.value);
+        sourceRows.set(option.value,row);
+        fragment.append(row);
+    }
+    if (!fragment.childNodes.length) {
+        const empty = document.createElement("small");
+        empty.textContent = "Ingen meldinger samsvarer med søket.";
+        fragment.append(empty);
+    }
+    sourceList.replaceChildren(fragment);
+    sourceList.scrollTop = previous;
+    if (reveal && current) scrollWithin(sourceList,sourceRows.get(current.id));
+}
+function syncSourceList(reveal = false) {
+    const old = sourceList.querySelector(".message-row.active");
+    if (old && old.dataset.id !== current.id) {
+        old.classList.remove("active");
+        old.setAttribute("aria-pressed","false");
+    }
+    const row = sourceRows.get(current.id);
+    const option = picker.selectedOptions[0];
+    if (row && option && option.value === current.id) updateSourceRow(option,row);
+    if (reveal) scrollWithin(sourceList,row);
+}
+$("messageSearch").oninput = () => renderSourceList();
+
 function listRange() {
     const key = range.value;
     const options = [];
@@ -409,11 +690,13 @@ function listRange() {
     picker.replaceChildren(...options);
     $("rangeInfo").textContent = key && vanillaIds ? free + " ledige ID-er" : "";
     if (!selected) {
-        $("rangeInfo").textContent = "Ingen valgbare ID-er. Velg en annen range.";
+        $("rangeInfo").textContent = "Ingen valgbare ID-er. Forrige melding beholdes.";
         picker.selectedIndex = -1;
+        renderSourceList();
         return;
     }
     selectId(selected.value);
+    renderSourceList(true);
 }
 
 async function initBrowser() {
@@ -430,14 +713,15 @@ async function initBrowser() {
         opt.disabled = !vanillaIds && !messages.some(m => +m.id >= base && +m.id < base+256);
         range.add(opt);
     }
-    range.onchange = $("hideVanilla").onchange = listRange;
+    range.onchange = () => { $("messageSearch").value = ""; listRange(); };
+    $("hideVanilla").onchange = listRange;
     picker.onchange = () => selectId(picker.value);
     updateStatus();
     listRange();
 }
 
 function updateStatus() {
-    $("status").textContent = messages.length + " meldinger · • ulagrede endringer" +
+    $("status").textContent = messages.length + " meldinger" +
         (vanillaIds ? "" : " Vanilla-indeks mangler. Lagring er sperret.");
 }
 
@@ -485,7 +769,7 @@ async function persist(all) {
         });
         const result = await response.text();
         if (!response.ok) throw Error(response.headers.get("Content-Type")?.startsWith("text/plain")
-            ? result : "Kontroller at start.py er startet på nytt og at versjonen er 0.7.");
+            ? result : "Kontroller at start.py er startet på nytt og at versjonen er 0.8.");
         // Refresh offsets and baselines from disk. Keep other drafts, undo stacks
         // and any edits made while the server was writing the snapshot.
         const disk = parse(result);
@@ -535,6 +819,8 @@ function save(m = current, selected = page) {
     if (m.history.length > 150) m.history.shift();
 }
 function load(m, n = 0) {
+    const sameMessage = current === m;
+    const pageScroll = $("pages").scrollTop;
     current = m;
     page = n;
     before = null;
@@ -544,26 +830,32 @@ function load(m, n = 0) {
     $("picker").value = m.id;
     ed.value = m.state.pages[n].text;
     ed.readOnly = m.locked;
-    $("search").value="";
+    if (!sameMessage) $("search").value="";
     filterSounds();
     $("kind").value=m.state.type;
     $("position").value=m.state.position;
     for (const id of ["kind","position","search","sound"]) $(id).disabled=m.locked;
     for (const button of $("colors").children) button.disabled = m.locked;
-    function tabs(node, list, selected, title, action) {
+    function tabs(node, list, selected, title, action, always = false) {
         node.replaceChildren();
-        node.style.display = list.length > 1 ? "flex" : "none";
+        node.style.display = (always || list.length > 1) ? "flex" : "none";
         list.forEach((item,i) => {
             const button = document.createElement("button");
             button.textContent = title(item,i);
             button.classList.toggle("active", i === selected);
+            button.setAttribute("aria-pressed", String(i === selected));
+            if (always) button.setAttribute("aria-label", "Boks " + (i+1));
             button.onclick = () => action(item,i);
             node.append(button);
         });
     }
     tabs($("nav"), group, group.indexOf(m), x => x.id, x => load(x));
-    tabs($("pages"), m.state.pages, n, (_,i) => "Boks " + (i+1), (_,i) => load(m,i));
+    tabs($("pages"), m.state.pages, n, (_,i) => String(i+1), (_,i) => load(m,i), true);
+    $("pages").classList.toggle("single",m.state.pages.length === 1);
+    $("pages").scrollTop = sameMessage ? pageScroll : 0;
+    scrollWithin($("pages"),$("pages").children[n]);
     render();
+    syncSourceList(true);
 }
 for (const [key, [name, color]] of Object.entries(palette)) {
     const button = document.createElement("button");
@@ -745,11 +1037,6 @@ for (const [id,prefix,values] of [["kind","TEXTBOX_TYPE_",types],["position","TE
         render();
     };
 }
-$("split").onchange=()=>{
-    $("workspace").classList.toggle("split",$("split").checked);
-    $("zoom").value=$("split").checked?"fit":"2";
-    render();
-};
 $("bars").onchange=$("scaleMode").onchange=()=>render();
 $("picture").onchange=async()=>{
     const file=$("picture").files[0];
@@ -849,7 +1136,7 @@ function changePage(remove) {
     save();
     current.state = result.state;
     load(current,target);
-    ed.focus();
+    if (workMode === "text") ed.focus();
 }
 $("addPage").onclick = () => changePage(false);
 $("removePage").onclick = () => changePage(true);
@@ -907,7 +1194,8 @@ async function loadTextures() {
     if (count < dPadIndex || !boxes) notes.push("Reservevisning for manglende ressurser");
     else if (!hasGlyph(dPadIndex)) notes.push("NTSC 1.0 · uten [D-Pad]");
     $("resources").textContent=notes.join("  |  ");
-    $("resources").title="extracted/ntsc-1.0/baserom/";
+    $("monitorResources").textContent=notes.join("  |  ");
+    $("resources").title=notes.join("\n")+"\nextracted/ntsc-1.0/baserom/";
 }
 
 function intensity(bytes, base, n) {
@@ -987,8 +1275,7 @@ function drawPreview(d,last) {
     const top = type==="NONE_BOTTOM" ? 174 : {TEXTBOX_POS_TOP:38, TEXTBOX_POS_MIDDLE:90,
                  TEXTBOX_POS_BOTTOM:142}[current.state.position] || Number($("placement").value);
     $("placement").disabled = current.state.position !== "TEXTBOX_POS_VARIABLE";
-    const zoom = $("zoom").value;
-    canvas.style.width = zoom === "fit" ? "100%" : (320*Number(zoom))+"px";
+    fitMonitor();
     ctx.clearRect(0,0,320,240);
     if (background) drawBackground(ctx,background,$("scaleMode").value);
     const bar=Number($("bars").value);
@@ -1035,7 +1322,8 @@ function drawPreview(d,last) {
     return glyphs;
 }
 
-$("placement").onchange = $("zoom").onchange = render;
+$("placement").onchange = render;
+$("zoom").onchange = fitMonitor;
 
 function render() {
     showSaveState();
@@ -1085,7 +1373,8 @@ function render() {
         ? "Obs! Valgt SFX spilles i tillegg til Navis automatiske «Listen!» ved dialogstart."
         : "Navi spiller automatisk «Listen!» ved dialogstart. Ekstra SFX er normalt unødvendig.";
     $("undo").disabled = !current.history.length;
-    if (picker.value === current.id) picker.selectedOptions[0].text = entryLabel(current);
+    if (picker.value === current.id && picker.selectedOptions[0]) picker.selectedOptions[0].text = entryLabel(current);
+    syncSourceList();
     $("feedback").textContent = "";
 }
 $("all").onclick = () => { showAll = !showAll; render(); };
@@ -1166,7 +1455,9 @@ $("applyImport").onclick = () => {
         range.value = ranges.some(([base]) => base === (+m.id & 0xFF00)) ? String(+m.id & 0xFF00) : "";
     remembered.set(range.value,m.id);
     importBox.close();
+    $("messageSearch").value = "";
     listRange();
+    setWorkMode("text");
     ed.focus();
     $("feedback").textContent = m.id+" importert lokalt. Bruk Angre for å hente tilbake forrige versjon.";
 };
@@ -1203,7 +1494,8 @@ async function init() {
         if (!messages.length) throw Error("Ingen egendefinerte meldinger funnet.");
         $("app").hidden = false;
         await initBrowser();
-        window.addEventListener("resize", render);
+        $("saveBar").hidden = false;
+        layoutWorkspace();
     } catch (e) {
         $("app").hidden = true;
         $("status").textContent = e.message;

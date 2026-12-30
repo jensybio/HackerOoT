@@ -1,4 +1,4 @@
-# Dialogue Editor 0.7 — Mixed SFX
+# Dialogue Editor 0.8 — Workspace
 
 Run from the root of your Hero of Blocks checkout with Python 3.
 
@@ -17,14 +17,45 @@ Opening the HTML directly will not load data. Use --raw-only to skip
 engine preparation, --no-build with already prepared engine objects,
 or --no-browser to open the printed URL yourself.
 
+## Workspace
+
+The desktop editor occupies the browser viewport rather than scrolling the
+whole page. The top row contains the message library, a numbered page rail
+and a 4:3 monitor. The bottom row is a full-width work area with Text, Audio
+and Code tabs. Change modes without losing edits or changing the active page.
+Audio and box type/position still apply to the entire message, not one page.
+
+- Search the library by ID or message text. Range and Hide vanilla keep the
+  existing allocation rules. Rows display the first page, page count and a
+  dirty mark. Filtering does not select a different draft.
+- Use the page rail to select a BOX_BREAK page; the plus/minus controls remain
+  accessible at the bottom of the rail. One-page messages have a dimmed rail,
+  with Add page still available. Linked TEXTID navigation remains in the
+  message panel.
+- Drag the horizontal divider to prioritize either the monitor or work area.
+  Keyboard: Up/Down (Shift for a bigger step), Home/End. Double-click the
+  divider to restore its default. The preferred split is saved in local
+  browser storage where available. The launcher defaults to loopback port
+  38471 for a stable origin across sessions. If occupied, it chooses a free
+  temporary port; use `--port N` to choose another stable origin or `--port 0`
+  for a temporary one. Preferences are per browser origin.
+- The monitor, message library and entire work area have maximize buttons
+  and support double-clicking their headers. Click again or press Escape to
+  restore. Reset Workspace restores the default split and layout only.
+- Fit is the default monitor zoom; explicit 1×–4× is capped at the space
+  available so the full image always stays visible. Preview settings (image,
+  letterbox and variable position) are in the monitor settings dialog.
+- The library, page rail and work views scroll independently. Save/Save all,
+  Undo and Restore original retain their existing message semantics. Leaving
+  the Audio view or hiding the work area cancels audition playback.
+
 ## Authoring controls
 
 - **Boks** and **Posisjon i kode** edit the message header across every page.
-  Placement simulation, 0/26/27/32 px letterbox bars, zoom, side-by-side
-  layout and background images affect the preview only. Images stay in the
-  browser. The default **Stretch to 4:3** restores stretched screenshots.
-  **Cover** centre-crops and **Contain** adds black margins. The default
-  layout is vertical. Side-by-side is optional on wide screens.
+  Placement simulation, 0/26/27/32 px letterbox bars, zoom and
+  background images affect the preview only. Images stay in the browser.
+  **Stretch to 4:3** restores stretched screenshots; **Cover** centre-crops
+  and **Contain** adds black margins.
 - Click a symbol to insert its source spelling, such as `[C-Right]`.
   Keep the brackets intact when editing. The counter, colour selection and
   renderer treat the whole sequence as one character. Accents use the NTSC
@@ -86,7 +117,7 @@ can render independently. The NTSC 1.0 texture XML defines 139 glyphs through
 preview uses ◇ and warns. The C spelling is preserved. The editor does not
 add support for this symbol to the game.
 
-Use 1×–4× for integer scaling or fit to the panel. Variable positions default
+Use Fit or 1×–4× (capped to fit the panel). Variable positions default
 to the lower box. Choosing another position only changes the preview.
 
 The renderer targets NTSC English. Wooden and ocarina shading is approximate.
