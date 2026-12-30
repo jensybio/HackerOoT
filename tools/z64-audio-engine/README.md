@@ -1,8 +1,18 @@
-# Z64 Audio Engine 0.8.9 – Gameplay Presets
+# Z64 Audio Engine 0.9 – Dialogue Editor Integration
 
 A host-side audio research project for Hero of Blocks. Centered SFX
 previews now start with a message SFX ID and pass through the game's
 request queue, channel selection, Sequence 0 and recompiled audio processor.
+
+## Dialogue Editor
+
+[Dialogue Editor 0.7](../dialogue-editor/README.md) previews symbolic or
+hexadecimal SFX IDs with the same live PCM engine used in SFX Lab.
+It prepares the playback target independently, with the old raw preview
+as a fallback. Spec and room echo are audition controls only, not
+persisted message data. Launch from the project root:
+
+    python3 tools/dialogue-editor/start.py
 
 ## Source Inspector
 
@@ -477,4 +487,5 @@ This removes only the tool's local build directory.
 
 All paths in the research notes are relative to the repository root unless
 specified otherwise. Keep local extracts, generated microcode and binaries out
-of commits. The ROM build and Dialogue Editor remain independent of this tool.
+of commits. The ROM build remains independent of this tool. Dialogue Editor can still
+edit messages when the optional native engine is unavailable.

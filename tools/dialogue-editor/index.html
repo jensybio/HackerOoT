@@ -2,7 +2,7 @@
 <html lang="no">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dialogue Editor 0.6.4</title>
+<title>Dialogue Editor 0.7</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#111719;color:#e5ebe8;font:14px system-ui,sans-serif}
@@ -59,6 +59,11 @@ input:not([type=checkbox]){background:#101719;color:#e5ebe8;padding:8px;border:1
 #sound{min-width:0;flex:1}
 #play{white-space:nowrap;color:#a7dbbf}
 #playStatus{display:block;margin-top:5px}
+#previewAudioSettings{margin-top:8px;align-items:center}
+#previewAudioSettings select,#previewAudioSettings input{font-size:12px;padding:6px 8px}
+#previewEcho{width:64px}
+#previewSpec{max-width:205px}
+#previewAudioSettings label{font-size:12px}
 details{margin:10px 0}
 summary{cursor:pointer;color:#b4d9c6}
 #symbols,#accents{margin:8px 0}
@@ -79,7 +84,7 @@ summary{cursor:pointer;color:#b4d9c6}
 <div><div class="brand">HERO OF BLOCKS</div>
 <h1>Dialogue Editor</h1>
 <small>Custom messages</small></div>
-<span class="badge">Prototype 0.6.4</span>
+<span class="badge">Prototype 0.7</span>
 </header>
 <p id="status">Laster meldinger …</p><div id="app" hidden>
 <div class="toolbar">
@@ -136,6 +141,14 @@ summary{cursor:pointer;color:#b4d9c6}
 <select id="sound"></select>
 <button id="play" type="button" disabled>▶ Spill av</button>
 </div>
+<div class="toolbar" id="previewAudioSettings">
+<label for="previewMode">Avspilling</label>
+<select id="previewMode"><option value="mixed">Mixed SFX</option><option value="raw">Raw Sample</option></select>
+<label for="previewSpec">Audio Spec</label>
+<select id="previewSpec" title="Påvirker bare forhåndslytting"><option value="0">0 · Standard</option></select>
+<label for="previewEcho">Romklang</label>
+<input id="previewEcho" type="number" min="0" max="127" step="1" value="0" required title="Room Echo 0–127, kun forhåndslytting">
+</div>
 <small id="naviNote" role="status" hidden></small>
 <small id="playStatus" role="status"></small>
 <div class="row" style="margin-top:12px"><small id="type"></small><small id="next"></small></div>
@@ -158,6 +171,7 @@ summary{cursor:pointer;color:#b4d9c6}
 <div id="importInfo" role="status"></div>
 <div class="row"><button id="cancelImport">Avbryt</button><button id="applyImport" disabled>Importer</button></div>
 </dialog>
+<script src="/audio-preview.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const palette = {
@@ -471,7 +485,7 @@ async function persist(all) {
         });
         const result = await response.text();
         if (!response.ok) throw Error(response.headers.get("Content-Type")?.startsWith("text/plain")
-            ? result : "Kontroller at start.py er startet på nytt og at versjonen er 0.6.4.");
+            ? result : "Kontroller at start.py er startet på nytt og at versjonen er 0.7.");
         // Refresh offsets and baselines from disk. Keep other drafts, undo stacks
         // and any edits made while the server was writing the snapshot.
         const disk = parse(result);
@@ -649,60 +663,65 @@ function buildPalette() {
         $(symbols.includes(symbol)?"symbols":"accents").append(button);
     }
 }
-// One raw sample at a time. Discard late responses after a selection change.
-let audioContext, playing, request, previewCue;
-function stopPreview() {
-    request?.abort();
-    request = null;
-    if (playing) {
-        playing.onended = null;
-        playing.stop();
-        playing.disconnect();
-        playing = null;
+// Preview state is independent of the saved message cue.
+let previewKey, previewTarget;
+const previewPlayer = new DialoguePreview(
+    text => $("playStatus").textContent = text,
+    active => {
+        $("play").textContent = active ? "■ Stopp" : "▶ Spill av";
+        $("play").setAttribute("aria-pressed", String(active));
     }
+);
+function stopPreview() {
+    previewPlayer.stop();
 }
 function syncPreview() {
     const cue = current.state.cue;
-    if (cue !== previewCue) {
+    const key = current.id + ":" + cue + ":" + $("previewMode").value + ":" +
+        $("previewSpec").value + ":" + $("previewEcho").value;
+    if (key !== previewKey) {
         stopPreview();
-        previewCue = cue;
-        $("playStatus").textContent = "";
+        previewKey = key;
     }
-    const available = !!cue && catalog.previews?.includes(cue);
+    previewTarget = resolvePreview(cue, catalog, $("previewMode").value);
+    const available = !!previewTarget;
     $("play").disabled = !available;
-    $("play").title = available ? "Spill av rå lydprøve" : "Ingen lokal lydprøve";
-    if (cue && !available) $("playStatus").textContent = "Ingen lokal lydprøve for denne ID-en.";
-}
-$("play").onclick = async () => {
-    if ($("play").disabled) return;
-    stopPreview();
-    const ticket = request = new AbortController();
-    const status = $("playStatus");
-    status.textContent = "Laster …";
-    try {
-        audioContext ??= new AudioContext();
-        await audioContext.resume();
-        const response = await fetch("/preview/" + encodeURIComponent(previewCue), {signal:ticket.signal});
-        if (!response.ok) throw Error("WAV");
-        const buffer = await audioContext.decodeAudioData(await response.arrayBuffer());
-        if (request !== ticket) return;
-        const source = audioContext.createBufferSource();
-        source.buffer = buffer;
-        source.connect(audioContext.destination);
-        source.onended = () => {
-            source.disconnect();
-            if (source === playing) {
-                playing = null;
-                status.textContent = "";
-            }
-        };
-        playing = source;
-        source.start();
-        status.textContent = "Spiller lydprøve …";
-    } catch {
-        if (request === ticket) status.textContent = "Kunne ikke spille av lydprøven.";
+    const mixed = $("previewMode").value === "mixed" && catalog.engineAvailable;
+    $("previewSpec").disabled = !mixed;
+    $("previewEcho").disabled = !mixed;
+    $("play").title = !available ? "Ingen tilgjengelig forhåndslyd" :
+        previewTarget.mode === "mixed" ? "Spill av autentisk mikset SFX" : "Spill av rå lydprøve";
+    if (!previewPlayer.job) {
+        if (cue && !available) $("playStatus").textContent = "Ingen tilgjengelig forhåndslyd for denne ID-en.";
+        else if (previewTarget?.fallback && !$("playStatus").textContent)
+            $("playStatus").textContent = "Mikset SFX utilgjengelig · bruker rå lydprøve.";
+        else if (!catalog.engineAvailable && !$("playStatus").textContent)
+            $("playStatus").textContent = "Lydmotoren utilgjengelig · råprøver kan fortsatt spilles.";
     }
+}
+function initPreviewControls() {
+    const spec = $("previewSpec");
+    if (catalog.audioSpecs?.length) {
+        spec.replaceChildren(...catalog.audioSpecs.map(s => new Option(s.id + " · " + s.name, s.id)));
+        spec.value = "0";
+    }
+    $("previewMode").querySelector('option[value="mixed"]').disabled = !catalog.engineAvailable;
+    if (!catalog.engineAvailable) $("previewMode").value = "raw";
+}
+for (const id of ["previewMode", "previewSpec", "previewEcho"])
+    $(id).onchange = () => { if (current) syncPreview(); };
+$("play").onclick = () => {
+    if (previewPlayer.job) { stopPreview(); return; }
+    if ($("play").disabled || !previewTarget) return;
+    const spec = Number($("previewSpec").value), echo = Number($("previewEcho").value);
+    if (previewTarget.mode === "mixed" && (!Number.isInteger(echo) || echo < 0 || echo > 127 ||
+        !$("previewEcho").checkValidity())) {
+        $("playStatus").textContent = "Romklang må være et heltall fra 0 til 127.";
+        return;
+    }
+    previewPlayer.play(previewTarget, spec, echo);
 };
+window.addEventListener("pagehide", stopPreview);
 
 function filterSounds() {
     const cue=current.state.cue;
@@ -1178,6 +1197,7 @@ async function init() {
             const response=await fetch("/catalog.json");
             if (response.ok) catalog=await response.json();
         } catch { /* Local palette defaults remain available. */ }
+        initPreviewControls();
         buildPalette();
         messages = parse(source);
         if (!messages.length) throw Error("Ingen egendefinerte meldinger funnet.");

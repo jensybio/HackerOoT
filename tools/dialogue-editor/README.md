@@ -1,4 +1,4 @@
-# Dialogue Editor 0.6.4
+# Dialogue Editor 0.7 — Mixed SFX
 
 Run from the root of your Hero of Blocks checkout with Python 3.
 
@@ -8,8 +8,14 @@ python3 tools/dialogue-editor/start.py
 
 The launcher opens the browser and prints a local URL. The loopback server
 serves the editor, message header, two texture segments and a local catalogue
-of sound IDs and colour examples. It serves only mapped WAVs for preview. Keep the terminal open
-and press Ctrl+C when finished. Opening the HTML directly will not load data.
+of sound IDs and colour examples. The launcher prepares Z64 Audio Engine
+with its existing playback target; SFX Lab and its full source scan are
+not required. If the engine cannot build or initialize, the editor still
+opens with raw preview available where a mapped local WAV exists.
+Keep the terminal open and press Ctrl+C when finished.
+Opening the HTML directly will not load data. Use --raw-only to skip
+engine preparation, --no-build with already prepared engine objects,
+or --no-browser to open the printed URL yourself.
 
 ## Authoring controls
 
@@ -32,21 +38,40 @@ and press Ctrl+C when finished. Opening the HTML directly will not load data.
 - Search the SFX tables by one or more fragments, e.g. `VO ZORABAN`.
   Select a result to set the cue, or **Ingen lyd** to remove it. New cues
   precede the first English literal. Existing cues retain their position.
-  One SFX per message is supported. Use **▶ Spill av** for a raw sample.
-  Press again to restart. Changing the cue stops playback.
+  One SFX per message is supported. Use **▶ Spill av** for the selected
+  preview mode. Press **■ Stopp** to cut playback; changing the message,
+  cue or acoustic controls also stops the preview.
 
 ## Sound preview
 
-At startup the server reads the SFX tables, sequence 0, soundfonts and
-sample banks. It looks for WAVs in the project first, then under
-`extracted/ntsc-1.0/`. Restart the server after adding samples.
-The terminal reports the number of mapped IDs. Try 0x7600 for a greeting.
+**Mixed SFX** is the default when Z64 Audio Engine is available. The
+local service streams native stereo signed 16-bit PCM directly to Web
+Audio using the same engine as SFX Lab. All 1,153 catalogued IDs are
+addressable, including synthetic waveforms, layered effects and five
+known silent routes. Exact hexadecimal IDs and symbolic names resolve
+to the same canonical ID without modifying the saved cue. Each playback
+chooses a fresh 32-bit seed for authentic isolated random variations.
 
-The preview plays one recording at its original speed. A layered effect
-or a random set may supply only one component or variant. Pitch, envelopes,
-loops and game mixing are not simulated. Unsupported scripts, ambiguous
-instrument ranges and missing files leave playback disabled. The sound ID
-can still be selected and exported. Playing it never edits the message.
+Choose Audio Spec (0 by default) and Room Echo (0–127, default 0)
+to audition the acoustics. These controls affect preview only, not the
+message, ROM or scene settings. Centered playback is an isolated
+sound test rather than a simulation of a room's positional audio.
+Natural sounds finish normally; sustained sounds continue until manually
+stopped or the preview is changed/closed. Stop cuts the audio and
+cancels the worker. No rendered WAV library is created.
+
+**Raw Sample** retains the original preview mapping. The server reads
+sequence 0, soundfonts and sample banks and looks for local WAVs in the
+project or extracted NTSC 1.0 assets. This plays a single raw recording
+at its original speed, without mixing, pitch or envelope instructions.
+If a mixed ID is unavailable but a raw mapping exists, the editor
+explicitly uses the raw sample. If the engine fails during playback, select
+Raw Sample to try a mapped file. Unavailable audio never blocks changing
+or saving the original SFX cue. Restart after changing local audio assets.
+
+Try the Zoraban Girl greeting, a layered effect, or a sustained effect.
+Select another preset or room echo and listen again. The native engine
+logs the available number of mixed and raw previews at launch.
 
 ## NTSC 1.0 preview
 
@@ -126,8 +151,12 @@ before opening the editor. If the file on disk has changed, copy your
 unsaved definitions, reload and reconcile them with the updated file.
 A successful save makes no Git commit.
 
-Run the file handling tests from the project root with
+Run the file handling and audio bridge tests from the project root with
 `python3 -m unittest discover -s tools/dialogue-editor`.
+
+With the engine prepared and local assets available, set Z64_TEST_NATIVE=1
+for extra native PCM parity and cancellation tests. Optional client smoke
+test: node tools/dialogue-editor/test_audio_preview.js.
 
 ## Scope
 

@@ -3,6 +3,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from sfx_preview import preview_files
 from message_store import Conflict, write_messages
+from audio_bridge import AudioBridge, load_engine
+import argparse
+import subprocess
 import webbrowser
 import json
 import re
@@ -16,16 +19,21 @@ FILES = {
     "/font.i4": (SEGMENTS / "nes_font_static", "application/octet-stream"),
     "/boxes.i4": (SEGMENTS / "message_static", "application/octet-stream"),
     INDEX: (HERE / "index.html", "text/html"),
+    "/audio-preview.js": (HERE / "audio-preview.js", "text/javascript"),
     "/assets/text/message_data.h": (HEADER, "text/plain"),
 }
 
 
-def catalog(previews):
+def catalog(previews, audio=None):
     """Summarize local English vanilla text without shipping the script."""
     root = HERE.parent.parent
     sounds = set()
+    sound_ids = {}
     for path in (root / "include/tables/sfx").glob("*bank_table.h"):
-        table = re.sub(r"/\*.*?\*/|//[^\n]*", "", path.read_text(), flags=re.S)
+        raw = path.read_text()
+        for ident, name in re.findall(r"/\*\s*(0x[\da-fA-F]+)\s*\*/\s*DEFINE_SFX\(\s*[^,]+,\s*(NA_SE_\w+)", raw):
+            sound_ids[name] = int(ident, 16)
+        table = re.sub(r"/\*.*?\*/|//[^\n]*", "", raw, flags=re.S)
         sounds.update(re.findall(r"DEFINE_SFX\s*\([^,]+,\s*(NA_SE_\w+)", table))
     vanilla = SEGMENTS.parent / "text/message_data.h"
     counts = defaultdict(Counter)
@@ -48,6 +56,8 @@ def catalog(previews):
                     examples[color][phrase] += 1
     return json.dumps({
         "sounds": sorted(sounds),
+        "soundIds": sound_ids,
+        **(audio or AudioBridge()).metadata(),
         "previews": sorted(previews),
         "colors": {key: c.most_common(1)[0][0] for key, c in counts.items()},
         "examples": {key: [t for t, _ in c.most_common(5)] for key, c in examples.items()}
@@ -57,10 +67,12 @@ def catalog(previews):
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         host = f"127.0.0.1:{self.server.server_port}"
-        if (self.path != "/save" or self.headers.get("Host") != host or
+        if (self.path not in ("/save", "/audio/play", "/audio/cancel") or self.headers.get("Host") != host or
                 self.headers.get("Origin") != "http://" + host or
                 self.headers.get_content_type() != "application/json"):
             return self.send_error(403)
+        if self.path.startswith("/audio/"):
+            return self.audio_post()
         try:
             size = int(self.headers.get("Content-Length", "0"))
             if not 0 < size <= 4 * 1024 * 1024:
@@ -76,6 +88,24 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond("Kontroller ID, tekst, kontrollkoder og tomme sider.".encode(), "text/plain", 400)
         self.respond(result.encode(), "text/plain")
 
+    def audio_post(self):
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size <= 2048:
+                return self.send_error(413)
+            data = json.loads(self.rfile.read(size))
+            if not isinstance(data, dict):
+                raise ValueError("Expected object")
+            if self.path == "/audio/cancel":
+                cancelled = self.server.audio.cancel(self.server.audio.request_id(data))
+                return self.respond(json.dumps({"cancelled": cancelled}).encode(), "application/json")
+            token, stream = self.server.audio.open(data)
+        except (ValueError, TypeError, KeyError):
+            return self.respond(json.dumps({"error": "Ugyldig SFX-forespørsel."}).encode(), "application/json", 400)
+        except RuntimeError as error:
+            return self.respond(json.dumps({"error": str(error)}).encode(), "application/json", 503)
+        self.server.audio.serve(self, token, stream)
+
     def do_GET(self):
         if self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}":
             return self.send_error(403)
@@ -90,7 +120,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_error(422)
             return self.respond(json.dumps(ids).encode(), "application/json")
         if self.path == "/catalog.json":
-            return self.respond(catalog(self.server.previews), "application/json")
+            return self.respond(catalog(self.server.previews, getattr(self.server, "audio", None)), "application/json")
         if self.path.startswith("/preview/"):
             path = self.server.previews.get(self.path[len("/preview/"):])
             if not path:
@@ -118,7 +148,12 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
-if __name__ == "__main__":
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--raw-only", action="store_true", help="skip the native engine")
+    parser.add_argument("--no-build", action="store_true", help="use prepared engine objects")
+    parser.add_argument("--no-browser", action="store_true")
+    args = parser.parse_args()
     if not HEADER.is_file():
         raise SystemExit(f"Missing message file: {HEADER}")
     with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
@@ -127,11 +162,24 @@ if __name__ == "__main__":
         except (OSError, ValueError) as error:
             print(f"Preview unavailable: {error}")
             server.previews = {}
-        print(f"{len(server.previews)} local SFX previews")
+        server.audio = AudioBridge()
+        if not args.raw_only:
+            try:
+                server.audio = load_engine(build=not args.no_build)
+            except (OSError, ValueError, ImportError, RuntimeError, subprocess.SubprocessError) as error:
+                print(f"Native SFX unavailable; keeping editor/raw preview: {error}", flush=True)
+        print(f"{len(server.audio.metadata()['mixed'])} mixed SFX / {len(server.previews)} raw previews", flush=True)
         url = f"http://127.0.0.1:{server.server_port}{INDEX}"
         print(f"{url}\nCtrl+C to stop.", flush=True)
-        webbrowser.open(url)
+        if not args.no_browser:
+            webbrowser.open(url)
         try:
             server.serve_forever()
         except KeyboardInterrupt:
             pass
+        finally:
+            server.audio.cancel()
+
+
+if __name__ == "__main__":
+    main()
