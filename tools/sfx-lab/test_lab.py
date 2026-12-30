@@ -44,7 +44,7 @@ class LabTests(unittest.TestCase):
         self.assertEqual(by_id[0x6880]["presets"], [])
         self.assertEqual(by_id[0x3858]["presets"][0]["duration"], .95)
         self.assertEqual(list(range(18)), [s["id"] for s in data["specs"]])
-        for path in ("/", "/app.js", "/style.css"):
+        for path in ("/", "/app.js", "/workspace.js", "/style.css"):
             with urlopen(self.url + path) as response:
                 self.assertTrue(response.read())
 

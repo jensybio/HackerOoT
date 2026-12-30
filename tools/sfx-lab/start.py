@@ -1,6 +1,7 @@
 """Loopback SFX Lab. Stream original engine PCM to a browser."""
 import argparse
 import base64
+import errno
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
@@ -22,7 +23,7 @@ import run_task
 
 BANKS = ("Player", "Item", "Environment", "Enemy", "System", "Ocarina", "Voice")
 STATIC = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"),
-          "/app.js": ("app.js", "text/javascript")}
+          "/app.js": ("app.js", "text/javascript"), "/workspace.js": ("workspace.js", "text/javascript")}
 
 
 def library(engine):
@@ -206,18 +207,32 @@ class Handler(BaseHTTPRequestHandler):
         self.send_line({"type": "pcm", "data": base64.b64encode(data).decode("ascii")})
 
 
+DEFAULT_PORT = 38472
+
+
+def lab_server(engine, port=None):
+    """Stable local origin for workspace preferences, with a collision fallback."""
+    try:
+        return Server(("127.0.0.1", DEFAULT_PORT if port is None else port), engine)
+    except OSError as error:
+        if port is not None or error.errno != errno.EADDRINUSE:
+            raise
+        print(f"SFX Lab port {DEFAULT_PORT} is occupied; using a temporary port.", flush=True)
+        return Server(("127.0.0.1", 0), engine)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--port", type=int, default=0)
+    parser.add_argument("--port", type=int, help="override the default loopback port; 0 chooses a free port")
     parser.add_argument("--no-browser", action="store_true")
     parser.add_argument("--no-build", action="store_true", help="use prepared engine objects")
     args = parser.parse_args()
     if not args.no_build:
         subprocess.run(["make", "-C", str(ENGINE), "inspector"], check=True)
     engine = playback.Engine()
-    with Server(("127.0.0.1", args.port), engine) as server:
+    with lab_server(engine, args.port) as server:
         url = f"http://127.0.0.1:{server.server_port}/"
-        print(f"SFX Lab 0.5 | {url}", flush=True)
+        print(f"SFX Lab 0.6 | {url}", flush=True)
         if not args.no_browser:
             webbrowser.open(url)
         try:

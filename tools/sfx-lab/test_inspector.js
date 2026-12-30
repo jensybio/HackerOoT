@@ -97,3 +97,21 @@ $("inspectorBack").onclick();
 assert.match($("sequenceTarget").textContent,/0x6800/);
 assert.equal(vm.runInContext("selectedSource",sandbox),"b");
 console.log("[PASS] Sequence tab context, related navigation, Source selection preserved");
+
+// New controls still produce the old request contract and do not mutate a take.
+vm.runInContext(`
+catalog.specs=[{id:0,name:"Default",rate:32000},{id:16,name:"Low Fidelity",rate:22050}];
+$("spec").value="16"; $("echo").value="127"; $("playMode").value="timed"; $("duration").value="2.5";
+$("seedMode").value="fixed"; $("seedValue").value="0x1234"; setMix("wet"); acoustic();
+const captured = sfxSettings(0x6800,true);
+setMix("full"); $("echo").value="0"; acoustic();
+`,sandbox);
+assert.equal(vm.runInContext("captured.mix",sandbox),"wet");
+assert.equal(vm.runInContext("captured.echo",sandbox),127);
+assert.equal(vm.runInContext("captured.spec",sandbox),16);
+assert.equal(vm.runInContext("captured.seed",sandbox),0x1234);
+assert.equal(vm.runInContext("captured.stop",sandbox),2.5);
+assert.equal($("rate").textContent,"22.05 kHz");
+$("seedLock").onclick();assert.equal($("seedValue").readOnly,true);
+$("seedLock").onclick();assert.equal($("seedValue").readOnly,false);
+console.log("[PASS] Acoustic snapshot, native spec rate, timed playback and seed lock");

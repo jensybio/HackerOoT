@@ -5,16 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SFX Lab</title>
   <link rel="stylesheet" href="/style.css">
+  <script defer src="/workspace.js"></script>
   <script defer src="/app.js"></script>
 </head>
 <body>
   <header class="top">
-    <div class="brand"><span class="mark" aria-hidden="true">▮▂▆▃▇</span><h1>SFX Lab</h1><span class="version">0.5</span></div>
-    <div class="engine"><i></i><span id="engineState">Connecting to engine</span></div>
+    <div class="brand"><span class="mark" aria-hidden="true">▮▂▆▃▇</span><h1>SFX Lab</h1><span class="version">0.6</span></div>
+    <div class="top-actions"><div class="engine"><i></i><span id="engineState">Connecting to engine</span></div><button id="resetWorkspace" class="quiet" title="Restore the default workspace">Reset Workspace</button></div>
   </header>
-  <main>
-    <section class="library panel">
-      <div class="panelhead"><h2>Library</h2><span id="count" class="muted">Loading…</span></div>
+  <main id="workspace">
+    <section class="library panel" data-pane="library">
+      <div class="panelhead" data-maximize="library"><h2>Library</h2><div class="head-actions"><span id="count" class="muted">Loading…</span><button type="button" class="maximize icon-button" data-panel="library" aria-pressed="false" title="Maximize library" aria-label="Maximize library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg></button></div></div>
       <div class="filters">
         <label class="sr" for="search">Search sounds</label>
         <input id="search" type="search" placeholder="Search name or ID" autocomplete="off">
@@ -25,48 +26,52 @@
       <div id="sounds" role="listbox" aria-label="Sound effects" tabindex="0"></div>
       <div class="hint">↑ ↓ Select · Space Play / Stop · Double-click Play</div>
     </section>
-    <section class="details">
-      <section class="panel current">
-        <div class="eyebrow">SELECTED SOUND</div>
+
+    <section class="panel current" data-pane="monitor">
+      <div class="panelhead" data-maximize="monitor"><h2>Selected Sound</h2><button type="button" class="maximize icon-button" data-panel="monitor" aria-pressed="false" title="Maximize monitor" aria-label="Maximize monitor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg></button></div>
+      <div class="monitor-body">
         <div class="identity"><span id="soundId" class="id">—</span><span id="soundBank" class="muted"></span></div>
-        <h2 id="soundName">Select a sound</h2>
+        <h3 id="soundName">Select a sound</h3>
         <p id="symbol" class="symbol"></p>
         <div id="scanStatus" class="scan-message"></div>
-      </section>
-      <section class="panel acoustics">
-        <div class="panelhead"><h2>Acoustic environment</h2><button id="reset" class="quiet">Reset</button></div>
-        <label for="spec">Audio Spec</label>
-        <select id="spec"></select>
-        <div class="field"><label for="echo">Room Echo</label><output id="echoValue">0 / 127</output></div>
-        <input type="range" id="echo" min="0" max="127" value="0">
-        <div class="seg" role="group" aria-label="Mix">
-          <button data-mix="dry">Dry</button><button data-mix="full" aria-pressed="true">Full</button><button data-mix="wet">Wet</button>
+        <div class="take-settings">
+          <div class="field playback-row"><label>Playback</label>
+            <select id="playMode" hidden aria-label="Playback mode"><option value="vanilla">Vanilla</option><option value="timed">Timed</option><option value="gameplay" id="gameplayMode" disabled>Gameplay</option></select>
+            <div class="seg" role="group" aria-label="Playback mode">
+              <button data-play-mode="vanilla" aria-pressed="true" title="Follow the original sequence lifetime">Vanilla</button>
+              <button data-play-mode="timed" aria-pressed="false" title="Release after a chosen duration">Timed</button>
+              <button data-play-mode="gameplay" aria-pressed="false" disabled>Gameplay</button>
+            </div>
+          </div>
+          <div class="field" id="durationRow" hidden><label for="duration">Stop after (s)</label><input type="number" id="duration" min="0.1" max="60" step="0.1" value="10"></div>
+          <div class="field" id="gameplayRow" hidden><label for="preset">Preset</label><select id="preset"></select></div>
+          <div class="hint" id="gameplayInfo" hidden></div>
+          <div class="field seed-row"><label for="seedValue">Seed</label>
+            <select id="seedMode" hidden><option value="random">Random</option><option value="fixed">Fixed</option></select>
+            <div class="seed-controls"><input id="seedValue" type="text" value="0x12345678" readonly aria-label="Playback seed" title="Last random seed, or a fixed 32-bit unsigned integer (hex or decimal)" spellcheck="false">
+              <button id="seedLock" class="quiet" aria-pressed="false" title="Lock the last seed"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path id="seedLockPath" d="M8 11V7a4 4 0 0 1 8 0"/></svg><span id="seedLabel">Random</span></button>
+            </div>
+          </div>
         </div>
-        <div class="field"><span>Sample rate</span><strong id="rate">32 kHz</strong></div>
-        <div class="field"><label for="playMode">Playback</label>
-          <select id="playMode" title="Vanilla follows the original sequence; Timed issues a stop after the chosen duration.">
-            <option value="vanilla">Vanilla</option><option value="timed">Timed</option><option value="gameplay" id="gameplayMode" disabled>Gameplay</option>
-          </select>
-        </div>
-        <div class="field" id="durationRow" hidden><label for="duration">Stop after (s)</label>
-          <input type="number" id="duration" min="0.1" max="60" step="0.1" value="10">
-        </div>
-        <div class="field" id="gameplayRow" hidden><label for="preset">Preset</label>
-          <select id="preset"></select>
-        </div>
-        <div class="hint" id="gameplayInfo" hidden></div>
-        <div class="field"><label for="seedMode">Seed</label>
-          <select id="seedMode"><option value="random">Random</option><option value="fixed">Fixed</option></select>
-          <input id="seedValue" type="text" value="0x12345678" readonly aria-label="Playback seed" title="Last random seed, or a fixed 32-bit unsigned integer (hex or decimal)" spellcheck="false">
-        </div>
-        <div class="hint">Settings apply to the next playback.</div>
-      </section>
-      <section class="panel inspector">
-        <div class="panelhead"><h2>Inspector</h2><span id="font" class="muted"></span></div>
-        <div id="relatedHeader" hidden>
-          <button id="inspectorBack" class="quiet">← Back</button>
-          <div class="inspect-row"><strong id="relatedTitle"></strong><button id="relatedPlay" class="inline-play" aria-label="Play related SFX">▶</button></div>
-        </div>
+      </div>
+  <div class="transport">
+    <div class="controls">
+      <button id="play" class="primary" disabled aria-label="Play">▶ <span>Play</span></button>
+      <button id="stop" disabled aria-label="Stop" title="Release with original tail; press again to cut immediately">■ <span>Stop</span></button>
+      <button id="repeat" aria-pressed="false" title="Repeat playback">↻ <span>Repeat</span></button>
+    </div>
+    <div class="progress">
+      <div class="field"><span id="status" role="status">Ready</span><span id="clock">0.00 s</span></div>
+      <div class="track"><div id="progressBar"></div></div>
+    </div>
+    <div class="volume"><label for="volume">Master <output id="volumeValue">75%</output></label><input id="volume" type="range" min="0" max="100" value="75"></div>
+    <button id="export" disabled title="Export the last complete unscaled PCM take as WAV (up to 120 seconds)">↓ WAV</button>
+  </div>
+
+    </section>
+
+      <section class="panel inspector" data-pane="inspector">
+        <div class="panelhead" data-maximize="inspector"><h2>Inspector</h2><div class="head-actions"><span id="font" class="muted"></span><button type="button" class="maximize icon-button" data-panel="inspector" aria-pressed="false" title="Maximize inspector" aria-label="Maximize inspector"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg></button></div></div>
         <div class="inspector-layout">
           <nav class="inspector-rail" aria-label="Inspector views">
             <button id="sourceTab" title="Source Inspector" aria-label="Source Inspector" aria-pressed="true" aria-controls="sourceView">
@@ -76,7 +81,12 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v15h4M4 11h4M8 4h12M11 11h9M11 19h9"/></svg>
             </button>
           </nav>
-          <div class="inspector-content">
+          <div class="inspector-content" id="inspectorScroll">
+        <div id="relatedHeader" hidden>
+          <button id="inspectorBack" class="quiet">← Back</button>
+          <div class="inspect-row"><strong id="relatedTitle"></strong><button id="relatedPlay" class="inline-play" aria-label="Play related SFX">▶</button></div>
+        </div>
+
             <div id="sourceView">
         <div class="field"><span>Sources</span><span id="sourceOrigin" class="muted">—</span></div>
         <div id="sources" class="sources"></div>
@@ -94,20 +104,66 @@
           </div>
         </div>
       </section>
+
+    <section class="panel acoustics" data-pane="mixer">
+      <div class="panelhead" data-maximize="mixer"><h2>Acoustic Environment</h2><div class="head-actions"><button id="reset" class="quiet" title="Reset acoustic settings">Reset</button><button type="button" class="maximize icon-button" data-panel="mixer" aria-pressed="false" title="Maximize mixer" aria-label="Maximize mixer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg></button></div></div>
+      <div class="mixer-body">
+        <select id="spec" hidden aria-label="Native Audio Spec"></select>
+        <input type="range" id="echo" min="0" max="127" value="0" hidden>
+        <div class="knob-grid">
+          <div class="knob-group">
+  <label id="specLabel">Audio Spec</label>
+  <div class="knob" id="specKnob" role="slider" tabindex="0" aria-labelledby="specLabel" aria-valuemin="0" aria-valuemax="17" aria-valuenow="0" aria-valuetext="Default" title="Choose one of 18 native acoustic configurations · Drag vertically, scroll or use arrow keys; double-click to reset">
+    <svg viewBox="0 0 112 112" aria-hidden="true">
+      <path class="knob-track" d="M25.59 86.41 A43 43 0 1 1 86.41 86.41"/>
+      <g class="knob-ticks"></g><circle class="knob-rim" cx="56" cy="56" r="32"/><circle class="knob-face" cx="56" cy="56" r="27"/>
+      <g class="knob-pointer"><path d="M56 29V40"/></g>
+      <text class="knob-number" x="56" y="60" text-anchor="middle">0</text>
+    <text class="knob-end" x="13" y="106" text-anchor="middle">0</text><text class="knob-end" x="99" y="106" text-anchor="middle">17</text>
+    </svg>
+  </div>
+  <output id="specValue" class="knob-display">Default</output>
+</div>
+          <div class="knob-group">
+  <label id="echoLabel">Room Echo</label>
+  <div class="knob" id="echoKnob" role="slider" tabindex="0" aria-labelledby="echoLabel" aria-valuemin="0" aria-valuemax="127" aria-valuenow="0" aria-valuetext="0 / 127" title="Adjust the room echo contribution · Drag vertically, scroll or use arrow keys; double-click to reset">
+    <svg viewBox="0 0 112 112" aria-hidden="true">
+      <path class="knob-track" d="M25.59 86.41 A43 43 0 1 1 86.41 86.41"/>
+      <g class="knob-ticks"></g><circle class="knob-rim" cx="56" cy="56" r="32"/><circle class="knob-face" cx="56" cy="56" r="27"/>
+      <g class="knob-pointer"><path d="M56 29V40"/></g>
+      <text class="knob-number" x="56" y="60" text-anchor="middle">0</text>
+    <text class="knob-end" x="13" y="106" text-anchor="middle">0</text><text class="knob-end" x="99" y="106" text-anchor="middle">127</text>
+    </svg>
+  </div>
+  <output id="echoValue" class="knob-display">0 / 127</output>
+</div>
+          <div class="knob-group">
+  <label id="mixLabel">Mix</label>
+  <div class="knob" id="mixKnob" role="slider" tabindex="0" aria-labelledby="mixLabel" aria-valuemin="0" aria-valuemax="2" aria-valuenow="1" aria-valuetext="Dry · Full · Wet" title="Choose isolated direct, native full, or isolated effect return · Drag vertically, scroll or use arrow keys; double-click to reset">
+    <svg viewBox="0 0 112 112" aria-hidden="true">
+      <path class="knob-track" d="M25.59 86.41 A43 43 0 1 1 86.41 86.41"/>
+      <g class="knob-ticks"></g><circle class="knob-rim" cx="56" cy="56" r="32"/><circle class="knob-face" cx="56" cy="56" r="27"/>
+      <g class="knob-pointer"><path d="M56 29V40"/></g>
+      <text class="knob-number" x="56" y="60" text-anchor="middle">1</text>
+    <text class="knob-end" x="13" y="106" text-anchor="middle">Dry</text><text class="knob-end" x="99" y="106" text-anchor="middle">Wet</text>
+    </svg>
+  </div>
+  <output id="mixValue" class="knob-display">Dry · Full · Wet</output>
+</div>
+        </div>
+        <div class="field sample-rate"><span>Native sample rate</span><strong id="rate">32 kHz</strong></div>
+        <div class="meter" aria-label="Stereo PCM output before master volume">
+          <div class="field"><label>Stereo Output</label><span class="muted">Pre-master · dBFS</span></div>
+          <div class="meter-row"><span>L</span><div class="meter-track" id="meterL"><div class="meter-fill"></div><div class="meter-peak"></div></div><output id="meterLValue">−∞</output></div>
+          <div class="meter-row"><span>R</span><div class="meter-track" id="meterR"><div class="meter-fill"></div><div class="meter-peak"></div></div><output id="meterRValue">−∞</output></div>
+          <div class="meter-scale"><span>−60</span><span>−48</span><span>−36</span><span>−24</span><span>−12</span><span>0</span></div>
+        </div>
+        <div class="hint" id="acousticHint">Settings apply to the next playback.</div>
+      </div>
     </section>
+
+    <div id="columnSplitter" class="splitter vertical" role="separator" aria-label="Left panel width" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="46" tabindex="0" title="Drag or use Left/Right; double-click for default"></div>
+    <div id="rowSplitter" class="splitter horizontal" role="separator" aria-label="Top panel height" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="52" tabindex="0" title="Drag or use Up/Down; double-click for default"></div>
   </main>
-  <footer class="transport">
-    <div class="controls">
-      <button id="play" class="primary" disabled aria-label="Play">▶ <span>Play</span></button>
-      <button id="stop" disabled aria-label="Stop" title="Release with original tail; press again to cut immediately">■ <span>Stop</span></button>
-      <button id="repeat" aria-pressed="false" title="Repeat playback">↻ <span>Repeat</span></button>
-    </div>
-    <div class="progress">
-      <div class="field"><span id="status" role="status">Ready</span><span id="clock">0.00 s</span></div>
-      <div class="track"><div id="progressBar"></div></div>
-    </div>
-    <div class="volume"><label for="volume">Volume <output id="volumeValue">75%</output></label><input id="volume" type="range" min="0" max="100" value="75"></div>
-    <button id="export" disabled title="Export the last complete unscaled PCM take as WAV (up to 120 seconds)">↓ WAV</button>
-  </footer>
 </body>
 </html>

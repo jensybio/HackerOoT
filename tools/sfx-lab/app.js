@@ -12,6 +12,8 @@ const title = s => s.name.replace(/^NA_SE_[A-Z]+_/, "").toLowerCase()
 const labels = {natural: "Natural", stop: "Timed stop", stopped: "Timed stop", blocked: "Blocked", empty: "Empty", silent: "Silent", unscanned: "Unknown"};
 let catalog, selected, visible = [], mix = "full", job = null, take = null;
 let context, gain, serial = 0, scanSort = 0;
+let meter = null;
+const knobs = {}, mixModes = ["dry","full","wet"];
 const observed = new Map(), observedSilent = new Set(), reverse = new Map();
 const repeat = () => $("repeat").getAttribute("aria-pressed") === "true";
 function indexSources(id, sources) {
@@ -191,9 +193,9 @@ function inlineState() {
   });
 }
 function inspectRelated(id) {
-  mainScroll = document.querySelector(".inspector").scrollTop;
+  mainScroll = $("inspectorScroll").scrollTop;
   relatedId = id; inspector();
-  document.querySelector(".inspector").scrollTop = 0;
+  $("inspectorScroll").scrollTop = 0;
 }
 function inspector() {
   if (!selected) return;
@@ -253,7 +255,7 @@ function inspector() {
 }
 $("inspectorBack").onclick = () => {
   relatedId = null; inspector();
-  document.querySelector(".inspector").scrollTop = mainScroll;
+  $("inspectorScroll").scrollTop = mainScroll;
 };
 const byId = new Map();
 function select(s, scroll = false) {
@@ -316,13 +318,44 @@ function step(delta) {
   select(visible[Math.max(0, Math.min(visible.length-1, i < 0 ? 0 : i+delta))], true);
 }
 function setMix(value) {
+  if (!mixModes.includes(value)) return;
   mix = value;
-  document.querySelectorAll("[data-mix]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mix === mix)));
+  knobs.mix?.set(mixModes.indexOf(value));
+  acousticHint();
+}
+function acousticHint() {
+  const hint = $("acousticHint");
+  if (job?.settings.source) hint.textContent = "Raw source audition bypasses acoustic settings.";
+  else if (job && (job.settings.spec !== Number($("spec").value) ||
+      job.settings.echo !== Number($("echo").value) || job.settings.mix !== mix))
+    hint.textContent = "Current take: Spec "+job.settings.spec+" · Echo "+job.settings.echo+
+      " · "+job.settings.mix.toUpperCase()+" → changes apply to the next playback.";
+  else hint.textContent = "Settings apply to the next playback.";
 }
 function acoustic() {
-  $("echoValue").textContent = $("echo").value + " / 127";
+  if (!catalog?.specs) return;
   const spec = catalog.specs.find(s => s.id === Number($("spec").value));
+  if (!spec) return;
+  knobs.spec?.set(spec.id);
+  knobs.echo?.set(Number($("echo").value));
+  $("echoValue").textContent = $("echo").value + " / 127";
   $("rate").textContent = (spec.rate / 1000) + " kHz";
+  acousticHint();
+}
+function initKnobs() {
+  knobs.spec = SfxWorkspace.createKnob($("specKnob"),{
+    max:17,initial:0,ticks:18,display:value=>({label:catalog.specs.find(s=>s.id===value)?.name||"Spec "+value}),
+    onChange:value=>{$("spec").value=String(value);acoustic();}
+  });
+  knobs.echo = SfxWorkspace.createKnob($("echoKnob"),{
+    max:127,initial:0,ticks:13,display:value=>({label:value+" / 127"}),
+    onChange:value=>{$("echo").value=String(value);acoustic();}
+  });
+  knobs.mix = SfxWorkspace.createKnob($("mixKnob"),{
+    max:2,initial:1,ticks:3,pixels:70,display:value=>{
+      const name=["Dry","Full","Wet"][value];return {center:name,label:name};
+    },onChange:value=>setMix(mixModes[value])
+  });
 }
 function volume() {
   $("volumeValue").textContent = $("volume").value + "%";
@@ -334,6 +367,7 @@ function transport(active, message) {
   $("stop").disabled = !active;
   $("stop").querySelector("span").textContent = job && job.releasing ? "Cut" : "Stop";
   $("status").textContent = message;
+  acousticHint();
   inlineState();
 }
 function kill(j) {
@@ -368,10 +402,13 @@ function updatePresets() {
   $("preset").replaceChildren(...presets.map(p => new Option(p.label, p.key)));
   if (presets.some(p => p.key === prior)) $("preset").value = prior;
   $("gameplayMode").disabled = !presets.length;
+  for (const button of document.querySelectorAll("[data-play-mode=gameplay]")) button.disabled = !presets.length;
   if (!presets.length && $("playMode").value === "gameplay") $("playMode").value = "vanilla";
   playbackMode();
 }
 function playbackMode() {
+  for (const button of document.querySelectorAll("[data-play-mode]"))
+    button.setAttribute("aria-pressed",String(button.dataset.playMode === $("playMode").value));
   const active = $("playMode").value === "gameplay";
   $("durationRow").hidden = $("playMode").value !== "timed";
   $("gameplayRow").hidden = $("gameplayInfo").hidden = !active;
@@ -386,7 +423,12 @@ function parseSeed(value) {
   return Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff ? seed : null;
 }
 function seedMode() {
-  $("seedValue").readOnly = $("seedMode").value === "random";
+  const fixed = $("seedMode").value === "fixed";
+  $("seedValue").readOnly = !fixed;
+  $("seedLock").setAttribute("aria-pressed",String(fixed));
+  $("seedLock").title = fixed ? "Unlock for a new random seed each take" : "Lock the last seed";
+  $("seedLabel").textContent = fixed ? "Fixed" : "Random";
+  $("seedLockPath").setAttribute("d",fixed ? "M8 11V7a4 4 0 0 1 8 0v4" : "M8 11V7a4 4 0 0 1 8 0");
 }
 function sfxSettings(id, libraryMode) {
   const settings = {id, spec:Number($("spec").value), echo:Number($("echo").value), mix, live:true};
@@ -424,8 +466,9 @@ function inlinePreview(kind, value) {
 async function startPreview(settings, previewKey) {
   clearTake();
   const j = {request:Date.now()+"-"+(++serial)+"-"+Math.random().toString(36).slice(2),
-    settings, previewKey, controller:new AbortController(), nodes:new Set(), chunks:[], frames:0, rate:0, next:0, first:0, done:false, underruns:0, releasing:false, recorded:true, releasePending:false};
+    settings, previewKey, controller:new AbortController(), nodes:new Set(), chunks:[], frames:0, rate:0, next:0, first:0, done:false, underruns:0, releasing:false, recorded:true, releasePending:false, meterQueue:[]};
   job = j; transport(true, "Preparing sound…");
+  meter?.start();
   $("clock").textContent = "0.00 s"; $("progressBar").style.width = "0%";
   try {
     if (!context) { context = new (window.AudioContext || window.webkitAudioContext)(); gain = context.createGain(); gain.connect(context.destination); volume(); }
@@ -486,6 +529,10 @@ function message(j, msg) {
       j.underruns++; j.next = context.currentTime + .025;
       transport(true, j.releasing ? "Releasing · stream recovered" : "Playing · stream recovered");
     }
+    // Visualize only PCM whose scheduled playback time has arrived. Keep a
+    // short bounded queue even when requestAnimationFrame pauses in a hidden tab.
+    while(j.meterQueue.length && j.meterQueue[0].end < context.currentTime-.15) j.meterQueue.shift();
+    j.meterQueue.push(...SfxWorkspace.pcmWindows(view,frames,j.rate,j.next));
     node.start(j.next); j.next += buffer.duration;
     j.frames += frames;
     if (j.recorded && j.frames <= j.rate * 120) j.chunks.push(bytes);
@@ -547,8 +594,12 @@ function exportWav() {
   link.click(); setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 $("play").onclick = play; $("stop").onclick = release;
-$("playMode").onchange = playbackMode; $("preset").onchange = playbackMode; playbackMode();
-$("seedMode").onchange = seedMode; seedMode();
+$("playMode").onchange = playbackMode; $("preset").onchange = playbackMode;
+document.querySelectorAll("[data-play-mode]").forEach(b=>b.onclick=()=>{$("playMode").value=b.dataset.playMode;playbackMode();});
+playbackMode();
+$("seedMode").onchange = seedMode;
+$("seedLock").onclick = () => { $("seedMode").value = $("seedMode").value === "fixed" ? "random" : "fixed"; seedMode(); };
+seedMode();
 $("sortScan").onclick = () => {
   scanSort = scanSort === 0 ? 1 : scanSort === 1 ? -1 : 0;
   $("sortArrow").textContent = scanSort === 1 ? "↑" : scanSort === -1 ? "↓" : "↕";
@@ -559,27 +610,31 @@ $("repeat").onclick = () => $("repeat").setAttribute("aria-pressed", String(!rep
 $("export").onclick = exportWav; $("volume").oninput = volume;
 $("echo").oninput = acoustic; $("spec").onchange = acoustic;
 $("reset").onclick = () => { $("spec").value = "0"; $("echo").value = "0"; setMix("full"); acoustic(); };
-document.querySelectorAll("[data-mix]").forEach(b => b.onclick = () => setMix(b.dataset.mix));
+
 $("search").oninput = () => filter(); $("bank").onchange = () => filter();
 $("search").onkeydown = e => { if (catalog && e.key === "ArrowDown") { e.preventDefault(); $("sounds").focus(); step(0); } };
 $("sounds").onkeydown = e => {
   if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); step(e.key === "ArrowUp" ? -1 : 1); }
 };
 document.addEventListener("keydown", e => {
-  if (e.code === "Space" && !e.repeat && !e.target.closest("input,select,button,textarea")) {
+  if (e.code === "Space" && !e.repeat && !e.target.closest("input,select,button,textarea,[role=slider],[role=separator]")) {
     e.preventDefault(); if (job) release(); else play();
   }
 });
 window.addEventListener("pagehide", () => { if (job) kill(job); });
 (async () => {
   try {
+    SfxWorkspace.initLayout($("workspace"));
+    meter = SfxWorkspace.createMeter(() => ({
+      active:!!job, peaks:job&&context ? SfxWorkspace.audiblePeaks(job.meterQueue,context.currentTime) : [0,0]
+    }));
     const response = await fetch("/api/catalog");
     if (!response.ok) throw Error(response.statusText);
     catalog = await response.json();
     for (const s of catalog.sounds) { byId.set(s.id,s); indexSources(s.id,s.sources); }
     for (const bank of new Set(catalog.sounds.map(s=>s.bank))) $("bank").add(new Option(bank, bank));
     for (const s of catalog.specs) $("spec").add(new Option(s.id + " · " + s.name,s.id));
-    acoustic(); select(byId.get(0x6880) || catalog.sounds[0]); filter(true);
+    initKnobs(); acoustic(); select(byId.get(0x6880) || catalog.sounds[0]); filter(true);
     $("engineState").textContent = "Engine ready · " + (catalog.hasScan ? "Dry scan loaded" : "No dry scan");
   } catch (error) { $("engineState").textContent = "Engine unavailable"; transport(false, error.message); }
 })();

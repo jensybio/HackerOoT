@@ -1,4 +1,4 @@
-# SFX Lab 0.5 — Sequence Inspector
+# SFX Lab 0.6 — Workspace
 
 A local front end for Z64 Audio Engine in Hero of Blocks. Uses the locally
 built game assets; no audio downloads, exported banks or pre-rendered WAV
@@ -17,9 +17,40 @@ The launcher prepares both playback runners and waveform audition tables,
 creates the local source index if needed, starts a loopback-only Python
 server and opens the default browser. The first index scan may take a few minutes. If the browser does not open, use the
 printed URL. Keep the terminal open; Ctrl-C shuts the server down.
-Use `--no-browser` for manual opening or `--port 8765` for a fixed port.
+Use `--no-browser` for manual opening. The default loopback port is 38472
+so browser layout preferences persist across normal launches. If occupied, a
+temporary port is chosen; pass `--port N` to choose another stable origin
+or `--port 0` for a free port.
 No npm packages or external web service are needed. A recent browser with
 Web Audio and streamed fetch support is required.
+
+## Workspace
+
+The four panels fill the viewport: Library upper left, Selected Sound upper
+right, Inspector lower left and Acoustic Environment lower right. The
+library, monitor settings, Inspector content and mixer scroll independently.
+Drag either divider, or focus it and use arrows (Shift for a bigger step),
+Home/End or double-click to reset. The splits are stored per browser origin.
+Maximize a panel using its button or double-click its header; Escape restores
+the four-panel view. Reset Workspace restores layout only.
+
+- Selected Sound contains the existing Play/Stop/Repeat transport, clock,
+  progress, Master volume, WAV export, Playback Mode and conditional
+  duration/preset. Lock Seed to reproduce the displayed take; unlock for
+  fresh random seeds. Master volume remains browser-only, not WAV gain.
+- Audio Spec (18 positions), Room Echo (0–127) and Mix (Dry/Full/Wet) are
+  stepped rotary controls. Drag vertically, use the scroll wheel, arrows,
+  Page Up/Down, Home/End or double-click to restore each default. The
+  grouped acoustic Reset restores Spec 0, Echo 0 and Full.
+- Stereo Output shows pre-master PCM **peak** levels on a −60 to 0 dBFS
+  scale, with a short peak hold and decay. The meter uses decoded native
+  stereo samples in short windows timed to scheduled Web Audio playback,
+  including raw-source auditions. It does not measure individual buses,
+  clipping inside the original DSP, or the user's output device level.
+  WAV capture and the audio graph are unchanged.
+- Specs, echo and mix still apply on the next play. During playback the
+  mixer indicates pending changes and raw audition bypass. No live mixing
+  or new dry/wet blend is introduced.
 
 ## Preview
 
@@ -121,6 +152,9 @@ make -C tools/z64-audio-engine test-inspector test-sequence-inspector
 python3 -B tools/sfx-lab/test_lab.py
 # Optional, if Node is installed:
 node tools/sfx-lab/test_inspector.js
+node tools/sfx-lab/test_workspace.js
+# Asset-free static/port check; opt-in browser smoke via HOB_TEST_BROWSER=1:
+python3 tools/sfx-lab/test_workspace.py
 ```
 
 Linux integration tests passed on the local Hero of Blocks assets:
