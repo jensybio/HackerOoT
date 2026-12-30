@@ -1,8 +1,16 @@
-# Z64 Audio Engine 0.9 – Dialogue Editor Integration
+# Z64 Audio Engine 1.0 – Stable SFX Foundation
 
 A host-side audio research project for Hero of Blocks. Centered SFX
 previews now start with a message SFX ID and pass through the game's
 request queue, channel selection, Sequence 0 and recompiled audio processor.
+
+Version 1.0 consolidates the verified centered SFX workflow in Hero of
+Blocks, including SFX Lab 0.5 and Dialogue Editor 0.7. It is not a
+complete emulation of every gameplay audio state or a general music engine.
+
+- [1.0 release and verification](docs/release-1.0.md)
+- [Ares playtest workflow](docs/ares-playtest.md)
+- [Roadmap and deferred work](docs/roadmap.md)
 
 ## Dialogue Editor
 
@@ -16,11 +24,14 @@ persisted message data. Launch from the project root:
 
 ## Source Inspector
 
-SFX Lab 0.4 uses a local source index combining a dry scan and reviewed
+SFX Lab 0.5 uses a local source index combining a dry scan and reviewed
 Sequence 0 selector arrays, including history-dependent voice and
 contextual instrument variants. Raw sources are decoded from the built
 ADPCM data at their AIFC sample rate; waveform auditions use the native
 tables. See [source inspector](docs/source-inspector.md).
+The separate read-only [Sequence Inspector](docs/sequence-inspector.md)
+observes runtime instructions and voice parameters under the selected
+preview settings; it is not an editor.
 
 ```sh
 make -C tools/z64-audio-engine test-inspector

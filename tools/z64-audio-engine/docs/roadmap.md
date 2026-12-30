@@ -1,7 +1,9 @@
 # Roadmap
 
-Each row names the evidence needed to close the milestone. 0.1 passed on Linux x86-64 and
-Apple Silicon. Keep changes local to this tool while exploring the port.
+The rows preserve milestone evidence, including historical pending checks.
+1.0 closes the centered SFX workflow for HoB; see the
+[release record](release-1.0.md) for what has and has not been verified.
+Keep the engine independent of the ROM build.
 
 | Version | Milestone | Exit test |
 | --- | --- | --- |
@@ -30,25 +32,25 @@ Apple Silicon. Keep changes local to this tool while exploring the port.
 | 0.8.2 | Advanced reverb | Half-rate feedback and single-bus routing tested on Linux. Mac listening confirmed. |
 | 0.8.3 | Variable sample rate | Spec 16 native 22050 Hz SFX. Nine paired Linux checks passed. Mac listening pending. |
 | 0.8.4 | Playback foundation | Isolated optimized PCM streams, reference comparison, cancellation and timing. |
-| SFX Lab 0.1 | Preview UI | Local HTTP PCM streaming, 1,153 catalog IDs, 18 specs and six byte-identical Linux comparisons passed. Browser and Mac listening pending. |
+| SFX Lab 0.1 | Preview UI | Local HTTP PCM streaming, 1,153 catalog IDs, 18 specs and six byte-identical Linux comparisons passed. Later Mac listening approved in the HoB reference test. |
 | HoB Audio Debug 0.1 | In-game reference | SFX Viewer with all 18 specs and 1,153 named IDs; host control-flow checks passed. ROM build and representative listening passed on Apple Silicon. See [audio-debug](../../../docs/hob/audio-debug.md). |
 | 0.8.5 | Authenticity | Representative controlled in-game listening approved on Apple Silicon; finite sustained previews differ from game lifecycle. |
-| 0.8.6 | Full SFX compatibility | 1,153/1,153 centered dry routes completed on Linux: 947 natural, 201 controlled stops, five silent. Mac spot checks pending. |
+| 0.8.6 | Full SFX compatibility | 1,153/1,153 centered dry routes completed on Linux: 947 natural, 201 controlled stops, five silent. Subsequent Mac compatibility checks approved. |
 | 0.8.7 | Sustained playback | Linux: ten byte-exact live/reference comparisons, 65-second Wind Trap, timed and dynamic stop, HTTP release/cancel. Mac listening pending. |
 | SFX Lab 0.2 | Sustained transport | Vanilla/timed, release/cut, bounded WAV capture; Linux HTTP verified, browser/Mac pending. |
-| 0.8.8 | Randomization | Linux: four sword-voice sets, varied footsteps and Spark retriggers, fixed-seed PCM parity, 1,153/1,153 default-seed dry routes. Mac listening pending. |
+| 0.8.8 | Randomization | Linux: four sword-voice sets, varied footsteps and Spark retriggers, fixed-seed PCM parity, 1,153/1,153 default-seed dry routes. Mac Spark, footstep and Link voice checks approved. |
 | SFX Lab 0.3 | Seed controls and Scan sort | Random/Fixed, export seed and reversible sort; browser listening pending. |
 | 0.8.9 | Gameplay presets | Native cadence for Link, horse and Dodongo; representative held events. Linux: 15 presets, 44 footstep combinations, 1,153/1,153 Vanilla IDs. Mac listening pending. |
 | SFX Lab 0.3.1 | Gameplay preview | Preset selector, contextual availability, existing release/export and seed controls. |
-| SFX Lab 0.4 | Source Inspector | 1,153 IDs, 1,815 indexed source links, raw auditions, per-source Shared With and subview. Linux tests passed, Mac listening pending. |
-| SFX Lab 0.5 | Sequence Inspector | On-demand bounded native trace, runtime operand bytes, ownership and parameter ranges; verify PCM unchanged. |
-| 0.9 | Dialogue Editor | Mixed SFX by name/ID, 18 specs, echo, native cancellation and raw fallback. Linux HTTP PCM parity passed; Mac/browser listening pending. |
-| 1.0 | Stable engine | Reproduce documented builds and tests on Apple Silicon and Linux x86-64. |
+| SFX Lab 0.4 | Source Inspector | 1,153 IDs, 1,815 indexed source links, raw auditions, per-source Shared With and subview. Linux tests passed; Mac source navigation and auditions approved. |
+| SFX Lab 0.5 | Sequence Inspector | On-demand bounded native trace, runtime operand bytes, ownership and parameter ranges; Linux PCM invariance checked; Mac prototype reviewed (readability remains limited). |
+| 0.9 | Dialogue Editor | Mixed SFX by name/ID, 18 specs, echo, native cancellation and raw fallback. Linux HTTP PCM parity passed; Mac Dialogue Editor integrated preview approved. |
+| 1.0 | Stable SFX foundation | Representative Linux regression tests and Mac human workflow approved. Full clean cross-platform build matrix not rerun; see release record. |
 
 Track channel, note and envelope events alongside each milestone without changing PCM.
 
 Future investigations include parameter curves, full event timelines, a separate SFX editor/maker,
-0.6 Gameplay Inspector (often-played-with and gameplay relationships),
+a possible Gameplay Inspector (Often Played With and gameplay relationships),
 live controls in SFX Lab, Music Lab for original compositions,
 format differences with MM and a possible Foundation port. These are separate
 decisions. A second processor is deferred.

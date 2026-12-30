@@ -7,6 +7,8 @@ not the native tool or pre-rendered wave files.
 ## Start
 
 Build Hero of Blocks for NTSC 1.0 and boot a settled, ordinary gameplay room.
+For the Mac pull/build/play command, see the
+[Ares playtest workflow](../../tools/z64-audio-engine/docs/ares-playtest.md).
 Open the HoB Debug menu with **L + D-Up**, select **SFX Viewer** and press A.
 Entry is rejected while a room is loading, in a message, cutscene, transition,
 game over, pause menu, or if audio is resetting. Gameplay is frozen while
@@ -47,8 +49,9 @@ Keep output volume reasonably comparable. R cycles these IDs in order:
 | 0x2857 | Wind Trap | Sustain and stop |
 | 0x087A | Magic Wind Normal | Multiple components |
 
-For sustained Wind Trap, press B after about four seconds, matching the
-native preview's controlled-stop policy. For room comparisons use Hello
+For sustained Wind Trap, compare Vanilla playback in SFX Lab, and release
+both previews after approximately the same interval. Alternatively select a
+four-second Timed preview and press B in-game after about four seconds. For room comparisons use Hello
 and Full, spec/echo 0/0, 0/96, 4/96, 7/96, 16/96. Random pitch choices
 vary in-game with the real audio clock, unlike the preview's fixed seed.
 Compare overall sound, not sample-for-sample identity.

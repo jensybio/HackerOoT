@@ -31,3 +31,12 @@ A full dry scan with one seed is not proof of all random branches.
 Also render the same event with different host block sizes and compare the
 concatenated output. This catches accidental dependence on browser buffering.
 No acoustic or digital comparison has been run in 0.0.
+
+
+## 1.0 evidence
+
+The [release record](release-1.0.md) documents the representative in-game
+listening approval and host-side digital regression tests. Host-to-host
+PCM equality does not imply PCM equality with the N64 or every gameplay
+context. Use the [HoB SFX Viewer](../../../docs/hob/audio-debug.md) for
+further controlled comparisons.
