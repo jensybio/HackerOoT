@@ -25,6 +25,10 @@ static s16 pcm[544 * 2];
 static _Alignas(16) u8 compressed[ASSET_SLOTS][VOICE_STRIDE];
 static int invalid;
 static int compactTrace;
+static int inspectTrace;
+static void InspectNoteStart(Note* note, SequenceLayer* layer);
+static void InspectNoteTick(Note* note, float base, float velocity, unsigned pan, float envelope);
+
 static EnvelopePoint attack[] = { { 60, 32000 }, { ADSR_HANG, 0 } };
 
 #ifdef Z64_SEQ0

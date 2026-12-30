@@ -21,6 +21,157 @@ function indexSources(id, sources) {
   }
 }
 let selectedSource = null, relatedId = null, sharedLimit = 12, mainScroll = 0;
+let inspectorMode = "source", sequenceTargetId = null, sequenceEpoch = 0;
+const inspectedSound = () => relatedId === null ? selected : byId.get(relatedId);
+function sequenceContext(sound) {
+  $("sequenceTarget").textContent = hex(sound.id) + " · " + title(sound);
+  if (sequenceTargetId === sound.id) return;
+  sequenceTargetId = sound.id;
+  sequenceEpoch++;
+  $("analyzeSequence").disabled = false;
+  $("sequenceResults").replaceChildren();
+  $("sequenceStatus").textContent = "Analyze with current settings and displayed seed.";
+}
+function inspectorTab(mode) {
+  inspectorMode = mode;
+  $("sourceView").hidden = mode !== "source";
+  $("sequenceView").hidden = mode !== "sequence";
+  $("sourceTab").setAttribute("aria-pressed", String(mode === "source"));
+  $("sequenceTab").setAttribute("aria-pressed", String(mode === "sequence"));
+  if (selected) sequenceContext(inspectedSound());
+}
+$("sourceTab").onclick = () => inspectorTab("source");
+$("sequenceTab").onclick = () => inspectorTab("sequence");
+const paramLabels = {basePitch:"Base pitch ×",channelPitch:"Channel pitch ×",layerBend:"Layer bend ×",
+  vibrato:"Vibrato ×",portamento:"Portamento ×",resamplingRate:"DSP resample ×",
+  velocity:"Velocity",envelope:"ADSR level",pan:"Pan (0–127)",left:"Left target (raw)",right:"Right target (raw)",
+  gain:"Gain (Q4.4)",send:"Reverb send (raw)"};
+function rangeText(bounds) {
+  const format = n => Number(n.toFixed(5)).toString();
+  return bounds[0] === bounds[1] ? format(bounds[0]) : format(bounds[0]) + " – " + format(bounds[1]);
+}
+const sec = n => n.toFixed(3) + " s";
+function disclosure(label, cls) {
+  const d = el("details", undefined, cls);
+  d.append(el("summary", label));
+  return d;
+}
+function instructionList(instructions, label = "Instructions") {
+  const d = disclosure(label + " · " + instructions.total + " variants / " +
+    instructions.executions + " executions", "seq-instructions");
+  d.append(el("div", "First-executed order · runtime operand bytes · repeated identical instructions grouped.", "hint"));
+  for (const op of instructions.rows) {
+    const row = el("div", undefined, "seq-op");
+    const addr = el("span", op.pc.toString(16).toUpperCase().padStart(4,"0"), "muted");
+    const args = op.args.map(x=>x.toString(16).toUpperCase().padStart(2,"0")).join(" ");
+    const name = el("span", op.name + (args ? "  " + args : ""));
+    name.title = "Opcode 0x" + op.opcode.toString(16).toUpperCase() + " · " + sec(op.first) +
+      (op.count > 1 ? " – " + sec(op.last) : "") + " · raw operands (hex)";
+    if (op.description) name.append(el("div", op.description, "muted"));
+    row.append(addr, name, el("span", "×" + op.count, "muted"));
+    d.append(row);
+  }
+  if (instructions.total > instructions.rows.length)
+    d.append(el("div", "Showing first " + instructions.rows.length + " variants.", "hint"));
+  return d;
+}
+function sequenceRender(data) {
+  const root = $("sequenceResults");
+  root.replaceChildren();
+  const summary = el("div", "Seed " + hex(data.seed) + " · Spec " + data.spec +
+    " · " + data.mix + " · Echo " + data.echo + (data.preset ? " · " + data.preset : ""), "hint");
+  root.append(summary, el("div", "Observed " + sec(data.duration) +
+    (data.capped ? " · Inspection stop at " + sec(data.stopSeconds) : data.stopped ? " · Timed stop" : "") +
+    (!data.finished ? " · observation limit reached" : "") + ". One run, not all source candidates.", "hint"));
+  const button = el("button", "▶", "inline-play");
+  button.title = "Play analyzed run";
+  button.setAttribute("aria-label", button.title);
+  button.dataset.preview = "analyzed:" + data.id;
+  button.onclick = () => {
+    if (job?.previewKey === button.dataset.preview) { release(); return; }
+    if (job) stop();
+    const settings = {id:data.id, seed:data.seed, spec:data.spec, mix:data.mix,
+      echo:data.echo, live:true};
+    if (data.preset) settings.preset = data.preset;
+    if (data.stopSeconds !== null) settings.stop = data.stopSeconds;
+    startPreview(settings, button.dataset.preview);
+  };
+  const playRow = el("div", undefined, "inspect-row");
+  playRow.append(el("span", "Play analyzed run", "inspect-label"), button);
+  root.append(playRow);
+  if (!data.observedSources.length) root.append(el("div", "No audible source observed in this run.", "hint"));
+  if (data.unmappedUpdates) root.append(el("div", data.unmappedUpdates + " voice updates without confirmed layer ownership.", "hint"));
+  for (const channel of data.channels) {
+    const section = disclosure("Channel " + channel.channel + " · " + channel.layers.length + " layers", "seq-channel");
+    section.open = true;
+    section.append(instructionList(channel.instructions));
+    for (const layer of channel.layers) {
+      const item = disclosure("Layer " + layer.layer + " · " + layer.noteCount + " voice allocations", "seq-layer");
+      item.open = channel.layers.length <= 2;
+      for (const source of layer.sources) {
+        const row = el("div", undefined, "inspect-row");
+        const audition = inlineButton("source", source, sourceLabel(source));
+        audition.disabled = !meta(source).available;
+        row.append(el("span", sourceLabel(source), "inspect-label"), audition);
+        item.append(row);
+      }
+      if (!layer.sources.length) item.append(el("div", "No voice observed for this layer.", "hint"));
+      else {
+        item.append(el("div", sec(layer.first) + " – " + sec(layer.last) + " · observed parameter ranges", "hint"));
+        const grid = el("div", undefined, "seq-parameters");
+        for (const [key,label] of Object.entries(paramLabels)) {
+          if (!(key in layer.parameters)) continue;
+          grid.append(el("span", label, "muted"), el("span", rangeText(layer.parameters[key])));
+        }
+        item.append(grid, el("div", "Envelope states: " + layer.states.join(", "), "hint"));
+        const notes = disclosure("Voice allocations · " + layer.noteCount, "seq-notes");
+        for (const note of layer.notes)
+          notes.append(el("div", "Slot " + note.slot + " #" + note.generation + " · " +
+            sec(note.start) + " – " + sec(note.end) + " · " + note.sources.map(sourceLabel).join(", "), "hint"));
+        if (layer.noteCount > layer.notes.length) notes.append(el("div", "Showing first " + layer.notes.length, "hint"));
+        item.append(notes);
+      }
+      item.append(instructionList(layer.instructions));
+      section.append(item);
+    }
+    root.append(section);
+  }
+  if (data.sequenceInstructions.total) root.append(instructionList(data.sequenceInstructions, "Global sequence / housekeeping"));
+}
+async function analyzeSequence() {
+  const sound = inspectedSound();
+  if (!sound) return;
+  const seed = parseSeed($("seedValue").value);
+  if (seed === null) { $("sequenceStatus").textContent = "Enter a valid seed first."; return; }
+  const settings = {id:sound.id, seed, spec:Number($("spec").value), mix, echo:Number($("echo").value)};
+  if (relatedId === null && $("playMode").value === "gameplay") settings.preset = $("preset").value;
+  if (relatedId === null && $("playMode").value === "timed") {
+    const duration = Number($("duration").value);
+    if (!Number.isFinite(duration) || duration < .1 || duration > 60) {
+      $("sequenceStatus").textContent = "Duration must be 0.1–60 s."; return;
+    }
+    settings.stop = duration;
+  }
+  const epoch = ++sequenceEpoch;
+  $("analyzeSequence").disabled = true;
+  $("sequenceResults").replaceChildren();
+  $("sequenceStatus").textContent = "Analyzing…";
+  try {
+    const response = await fetch("/api/analyze", {method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({request:"inspect-"+Date.now()+"-"+epoch, ...settings})});
+    const result = await response.json();
+    if (epoch !== sequenceEpoch) return;
+    if (!response.ok) throw Error(result.error || "Sequence analysis failed");
+    sequenceRender(result);
+    $("sequenceStatus").textContent = "Captured run · Analyze again to use changed settings.";
+  } catch (error) {
+    if (epoch === sequenceEpoch) $("sequenceStatus").textContent = error.message;
+  } finally {
+    if (epoch === sequenceEpoch) $("analyzeSequence").disabled = false;
+  }
+}
+$("analyzeSequence").onclick = analyzeSequence;
+
 const meta = source => catalog.sourceMeta[source] || {label:source, available:false};
 function sourceLabel(source) { return meta(source).label; }
 function inlineButton(kind, value, label) {
@@ -46,7 +197,8 @@ function inspectRelated(id) {
 }
 function inspector() {
   if (!selected) return;
-  const sound = relatedId === null ? selected : byId.get(relatedId);
+  const sound = inspectedSound();
+  sequenceContext(sound);
   const related = relatedId !== null;
   const sources = [...new Set([...sound.sources, ...(observed.get(sound.id) || [])])].sort();
   const silent = !sources.length && sound.status === "silent";

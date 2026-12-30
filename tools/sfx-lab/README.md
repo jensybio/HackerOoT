@@ -1,4 +1,4 @@
-# SFX Lab 0.4 — Source Inspector
+# SFX Lab 0.5 — Sequence Inspector
 
 A local front end for Z64 Audio Engine in Hero of Blocks. Uses the locally
 built game assets; no audio downloads, exported banks or pre-rendered WAV
@@ -62,6 +62,28 @@ Web Audio and streamed fetch support is required.
   continues but disables export of that take. A timed preview enables
   deliberate finite export. The file is assembled in memory only on export.
 
+## Sequence Inspector
+
+The icon rail switches between Source Inspector and Sequence Inspector,
+preserving source selection and Shared With navigation. Both inspect the
+current Library selection (or the explicitly opened related SFX).
+Click Analyze to capture one bounded run with the displayed seed, current
+acoustic settings and, for the Library selection, the current gameplay
+preset or timed stop. No audio is played by the analysis. The captured
+run can be auditioned with its settings, independently of later edits to
+the playback controls. A sustained run is stopped after at most four
+seconds, with up to seven seconds total observation including its tail.
+The first startup after an engine change may rebuild the source index.
+
+Channels and layers show observed sources, raw source auditions, actual
+parameter ranges, and voice allocations (physical slots can be reused).
+Instructions are grouped by their runtime address, opcode and operands,
+in order of first execution; counts and first/last times are retained.
+This is not a full chronological timeline or a sequence editor. Raw
+operand bytes and their selected interpretations are separate from
+observed playback parameter values. See
+[sequence inspector](../z64-audio-engine/docs/sequence-inspector.md).
+
 ## Source index
 
 The first startup creates `build/coverage/source-index.json` in the
@@ -95,7 +117,7 @@ the original PCM. No persistent mixer or editing yet.
 After preparing the engine, run:
 
 ```sh
-make -C tools/z64-audio-engine test-inspector
+make -C tools/z64-audio-engine test-inspector test-sequence-inspector
 python3 -B tools/sfx-lab/test_lab.py
 # Optional, if Node is installed:
 node tools/sfx-lab/test_inspector.js

@@ -9,7 +9,7 @@
 </head>
 <body>
   <header class="top">
-    <div class="brand"><span class="mark" aria-hidden="true">▮▂▆▃▇</span><h1>SFX Lab</h1><span class="version">0.4</span></div>
+    <div class="brand"><span class="mark" aria-hidden="true">▮▂▆▃▇</span><h1>SFX Lab</h1><span class="version">0.5</span></div>
     <div class="engine"><i></i><span id="engineState">Connecting to engine</span></div>
   </header>
   <main>
@@ -67,11 +67,31 @@
           <button id="inspectorBack" class="quiet">← Back</button>
           <div class="inspect-row"><strong id="relatedTitle"></strong><button id="relatedPlay" class="inline-play" aria-label="Play related SFX">▶</button></div>
         </div>
+        <div class="inspector-layout">
+          <nav class="inspector-rail" aria-label="Inspector views">
+            <button id="sourceTab" title="Source Inspector" aria-label="Source Inspector" aria-pressed="true" aria-controls="sourceView">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 10v4M7 6v12M11 3v18M15 8v8M19 5v14M23 10v4"/></svg>
+            </button>
+            <button id="sequenceTab" title="Sequence Inspector" aria-label="Sequence Inspector" aria-pressed="false" aria-controls="sequenceView">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v15h4M4 11h4M8 4h12M11 11h9M11 19h9"/></svg>
+            </button>
+          </nav>
+          <div class="inspector-content">
+            <div id="sourceView">
         <div class="field"><span>Sources</span><span id="sourceOrigin" class="muted">—</span></div>
         <div id="sources" class="sources"></div>
         <div id="sharedSection" hidden>
           <div class="field"><span>Shared With</span><span id="sharedCount" class="muted"></span></div>
           <div id="shared" class="shared"></div>
+        </div>
+            </div>
+            <div id="sequenceView" hidden>
+              <div class="field"><strong>Sequence Inspector</strong><button id="analyzeSequence" class="quiet">Analyze</button></div>
+              <div id="sequenceTarget" class="hint"></div>
+              <div id="sequenceStatus" class="hint" role="status">Analyze the selected sound using the current settings and displayed seed.</div>
+              <div id="sequenceResults"></div>
+            </div>
+          </div>
         </div>
       </section>
     </section>

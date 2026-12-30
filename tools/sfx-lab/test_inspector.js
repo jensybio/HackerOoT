@@ -80,3 +80,20 @@ vm.runInContext(`message({settings:{id:0x6800},rate:32000,frames:1,recorded:fals
   {type:"done",frames:1,sources:["a"],stop:null});`,sandbox);
 assert.equal($("sources").children.length,2);
 console.log("[PASS] Source-specific Shared With, subview/Back, independent inline target, raw source, no gameplay pollution");
+
+// Tab switching preserves Source Inspector selection, including related view.
+$("sequenceTab").onclick();
+assert.equal($("sourceView").hidden,true);
+assert.equal($("sequenceView").hidden,false);
+assert.match($("sequenceTarget").textContent,/0x6800/);
+$("sourceTab").onclick();
+assert.equal($("sourceView").hidden,false);
+assert.equal(vm.runInContext("selectedSource",sandbox),"b");
+$("shared").children[0].children[0].onclick();
+$("sequenceTab").onclick();
+assert.match($("sequenceTarget").textContent,/0x6813/);
+assert.equal(vm.runInContext("selected.id",sandbox),0x6800);
+$("inspectorBack").onclick();
+assert.match($("sequenceTarget").textContent,/0x6800/);
+assert.equal(vm.runInContext("selectedSource",sandbox),"b");
+console.log("[PASS] Sequence tab context, related navigation, Source selection preserved");

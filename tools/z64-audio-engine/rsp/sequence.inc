@@ -22,6 +22,47 @@ static Instrument* instruments[54];
 static u8 program[192];
 #endif
 
+// Separate inspection-only state. Ownership persists through release tails
+// even if a layer itself is returned to the free pool.
+static SeqScriptState* inspectedScript;
+static int inspectChannel[VOICES], inspectLayer[VOICES];
+static unsigned inspectGeneration[VOICES];
+
+static void InspectRead(SeqScriptState* state, u8* address, u8 value) {
+    if (state == inspectedScript)
+        printf("read,%u,%u\n", (unsigned)(address - program), (unsigned)value);
+}
+
+static void InspectNoteStart(Note* note, SequenceLayer* layer) {
+    unsigned slot = note - notes;
+    if (slot >= VOICES) return;
+    inspectChannel[slot] = inspectLayer[slot] = -1;
+    inspectGeneration[slot]++;
+    for (int c = 0; c < SEQ_NUM_CHANNELS; ++c) {
+        SequenceChannel* channel = gAudioCtx.seqPlayers[playerIndex].channels[c];
+        for (int l = 0; l < ARRAY_COUNT(channel->layers); ++l) {
+            if (channel->layers[l] == layer) {
+                inspectChannel[slot] = c;
+                inspectLayer[slot] = l;
+            }
+        }
+    }
+}
+
+static void InspectNoteTick(Note* note, float base, float velocity, unsigned pan, float envelope) {
+    unsigned slot = note - notes;
+    if (slot >= VOICES || !inspectGeneration[slot]) return;
+    NotePlaybackState* p = &note->playbackState;
+    SequenceLayer* layer = p->parentLayer;
+    int held = !p->unk_04 && layer != NO_LAYER && layer != NULL;
+    float channelPitch = held ? layer->channel->freqScale : -1;
+    float layerBend = held ? layer->bend : -1;
+    printf("param,%u,%u,%u,%d,%d,%.9g,%.9g,%.9g,%.9g,%.9g,%u,%u,%.9g,%.9g\n",
+           step - 1, slot, inspectGeneration[slot], inspectChannel[slot], inspectLayer[slot],
+           (double)base, (double)p->vibratoFreqScale, (double)p->portamentoFreqScale,
+           (double)velocity, (double)envelope, pan, (unsigned)p->adsr.action.s.state, (double)channelPitch, (double)layerBend);
+}
+
 // Only the digest-reviewed channel fallthrough may consult the legacy
 // offset-table byte, derived from the actual local SequenceFontTable.
 int SequenceLegacyFontSelector(unsigned selector, unsigned count, SeqScriptState* state) {
@@ -60,6 +101,7 @@ void SequenceOp(unsigned kind, SeqScriptState* state) {
             }
         }
     }
+    if (inspectTrace) inspectedScript = state;
     printf("op,%u,%u,%u,%u,%d,%d\n", step - 1, kind, (unsigned)pc, (unsigned)*state->pc, channel, layer);
 }
 
@@ -117,6 +159,7 @@ static void makeProgram(unsigned test) {
 #endif
 void SequenceCompactTrace(void) {
     compactTrace = 1;
+    inspectTrace = 0;
 #ifdef Z64_SEQ0
     extern void ManagerCompactTrace(void);
     ManagerCompactTrace();
@@ -186,6 +229,8 @@ void RoomCoefficients(unsigned char* bytes) {
 
 void SequenceSeed(unsigned seed, unsigned stopTask, unsigned room) {
 #ifdef Z64_SEQ0
+    extern char* getenv(const char*);
+    inspectTrace = getenv("Z64_SEQUENCE_INSPECT") != NULL;
     extern void ManagerSeed(u32);
     extern void ManagerStopAt(unsigned);
     extern void ManagerRoom(unsigned id, unsigned echo, s16* rings, s16* history);

@@ -58,6 +58,19 @@ p = p.replace(limit, limit + """
             extern int printf(const char*, ...);
             if (!compactTrace) printf("clamp,%.8f\\n", (double)resamplingRateInput);
 #endif""")
+# Capture ownership at allocation, and the actual per-update parameters before
+# the original modulation/envelope multiplication. Never change ROM sources.
+for old, new in [
+    ("    sub->bitField1.reverbIndex = layer->channel->reverbIndex & 3;",
+     "    sub->bitField1.reverbIndex = layer->channel->reverbIndex & 3;\n"
+     "    if (inspectTrace) InspectNoteStart(note, layer);"),
+    ("            subAttrs.frequency *= playbackState->vibratoFreqScale",
+     "            if (inspectTrace) InspectNoteTick(note, subAttrs.frequency, subAttrs.velocity, subAttrs.pan, scale);\n"
+     "            subAttrs.frequency *= playbackState->vibratoFreqScale"),
+]:
+    if p.count(old) != 1:
+        raise ValueError("Review note inspection hook")
+    p = p.replace(old, new)
 (dest / "playback.inc").write_text(p)
 
 
@@ -108,4 +121,20 @@ q = q.replace(lookup, """if (cmd >= lowBits) {
                             """ + lookup + """
                         }""")
 q = "extern int printf(const char*, ...);\nextern void exit(int);\n" + q
+# The interpreter has direct byte reads as well as read helpers. Instrument
+# both so self-modified operands are observed at their actual read, including
+# variable-length notes; no speculative reads or static reconstruction.
+read = "*(state->pc++)"
+if q.count(read) != 13:
+    raise ValueError("Review sequence byte reads")
+q = q.replace(read, "InspectByte(state)")
+q = q.replace('extern void SequenceOp(unsigned kind, SeqScriptState* state);',
+    """extern void SequenceOp(unsigned kind, SeqScriptState* state);
+static void InspectRead(SeqScriptState* state, u8* address, u8 value);
+static inline u8 InspectByte(SeqScriptState* state) {
+    u8* address = state->pc++;
+    u8 value = *address;
+    if (inspectTrace) InspectRead(state, address, value);
+    return value;
+}""")
 (dest / "seqplayer.c").write_text(q)

@@ -230,3 +230,7 @@ test-gameplay: playback
 inspector: playback $(BUILD)/test_waves
 test-inspector: inspector
 	$(PYTHON) -B tests/test_source_index.py
+
+.PHONY: test-sequence-inspector
+test-sequence-inspector: playback
+	$(PYTHON) -B tests/test_sequence_inspector.py

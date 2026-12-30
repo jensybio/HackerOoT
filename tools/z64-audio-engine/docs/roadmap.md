@@ -41,12 +41,13 @@ Apple Silicon. Keep changes local to this tool while exploring the port.
 | 0.8.9 | Gameplay presets | Native cadence for Link, horse and Dodongo; representative held events. Linux: 15 presets, 44 footstep combinations, 1,153/1,153 Vanilla IDs. Mac listening pending. |
 | SFX Lab 0.3.1 | Gameplay preview | Preset selector, contextual availability, existing release/export and seed controls. |
 | SFX Lab 0.4 | Source Inspector | 1,153 IDs, 1,815 indexed source links, raw auditions, per-source Shared With and subview. Linux tests passed, Mac listening pending. |
+| SFX Lab 0.5 | Sequence Inspector | On-demand bounded native trace, runtime operand bytes, ownership and parameter ranges; verify PCM unchanged. |
 | 0.9 | Dialogue Editor | Preview by ID while preserving the existing raw sample fallback. |
 | 1.0 | Stable engine | Reproduce documented builds and tests on Apple Silicon and Linux x86-64. |
 
 Track channel, note and envelope events alongside each milestone without changing PCM.
 
-Future investigations include SFX Lab 0.5 Sequence Inspector (source-level production instructions),
+Future investigations include parameter curves, full event timelines, a separate SFX editor/maker,
 0.6 Gameplay Inspector (often-played-with and gameplay relationships),
 live controls in SFX Lab, Music Lab for original compositions,
 format differences with MM and a possible Foundation port. These are separate

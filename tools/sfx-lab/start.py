@@ -17,6 +17,8 @@ import playback
 import gameplay
 import specs
 import source_index
+import sequence_inspector
+import run_task
 
 BANKS = ("Player", "Item", "Environment", "Enemy", "System", "Ocarina", "Voice")
 STATIC = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"),
@@ -49,6 +51,8 @@ class Server(ThreadingHTTPServer):
         self.lock = threading.Lock()
         self.active = {}
         self.slots = threading.BoundedSemaphore(2)
+        self.inspector_slot = threading.Lock()
+        self.inspector_runner = run_task.prepare_runner("seq0")
 
     def server_close(self):
         with self.lock:
@@ -103,6 +107,22 @@ class Handler(BaseHTTPRequestHandler):
             rid = body["request"]
             if not isinstance(rid, str) or not 1 <= len(rid) <= 80:
                 raise ValueError("Invalid request ID")
+            if self.path == "/api/analyze":
+                if not self.server.inspector_slot.acquire(blocking=False):
+                    return self.respond({"error": "Sequence analysis busy; try again"}, 429)
+                try:
+                    result = sequence_inspector.analyze(
+                        self.server.inspector_runner, self.server.engine.catalog, body["id"],
+                        seed=body["seed"], spec=body["spec"], mix=body["mix"], echo=body["echo"],
+                        stop=body.get("stop"), preset=body.get("preset"))
+                    return self.respond(result)
+                except (OSError, subprocess.SubprocessError) as error:
+                    try:
+                        return self.respond({"error": str(error)}, 500)
+                    except OSError:
+                        return
+                finally:
+                    self.server.inspector_slot.release()
             if self.path == "/api/cancel":
                 with self.server.lock:
                     stream = self.server.active.get(rid)
@@ -197,7 +217,7 @@ def main():
     engine = playback.Engine()
     with Server(("127.0.0.1", args.port), engine) as server:
         url = f"http://127.0.0.1:{server.server_port}/"
-        print(f"SFX Lab 0.4 | {url}", flush=True)
+        print(f"SFX Lab 0.5 | {url}", flush=True)
         if not args.no_browser:
             webbrowser.open(url)
         try:

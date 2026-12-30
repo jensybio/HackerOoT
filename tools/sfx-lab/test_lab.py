@@ -48,6 +48,18 @@ class LabTests(unittest.TestCase):
             with urlopen(self.url + path) as response:
                 self.assertTrue(response.read())
 
+    def test_sequence_inspector(self):
+        with self.post("/api/analyze", id=0x3900, seed=1) as response:
+            data = json.load(response)
+        self.assertEqual(data["id"], 0x3900)
+        self.assertEqual(data["seed"], 1)
+        self.assertEqual(data["unmappedUpdates"], 0)
+        self.assertEqual(len(data["channels"][0]["layers"]), 2)
+        self.assertTrue(data["finished"])
+        with self.assertRaises(HTTPError) as error:
+            self.post("/api/analyze", id=0x3900, seed=-1)
+        self.assertEqual(error.exception.code, 400)
+
     def test_source_index_and_raw(self):
         sounds = {s["id"]: s for s in self.server.catalog["sounds"]}
         self.assertEqual(len(sounds[0x6800]["sources"]), 4)

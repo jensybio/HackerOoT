@@ -1,5 +1,6 @@
 """Probe trusted Sequence 0 IDs in separate, bounded native processes."""
 import csv
+import os
 import struct
 import subprocess
 import tempfile
@@ -81,15 +82,19 @@ def silent_reason(ident, lines):
     return None
 
 
-def probe(runner, ident, seed=0x12345678, stop_task=0, room=0, trace=None, profile=0):
+def probe(runner, ident, seed=0x12345678, stop_task=0, room=0, trace=None, profile=0, inspect=False, max_seconds=12):
     rate, frames = specs.timing(room >> 10)
-    tasks = 12 * rate // frames
+    tasks = max_seconds * rate // frames
     entries = []
     with tempfile.TemporaryDirectory(dir=decode.BUILD) as tmp:
         source, result = Path(tmp) / "sequence", Path(tmp) / "pcm"
         while True:
             source.write_bytes(layered.pack(ident, entries, tasks, seed, 0x80000000 | stop_task, room, profile))
-            proc = run_task.execute(*runner, source, result, stdout=-1, stderr=-1, timeout=60)
+            env = dict(os.environ)
+            env.pop("Z64_SEQUENCE_INSPECT", None)
+            if inspect:
+                env["Z64_SEQUENCE_INSPECT"] = "1"
+            proc = run_task.execute(*runner, source, result, stdout=-1, stderr=-1, timeout=60, env=env)
             lines = proc.stdout.decode().splitlines()
             if proc.returncode != 42:
                 break
