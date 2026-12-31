@@ -176,11 +176,16 @@ def export_glb(bpy, path: Path, objects, expected=None):
 
 
 def main():
+    global OUTPUT, REPORT
     parser = argparse.ArgumentParser()
     parser.add_argument("--profile", type=Path)
     parser.add_argument("--discover-only", action="store_true")
+    parser.add_argument("--output-dir", type=Path)
     args = parser.parse_args()
-    OUTPUT.mkdir(exist_ok=True)
+    if args.output_dir is not None:
+        OUTPUT = args.output_dir.resolve()
+        REPORT = OUTPUT / "probe.json"
+    OUTPUT.mkdir(parents=True, exist_ok=True)
     report = {"version": "0.0.1", "export_mode": "geometry-only", "stages": {}, "asset_import": "not tested"}
     for stale in ("smoke.glb", "asset.glb", "smoke.partial.glb", "asset.partial.glb"):
         (OUTPUT / stale).unlink(missing_ok=True)

@@ -101,3 +101,24 @@ now explicitly updates the view layer after Fast64 import, before establishing
 the export selection, and after setting the selection/detaching materials.
 The selection test simulates delayed view-layer membership. Target-machine
 confirmation is pending.
+
+
+## 0.0.2 — Model Viewer
+
+The user's macOS retry of the fixed 0.0.1 worker passed all eight gates:
+500 source/export triangles, 264 source vertices, 23 source bones checked
+in the skin, import 2.7513s, export and checks 0.0303s. The dynamic texture
+and Blender shutdown-memory warnings remain noted; WSL is not tested.
+
+The launcher serves the four-panel workspace on a dedicated loopback origin.
+The local Three.js dependency is pinned by version and SHA-512 archive
+integrity, installed on demand using Python stdlib only. The preview loads
+only the currently published GLB; the server uses an independent background
+cache/build service and the existing isolated bpy worker. Each generation
+has its own report, log and output. The cache uses source/adapter fingerprints;
+external includes outside the reference source/actor folders are not tracked
+yet. Builds are serialized within one server; the prior generation survives
+failed rebuilds. Multiple simultaneous launcher processes sharing a checkout
+are not an intended workflow. No native renderer or asset writer is added.
+
+Asset-free tests on Linux passed: eleven foundation tests, two cache/HTTP tests, and an opt-in Chromium WebGL integration test with a synthetic tetrahedron. The browser test covers GLB loading, controls, panel resize/maximize, and reload after rebuild. The 1280×720 workspace was visually checked with the synthetic fixture. The real-reference preview and macOS/WSL launcher behavior are not yet verified.

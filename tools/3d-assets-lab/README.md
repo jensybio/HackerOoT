@@ -1,7 +1,54 @@
-# 3D Assets Lab 0.0.1 — Technical Foundation
+# 3D Assets Lab 0.0.2 — Model Viewer
 
 Experimental, source-first asset inspection for Hero of Blocks (HackerOoT).
-This is a command-line compatibility experiment, not yet a model viewer.
+A local four-panel geometry viewer built on the verified 0.0.1 conversion pipeline.
+
+## Launch the workspace
+
+From the Hero of Blocks checkout, after the 0.0.1 backend setup:
+
+```sh
+python3 tools/3d-assets-lab/launch.py
+```
+
+The first launch downloads the pinned Three.js 0.180.0 tarball from the npm
+registry, checks its SHA-512 integrity, and extracts only the required modules
+and license under local `dependencies/`. No Node/npm installation, external
+Blender application, CDN or browser extension is needed. Subsequent launches
+use the verified local files; the Blender worker uses the existing local venv.
+If the backend is absent, the workspace reports that setup is needed.
+
+The launcher opens a loopback-only server (default port 38473, falls back
+to a free port if occupied; `--port N`, `--no-browser` available).
+Keep the terminal open; Ctrl-C stops the server. A WebGL2-capable recent
+browser is required. The server exposes only the workspace, its pinned
+JS modules, and the current generated model.
+
+- Zoraban Girl is the only configured asset in 0.0.2. First launch builds
+  it automatically in a background process if the cache is absent or stale.
+- Solid/Wireframe, orbit (left drag), pan (right drag), wheel zoom, Frame (F
+  with viewport focused), Reset Camera, orthographic/perspective and axis views.
+  Grid and Axes can be toggled. Solid shading is an approximate two-sided clay
+  material, not Fast64 or N64 material reproduction.
+- The four panels resize with the row/column dividers. Double-click a panel
+  heading or use its maximize button; Escape restores. Reset Workspace resets
+  saved proportions, not the model or camera. Layout is saved per browser origin.
+- Inspector reports source mesh and exported GLB metrics separately. Materials
+  and skeleton data are counted, but not visually inspected; the timeline
+  is reserved for 0.0.5.
+
+### Cache and rebuild
+
+The cache is under `output/viewer-cache/`, with a separate worker output
+folder per generation. Fingerprinting includes the reference object's C/H/PNG/
+INC files, actor overlay files, pinned dependencies and conversion code.
+Uncommitted edits to these inputs invalidate the cache; external includes
+outside those directories are not covered yet. Rebuild Asset always regenerates.
+The previous successful preview is retained on build errors. Changes during
+conversion reject publication; older generations and diagnostic logs are
+retained locally for debugging (can be removed with the server stopped).
+No game source is written; generated GLBs are disposable. No material,
+animation, or native-rendering fidelity is claimed.
 
 ## Run from the Hero of Blocks checkout
 
@@ -72,6 +119,8 @@ asset directory. All generated output stays in the ignored output directory.
 ```sh
 cd tools/3d-assets-lab
 python3 -m unittest discover -s tests -v
+# Optional synthetic WebGL browser test (requires Playwright + Chromium):
+HOB_TEST_BROWSER=1 python3 -m unittest discover -s tests -p test_viewer.py -v
 ```
 
 See [architecture and verification](docs/ARCHITECTURE.md) and

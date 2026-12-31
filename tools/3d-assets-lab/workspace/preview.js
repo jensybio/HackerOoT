@@ -1,0 +1,119 @@
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+
+export class Preview {
+  constructor(node, onOrbit) {
+    this.node = node;
+    this.renderer = new THREE.WebGLRenderer({antialias:true, alpha:false});
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setClearColor(0x151b20);
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    node.prepend(this.renderer.domElement);
+    this.scene = new THREE.Scene();
+    this.scene.add(new THREE.HemisphereLight(0xe4f0ff, 0x49535e, 2.2));
+    const key = new THREE.DirectionalLight(0xfff3e5, 2.3); key.position.set(4,7,5); this.scene.add(key);
+    const fill = new THREE.DirectionalLight(0xacc5ed, .8); fill.position.set(-4,1,-2); this.scene.add(fill);
+    this.camera = new THREE.PerspectiveCamera(42,1,.01,1000);
+    this.camera.position.set(4,3,7);
+    this.controls = new OrbitControls(this.camera,this.renderer.domElement);
+    this.controls.enableDamping = true; this.controls.dampingFactor = .12;
+    this.controls.addEventListener('start',()=>onOrbit?.());
+    this.gridVisible = true; this.axesVisible = true; this.wire = false;
+    this.loader = new GLTFLoader();
+    this.serial = 0; this.orthoSpan = 5; this.model = null;
+    this.resizeObserver = new ResizeObserver(()=>this.resize()); this.resizeObserver.observe(node);
+    this.resize();
+    this.renderer.setAnimationLoop(()=>{this.controls.update();this.updateOrientation();this.renderer.render(this.scene,this.camera);});
+  }
+  resize() {
+    const w=this.node.clientWidth,h=this.node.clientHeight;
+    if(!w||!h)return;
+    const aspect=w/h;this.renderer.setSize(w,h,false);
+    if(this.camera.isPerspectiveCamera)this.camera.aspect=aspect;
+    else {
+      this.camera.left=-this.orthoSpan*aspect/2;this.camera.right=-this.camera.left;
+      this.camera.top=this.orthoSpan/2;this.camera.bottom=-this.camera.top;
+    }
+    this.camera.updateProjectionMatrix();
+  }
+  updateOrientation() {
+    const inv=this.camera.quaternion.clone().invert();
+    for(const [key,vec] of [['X',new THREE.Vector3(1,0,0)],['Y',new THREE.Vector3(0,1,0)],['Z',new THREE.Vector3(0,0,1)]]){
+      vec.applyQuaternion(inv); const x=40+vec.x*22,y=40-vec.y*22;
+      const line=document.getElementById('axis'+key), label=document.getElementById('label'+key);
+      line.setAttribute('x2',x);line.setAttribute('y2',y);label.setAttribute('x',40+vec.x*30);label.setAttribute('y',43-vec.y*30);
+    }
+  }
+  disposeModel(model) {
+    if(!model)return;
+    const materials=new Set(), geometries=new Set();
+    model.traverse(o=>{if(o.isMesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m);}});
+    geometries.forEach(g=>g.dispose());materials.forEach(m=>m?.dispose());
+    model.traverse(o=>{if(o.isSkinnedMesh)o.skeleton?.dispose();});
+  }
+  async load(url) {
+    const serial=++this.serial;
+    const gltf=await this.loader.loadAsync(url);
+    if(serial!==this.serial){this.disposeModel(gltf.scene);return false;}
+    const model=gltf.scene;model.updateMatrixWorld(true);
+    const box=new THREE.Box3().setFromObject(model,true);
+    if(box.isEmpty()||![...box.min,...box.max].every(Number.isFinite)){this.disposeModel(model);throw Error('Asset has invalid bounds');}
+    const previous=this.model;
+    const original=new Set();
+    model.traverse(o=>{if(o.isMesh){
+      for(const m of Array.isArray(o.material)?o.material:[o.material])original.add(m);
+      if(!o.geometry.getAttribute('normal'))o.geometry.computeVertexNormals();
+      o.material=new THREE.MeshStandardMaterial({color:0xb8c3c4,roughness:.82,metalness:0,wireframe:this.wire,emissive:this.wire?0x839d9e:0,side:THREE.DoubleSide});
+    }});
+    original.forEach(m=>m?.dispose());
+    if(previous){this.scene.remove(previous);this.disposeModel(previous);}
+    this.model=model;this.scene.add(model);this.box=box;
+    this.center=box.getCenter(new THREE.Vector3());
+    this.radius=Math.max(box.getSize(new THREE.Vector3()).length()/2, .001);
+    for(const helper of [this.grid,this.axes])if(helper){this.scene.remove(helper);helper.geometry.dispose();for(const m of Array.isArray(helper.material)?helper.material:[helper.material])m.dispose();}
+    const size=Math.pow(2,Math.ceil(Math.log2(this.radius*4)));
+    this.grid=new THREE.GridHelper(size,20,0x718581,0x354447);
+    this.grid.position.set(this.center.x,box.min.y,this.center.z);this.grid.visible=this.gridVisible;
+    this.axes=new THREE.AxesHelper(this.radius*.6);this.axes.position.set(this.center.x,box.min.y,this.center.z);this.axes.visible=this.axesVisible;
+    this.scene.add(this.grid,this.axes);this.frame(new THREE.Vector3(1,.55,1.8));return true;
+  }
+  frame(dir) {
+    if(!this.model)return;
+    const direction=(dir||this.camera.position.clone().sub(this.controls.target)).normalize();
+    if(direction.lengthSq()<.5)direction.set(1,.55,1.8).normalize();
+    const aspect=Math.max(.05,this.node.clientWidth/Math.max(1,this.node.clientHeight));
+    const fov=THREE.MathUtils.degToRad(42)/2;
+    const fit=Math.min(fov,Math.atan(Math.tan(fov)*aspect));
+    const distance=this.radius/Math.sin(fit)*1.12;
+    this.controls.target.copy(this.center);
+    this.camera.position.copy(this.center).addScaledVector(direction,distance);
+    this.camera.near=Math.max(.00001,this.radius/1000);this.camera.far=this.radius*200+distance;
+    this.orthoSpan=this.radius*2.35/Math.min(1,aspect);this.camera.zoom=1;
+    this.controls.minDistance=this.radius*.05;this.controls.maxDistance=this.radius*100;
+    this.controls.minZoom=.025;this.controls.maxZoom=100;
+    this.resize();this.controls.update();
+  }
+  project(ortho) {
+    if(ortho===!!this.camera.isOrthographicCamera)return;
+    const old=this.camera, target=this.controls.target.clone();
+    const distance=Math.max(old.position.distanceTo(target),.001);
+    if(ortho) {
+      this.orthoSpan=2*distance*Math.tan(THREE.MathUtils.degToRad(42)/2);
+      this.camera=new THREE.OrthographicCamera(-1,1,1,-1,old.near,old.far);
+    } else {
+      this.camera=new THREE.PerspectiveCamera(42,1,old.near,old.far);
+    }
+    this.camera.position.copy(old.position);this.camera.quaternion.copy(old.quaternion);
+    if(!ortho){const direction=old.position.clone().sub(target).normalize();this.camera.position.copy(target).addScaledVector(direction,this.orthoSpan/old.zoom/(2*Math.tan(THREE.MathUtils.degToRad(42)/2)));}
+    this.controls.object=this.camera;this.controls.target.copy(target);this.resize();this.controls.update();
+  }
+  view(name) {
+    const directions={front:[0,0,1],side:[1,0,0],top:[0,1,.0001]};
+    if(directions[name])this.frame(new THREE.Vector3(...directions[name]));
+  }
+  reset() {this.project(false);this.frame(new THREE.Vector3(1,.55,1.8));}
+  shading(wire) {this.wire=wire;this.model?.traverse(o=>{if(o.isMesh){o.material.wireframe=wire;o.material.emissive.setHex(wire?0x839d9e:0);}});}
+  showGrid(value){this.gridVisible=value;if(this.grid)this.grid.visible=value;}
+  showAxes(value){this.axesVisible=value;if(this.axes)this.axes.visible=value;}
+}

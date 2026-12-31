@@ -1,0 +1,59 @@
+import {Preview} from './preview.js';
+const $=id=>document.getElementById(id);
+AssetsWorkspace.initLayout($('workspace'));
+let preview=null, loaded=null, pending=null, loadingError=null, retry=false, lastStatus=null, metadataGeneration=undefined;
+const controls=['solid','wire','persp','ortho','view','frame','resetCam','grid','axes'];
+function message(text){$('viewMessage').textContent=text;$('viewMessage').hidden=!text;}
+function pressed(id,value){$(id).setAttribute('aria-pressed',String(value));}
+function state(text,kind){$('engineState').textContent=text;$('statusDot').className=kind||'';}
+try {
+  preview=new Preview($('viewport'),()=>{$('view').value='free';});
+  $('viewport').addEventListener('keydown',e=>{if(e.key.toLowerCase()==='f'){e.preventDefault();preview.frame();}});
+} catch(e){loadingError='WebGL initialization failed: '+e.message;message(loadingError);}
+function projection(ortho){preview?.project(ortho);pressed('ortho',ortho);pressed('persp',!ortho);}
+$('solid').onclick=()=>{preview?.shading(false);pressed('solid',true);pressed('wire',false);};
+$('wire').onclick=()=>{preview?.shading(true);pressed('solid',false);pressed('wire',true);};
+$('persp').onclick=()=>projection(false);$('ortho').onclick=()=>projection(true);
+$('view').onchange=()=>{if($('view').value!=='free'){projection(true);preview?.view($('view').value);}};
+$('frame').onclick=()=>preview?.frame();
+$('resetCam').onclick=()=>{preview?.reset();pressed('persp',true);pressed('ortho',false);$('view').value='free';};
+for(const [id,method] of [['grid','showGrid'],['axes','showAxes']])$(id).onclick=()=>{const v=$(id).getAttribute('aria-pressed')!=='true';pressed(id,v);preview?.[method](v);};
+function rows(asset,current) {
+  const values=[['Type',asset.type],['Source',asset.source],['Skeleton',asset.skeleton]];
+  if(current){
+    const s=current.source_metrics,g=current.glb_metrics,t=current.timings;
+    values.push(['Triangles',s.triangles],['Vertices (source mesh)',s.vertices],['Bones',s.bones],
+      ['Materials (source)',s.materials.length],['GLB vertices',g.vertices],['GLB skins',g.skins],['GLB joints',g.joints_per_skin.join(', ')],
+      ['GLB size', (g.bytes/1024).toFixed(1)+' KiB'],['Import time',t.profile_import.toFixed(3)+' s'],['Export time',t.asset_glb.toFixed(3)+' s']);
+  }
+  $('metadata').replaceChildren(...values.flatMap(([label,value])=>{
+    const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=String(value??'—');return [dt,dd];
+  }));
+}
+async function request(path,options){const response=await fetch(path,{cache:'no-store',...options});if(!response.ok&&response.status!==409)throw Error('HTTP '+response.status);return response.json();}
+function render(status){
+  lastStatus=status;const {asset,current,building,stale,error}=status;
+  const meta=current?.generation||null;
+  if(metadataGeneration!==meta){rows(asset,current);metadataGeneration=meta;}
+  $('rebuild').disabled=building;
+  $('cacheState').textContent=building?'Converting source…':error?'Build error':stale?'Source changed — rebuild':'Cache '+(current?'ready':'empty');
+  state(building?'Converting asset':error?'Conversion error':loadingError?'Preview unavailable':stale?'Source changed':current&&loaded!==current.generation?'Loading preview':loaded?'Ready':'Waiting for preview',error||loadingError?'error':(loaded&&!building&&!stale&&loaded===current?.generation?'ready':''));
+  $('diagnostic').hidden=!(error||loadingError);$('errorText').textContent=error||loadingError||'';
+  for(const id of controls)$(id).disabled=!preview||!loaded;
+  if(!loaded&&!pending&&!loadingError)message(building?'Importing Zoraban Girl…':error?'Conversion failed. See Inspector.':current?'Loading model…':'No cached model. Rebuild Asset.');
+  if(current&&preview&&current.generation!==loaded&&(!pending||pending!==current.generation)&&(!loadingError||retry)){
+    const generation=current.generation;pending=generation;retry=false;
+    if(!loaded)message('Loading Zoraban Girl…');
+    preview.load('/api/model.glb?generation='+generation).then(ok=>{
+      if(pending!==generation)return;
+      pending=null;if(ok){loaded=generation;$('viewport').dataset.generation=generation;loadingError=null;message('');render(lastStatus);}
+    }).catch(e=>{if(pending!==generation)return;pending=null;loadingError='Model load failed: '+e.message;message(loadingError);render(lastStatus);});
+  }
+}
+$('asset').onclick=()=>{if(loaded)preview?.frame();else if(lastStatus?.current){retry=true;render(lastStatus);}else if(!lastStatus?.building)$('rebuild').click();};
+$('rebuild').onclick=async()=>{
+  $('rebuild').disabled=true;loadingError=preview?null:loadingError;retry=true;
+  try{render(await request('/api/rebuild',{method:'POST'}));}catch(e){state(e.message,'error');$('rebuild').disabled=false;}
+};
+async function poll(){try{render(await request('/api/status'));}catch(e){state('Server unavailable','error');if(!loaded)message(e.message);}finally{setTimeout(poll,lastStatus?.building?500:2500);}}
+poll();

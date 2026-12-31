@@ -13,10 +13,13 @@ of the other related open source tooling.
   7dc7771f0f5ee3f5c4045cc3102e2865b6e3b97a (GPL-3.0; consult upstream license).
 - [N64TexConv](../assets/n64texconv/LICENSE): existing repo library, planned
   reuse as necessary; not yet loaded by this probe.
-- [Three.js](https://github.com/mrdoob/three.js/blob/dev/LICENSE): MIT,
-  planned for preview (not installed in 0.0.1).
+- [Three.js](https://github.com/mrdoob/three.js/blob/r180/LICENSE): MIT,
+  version 0.180.0 used for preview. The installer verifies the pinned npm
+  archive and retains the release LICENSE in the dependency folder.
 
 This milestone downloads dependencies from upstream at local setup time;
 it does not redistribute their binaries or copy upstream implementation
 code. This credits file is not a substitute for license texts, notices
 and corresponding-source obligations if packages are distributed later.
+
+The panel layout reuses the Hero of Blocks SFX Lab 0.6 workspace implementation.
