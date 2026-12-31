@@ -2,7 +2,7 @@ import {Preview} from './preview.js';
 const $=id=>document.getElementById(id);
 AssetsWorkspace.initLayout($('workspace'));
 let preview=null, loaded=null, pending=null, loadingError=null, retry=false, lastStatus=null, metadataGeneration=undefined;
-const controls=['solid','wire','persp','ortho','view','frame','resetCam','grid','axes'];
+const controls=['solid','wire','persp','ortho','view','frame','resetCam','grid','axes','navMode','panHandle','zoomHandle'];
 function message(text){$('viewMessage').textContent=text;$('viewMessage').hidden=!text;}
 function pressed(id,value){$(id).setAttribute('aria-pressed',String(value));}
 function state(text,kind){$('engineState').textContent=text;$('statusDot').className=kind||'';}
@@ -10,6 +10,18 @@ try {
   preview=new Preview($('viewport'),()=>{$('view').value='free';});
   $('viewport').addEventListener('keydown',e=>{if(e.key.toLowerCase()==='f'){e.preventDefault();preview.frame();}});
 } catch(e){loadingError='WebGL initialization failed: '+e.message;message(loadingError);}
+const navKey='hob.3dassetslab.navigation.v1';
+try {
+  const saved=localStorage.getItem(navKey);
+  if(['auto','trackpad','mouse'].includes(saved))$('navMode').value=saved;
+} catch {}
+function setNavigationMode(){
+  const mode=$('navMode').value;
+  if(preview)preview.navigation.mode=mode;
+  try {localStorage.setItem(navKey,mode);} catch {}
+}
+$('navMode').onchange=setNavigationMode;
+setNavigationMode();
 function projection(ortho){preview?.project(ortho);pressed('ortho',ortho);pressed('persp',!ortho);}
 $('solid').onclick=()=>{preview?.shading(false);pressed('solid',true);pressed('wire',false);};
 $('wire').onclick=()=>{preview?.shading(true);pressed('solid',false);pressed('wire',true);};

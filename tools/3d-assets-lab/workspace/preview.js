@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {Navigation} from './navigation.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
 export class Preview {
@@ -19,6 +20,7 @@ export class Preview {
     this.controls = new OrbitControls(this.camera,this.renderer.domElement);
     this.controls.enableDamping = true; this.controls.dampingFactor = .12;
     this.controls.addEventListener('start',()=>onOrbit?.());
+    this.navigation = new Navigation(node,this.controls,onOrbit);
     this.gridVisible = true; this.axesVisible = true; this.wire = false;
     this.loader = new GLTFLoader();
     this.serial = 0; this.orthoSpan = 5; this.model = null;

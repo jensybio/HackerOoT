@@ -19,6 +19,7 @@ inventory is not yet implemented. No asset writer exists.
 | --- | --- |
 | 0.0.1 | Research, setup, compatibility and source inventory |
 | 0.0.2 | First verified model viewer, orbit/pan/zoom |
+| 0.0.2.1 | Navigation polish: trackpad orbit/pinch, pan/zoom handles |
 | 0.0.3 | Materials and textures |
 | 0.0.4 | Skeleton and limb inspection |
 | 0.0.5 | Animation playback |
@@ -126,3 +127,20 @@ Asset-free tests on Linux passed: eleven foundation tests, two cache/HTTP tests,
 ### Worker shutdown follow-up
 
 On macOS the first 0.0.2 conversion passed the asset GLB stage (0.0279s) but the launcher rejected exit 245, consistent with a wrapped negative process return code of -11. The supervisor now records the raw subprocess return code and normalizes signals to shell exit status. Only a confirmed SIGSEGV after all eight gates and the final report pass can be accepted, and only after independent GLB metric and source-joint revalidation. A warning remains visible in the Inspector. All other nonzero exits, timeouts, missing reports and mismatched GLBs fail closed; this is not a fix for Blender's shutdown error itself. Target machine verification is pending.
+
+## 0.0.2.1 — Navigation Polish
+
+The user confirmed the real Zoraban Girl preview on macOS, recognized its
+folded rest pose from Fast64/Blender, and approved the viewer controls.
+The existing worker shutdown warning remains, and WSL is not tested.
+
+The browser input adapter (navigation.js) separates wheel classification
+from the renderer. It reuses the pinned r180 OrbitControls rotation, pan,
+dolly and camera limits, without modifying the dependency. Its underscore
+methods are version-specific and need testing on Three.js upgrades.
+Pixel wheel events do not reliably identify a physical mouse versus a
+trackpad; Auto uses discrete-delta heuristics, with explicit Trackpad and
+Mouse wheel overrides. Ctrl-wheel pinch and Safari scale gestures zoom in
+either mode. Pointer-captured overlay handles pan or zoom without moving
+the canvas pointer or changing the native OrbitControls bindings. No
+converter, asset cache or game source changes are required.

@@ -164,6 +164,108 @@ class ViewerTest(unittest.TestCase):
                 page.mouse.move(x,y);page.mouse.down();page.mouse.move(x+55,y+25,steps=6);page.mouse.up()
                 page.mouse.move(x,y);page.mouse.down(button="right");page.mouse.move(x+15,y+10,steps=6);page.mouse.up(button="right")
                 page.mouse.wheel(0,-120)
+                # Capture the actual controller via its existing update method;
+                # no production debug API or test-only viewer state is needed.
+                page.evaluate("""async () => {
+                  const {OrbitControls}=await import('/vendor/examples/jsm/controls/OrbitControls.js');
+                  const update=OrbitControls.prototype.update;
+                  await new Promise(resolve=>{
+                    OrbitControls.prototype.update=function(...args){
+                      OrbitControls.prototype.update=update;
+                      window.testControls=this;
+                      resolve();
+                      return update.apply(this,args);
+                    };
+                  });
+                  window.testControls.enableDamping=false;
+                  window.testControls.update();
+                }""")
+                def snapshot():
+                    return page.evaluate("""() => {
+                      const c=window.testControls;
+                      return {theta:c.getAzimuthalAngle(), phi:c.getPolarAngle(),
+                        distance:c.getDistance(), target:c.target.toArray(), zoom:c.object.zoom};
+                    }""")
+                def wheel(**params):
+                    return page.evaluate("""params => !document.querySelector('#viewport canvas')
+                      .dispatchEvent(new WheelEvent('wheel',{bubbles:true,cancelable:true,...params}))""",params)
+                page.locator("#resetCam").click()
+                before=snapshot()
+                self.assertTrue(wheel(deltaX=25,deltaY=17))
+                after=snapshot()
+                self.assertNotAlmostEqual(before["theta"],after["theta"])
+                self.assertNotAlmostEqual(before["phi"],after["phi"])
+                self.assertAlmostEqual(before["distance"],after["distance"])
+                self.assertEqual(before["target"],after["target"])
+                self.assertTrue(wheel(deltaY=-120))
+                zoomed=snapshot()
+                self.assertLess(zoomed["distance"],after["distance"])
+                self.assertAlmostEqual(zoomed["theta"],after["theta"])
+                page.locator("#navMode").select_option("trackpad")
+                self.assertTrue(wheel(deltaY=120))
+                rotated=snapshot()
+                self.assertAlmostEqual(rotated["distance"],zoomed["distance"])
+                self.assertNotAlmostEqual(rotated["phi"],zoomed["phi"])
+                self.assertTrue(wheel(deltaY=-15,ctrlKey=True))
+                pinched=snapshot()
+                self.assertLess(pinched["distance"],rotated["distance"])
+                self.assertAlmostEqual(pinched["phi"],rotated["phi"])
+                page.locator("#navMode").select_option("mouse")
+                self.assertTrue(wheel(deltaY=17))
+                scrolled=snapshot()
+                self.assertGreater(scrolled["distance"],pinched["distance"])
+                self.assertAlmostEqual(scrolled["phi"],pinched["phi"])
+                # Safari's scale-based gesture path, including suppression of
+                # any overlapping wheel event while the gesture is active.
+                page.evaluate("""() => {
+                  const canvas=document.querySelector('#viewport canvas');
+                  for(const [type,scale] of [['gesturestart',1],['gesturechange',1.25]]){
+                    const e=new Event(type,{bubbles:true,cancelable:true});
+                    Object.defineProperty(e,'scale',{value:scale});
+                    canvas.dispatchEvent(e);
+                    if(!e.defaultPrevented)throw Error('gesture default not prevented');
+                  }
+                }""")
+                gesture=snapshot()
+                self.assertLess(gesture["distance"],scrolled["distance"])
+                wheel(deltaY=-60,ctrlKey=True)
+                self.assertAlmostEqual(snapshot()["distance"],gesture["distance"])
+                page.evaluate("""() => document.querySelector('#viewport canvas')
+                  .dispatchEvent(new Event('gestureend',{bubbles:true,cancelable:true}))""")
+                def drag_handle(id,dx,dy):
+                    bounds=page.locator(id).bounding_box()
+                    x,y=bounds["x"]+bounds["width"]/2,bounds["y"]+bounds["height"]/2
+                    page.mouse.move(x,y);page.mouse.down()
+                    page.mouse.move(x+dx,y+dy,steps=4);page.mouse.up()
+                    self.assertNotIn("dragging",page.locator(id).get_attribute("class"))
+                drag_handle("#panHandle",-40,25)
+                panned=snapshot()
+                self.assertNotEqual(panned["target"],gesture["target"])
+                self.assertAlmostEqual(panned["distance"],gesture["distance"])
+                self.assertAlmostEqual(panned["theta"],gesture["theta"])
+                page.mouse.move(x,y);page.mouse.down()
+                page.mouse.move(x+18,y+12,steps=4);page.mouse.up()
+                mouse_orbit=snapshot()
+                self.assertNotAlmostEqual(mouse_orbit["theta"],panned["theta"])
+                self.assertEqual(mouse_orbit["target"],panned["target"])
+                page.mouse.move(x,y);page.mouse.down(button="right")
+                page.mouse.move(x+20,y+12,steps=4);page.mouse.up(button="right")
+                mouse_pan=snapshot()
+                self.assertNotEqual(mouse_pan["target"],mouse_orbit["target"])
+                self.assertAlmostEqual(mouse_pan["theta"],mouse_orbit["theta"])
+
+                drag_handle("#zoomHandle",-30,-30)
+                self.assertLess(snapshot()["distance"],panned["distance"])
+                page.locator("#ortho").click()
+                before=snapshot()
+                wheel(deltaY=-15,ctrlKey=True)
+                self.assertGreater(snapshot()["zoom"],before["zoom"])
+                page.locator("#panHandle").focus()
+                page.keyboard.press("ArrowRight")
+                self.assertNotEqual(snapshot()["target"],before["target"])
+                page.locator("#navMode").select_option("auto")
+                page.evaluate("window.testControls.enableDamping=true")
+                page.locator("#resetCam").click()
                 page.locator("#frame").click()
                 page.locator("#wire").click();self.assertEqual(page.locator("#wire").get_attribute("aria-pressed"),"true")
                 page.locator("#ortho").click();page.locator("#view").select_option("top");page.locator("#frame").click()

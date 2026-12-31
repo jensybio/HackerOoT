@@ -1,4 +1,4 @@
-"""Launch 3D Assets Lab 0.0.2 on a loopback-only browser workspace."""
+"""Launch 3D Assets Lab 0.0.2.1 on a loopback-only browser workspace."""
 import argparse
 import base64
 import hashlib
@@ -16,7 +16,8 @@ from viewer_backend import BuildCache
 WEB = ROOT / "workspace"
 STATIC = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"),
           "/workspace.js": ("workspace.js", "text/javascript"), "/app.js": ("app.js", "text/javascript"),
-          "/preview.js": ("preview.js", "text/javascript")}
+          "/preview.js": ("preview.js", "text/javascript"),
+          "/navigation.js": ("navigation.js", "text/javascript")}
 IMPORTMAP = re.search(rb'<script type="importmap">(.*?)</script>', (WEB / "index.html").read_bytes(), re.S)
 MAP_HASH = base64.b64encode(hashlib.sha256(IMPORTMAP.group(1)).digest()).decode()
 
@@ -95,7 +96,7 @@ def main():
             raise
         server = Server(("127.0.0.1", 0), vendor, cache)
     url = f"http://127.0.0.1:{server.server_port}/"
-    print(f"3D Assets Lab 0.0.2 — {url}", flush=True)
+    print(f"3D Assets Lab 0.0.2.1 — {url}", flush=True)
     cache.request()
     if not args.no_browser:
         webbrowser.open(url)

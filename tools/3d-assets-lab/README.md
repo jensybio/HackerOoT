@@ -1,4 +1,4 @@
-# 3D Assets Lab 0.0.2 — Model Viewer
+# 3D Assets Lab 0.0.2.1 — Navigation Polish
 
 Experimental, source-first asset inspection for Hero of Blocks (HackerOoT).
 A local four-panel geometry viewer built on the verified 0.0.1 conversion pipeline.
@@ -28,6 +28,13 @@ JS modules, and the current generated model.
   it automatically in a background process if the cache is absent or stale.
 - Solid/Wireframe, orbit (left drag), pan (right drag), wheel zoom, Frame (F
   with viewport focused), Reset Camera, orthographic/perspective and axis views.
+  Trackpad two-finger scroll orbits in both axes; pinch zooms. The hand and
+  magnifier handles in the monitor pan and zoom when held and dragged (arrow
+  keys also work when focused). Auto input uses a wheel-delta heuristic:
+  line/page events and common discrete wheel steps zoom, other pixel
+  deltas orbit. Since browsers do not identify the device reliably, select
+  Trackpad or Mouse wheel in the toolbar if Auto is incorrect. Pinch zoom
+  remains available in either mode, including Safari gesture events.
   Grid and Axes can be toggled. Solid shading is an approximate two-sided clay
   material, not Fast64 or N64 material reproduction.
 - The four panels resize with the row/column dividers. Double-click a panel
