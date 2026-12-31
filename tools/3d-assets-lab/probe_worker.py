@@ -125,6 +125,9 @@ def export_glb(bpy, path: Path, objects, expected=None):
     # material nodes for vertex color/UV choices. Never change the source files.
     # Explicit selection prevents hidden/library meshes from entering the GLB.
     layer = bpy.context.view_layer
+    # In a background bpy process, linking objects need not synchronously
+    # populate the view layer. Evaluate it before reading/selecting objects.
+    layer.update()
     layer_names = {obj.name for obj in layer.objects}
     requested = {obj.name for obj in objects}
     if not requested or not requested.issubset(layer_names):
@@ -136,6 +139,7 @@ def export_glb(bpy, path: Path, objects, expected=None):
         if obj.type == "MESH":
             obj.data.materials.clear()
     layer.objects.active = next((o for o in objects if o.type == "ARMATURE"), objects[0])
+    layer.update()
     selected = {obj.name for obj in layer.objects if obj.select_get()}
     if selected != requested:
         raise RuntimeError(f"Export selection mismatch: expected {requested}, got {selected}")
@@ -233,6 +237,7 @@ def main():
         profile = json.loads(args.profile.read_text()) if args.profile else fast64.reference_profile(REPO)
         before = {obj.name for obj in bpy.context.scene.objects}
         fast64.import_with_profile(bpy, profile)
+        bpy.context.view_layer.update()
         imported_objects.extend(asset_objects(bpy, before))
         metrics = scene_metrics(bpy, imported_objects)
         included = set(metrics["export_objects"])

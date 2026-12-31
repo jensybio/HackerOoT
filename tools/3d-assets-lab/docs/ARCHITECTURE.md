@@ -93,3 +93,11 @@ imports without rigs are provisionally scoped by new mesh objects and known
 library helpers; general asset isolation is still a later milestone.
 The new selection and skin checks are covered by offline unit tests; the
 target-machine end-to-end rerun remains pending.
+
+
+The next macOS rerun failed at the synthetic triangle because its just-linked
+object was not yet present in the background context's view layer. The worker
+now explicitly updates the view layer after Fast64 import, before establishing
+the export selection, and after setting the selection/detaching materials.
+The selection test simulates delayed view-layer membership. Target-machine
+confirmation is pending.

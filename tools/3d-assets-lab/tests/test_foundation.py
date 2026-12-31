@@ -125,8 +125,15 @@ class FoundationTests(unittest.TestCase):
             mesh = Obj("Mesh", "MESH")
             rig = Obj("Rig", "ARMATURE")
             helper = Obj("fast64_f3d_material_library_Plane", "MESH", True)
-            objects = LayerObjects([mesh, rig, helper])
+            # Model delayed background view-layer evaluation: newly linked
+            # objects only become visible to selection after update().
+            objects = LayerObjects([helper])
+            def update():
+                if mesh not in objects:
+                    objects[:] = [mesh, rig, helper]
+            layer = SimpleNamespace(objects=objects, update=Mock(side_effect=update))
             def gltf(**kwargs):
+                self.assertGreaterEqual(layer.update.call_count, 2)
                 self.assertEqual(kwargs["export_materials"], "NONE")
                 self.assertTrue(kwargs["export_skins"])
                 self.assertTrue(kwargs["use_selection"])
@@ -137,7 +144,7 @@ class FoundationTests(unittest.TestCase):
                 helper.data.materials.clear.assert_not_called()
                 self.write_glb(Path(kwargs["filepath"]))
                 return {"FINISHED"}
-            bpy = SimpleNamespace(context=SimpleNamespace(view_layer=SimpleNamespace(objects=objects)),
+            bpy = SimpleNamespace(context=SimpleNamespace(view_layer=layer),
                 ops=SimpleNamespace(export_scene=SimpleNamespace(gltf=gltf)))
             expected = {"triangles": 1, "armatures": 1, "bone_names_per_armature": {"Rig": ["root", "tip"]}}
             result = export_glb(bpy, path, [mesh, rig], expected)
