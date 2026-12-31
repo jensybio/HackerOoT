@@ -9,7 +9,6 @@ import subprocess
 import sys
 import threading
 import time
-import webbrowser
 
 ROOT = Path(__file__).resolve().parent
 ENGINE = ROOT.parent / "z64-audio-engine"
@@ -234,7 +233,9 @@ def main():
         url = f"http://127.0.0.1:{server.server_port}/"
         print(f"SFX Lab 0.6 | {url}", flush=True)
         if not args.no_browser:
-            webbrowser.open(url)
+            sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+            from tool_window import open_tool_window
+            open_tool_window(url)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

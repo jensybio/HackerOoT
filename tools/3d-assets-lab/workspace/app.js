@@ -1,3 +1,4 @@
+import {jointDetails} from './skeleton.js';
 import {Preview} from './preview.js';
 const $=id=>document.getElementById(id);
 AssetsWorkspace.initLayout($('workspace'));
@@ -7,7 +8,7 @@ function message(text){$('viewMessage').textContent=text;$('viewMessage').hidden
 function pressed(id,value){$(id).setAttribute('aria-pressed',String(value));}
 function state(text,kind){$('engineState').textContent=text;$('statusDot').className=kind||'';}
 try {
-  preview=new Preview($('viewport'),()=>{$('view').value='free';});
+  preview=new Preview($('viewport'),()=>{$('view').value='free';},selectJoint);
   $('viewport').addEventListener('keydown',e=>{if(e.key.toLowerCase()==='f'){e.preventDefault();preview.frame();}});
 } catch(e){loadingError='WebGL initialization failed: '+e.message;message(loadingError);}
 const navKey='hob.3dassetslab.navigation.v1';
@@ -26,9 +27,10 @@ function projection(ortho){preview?.project(ortho);pressed('ortho',ortho);presse
 function updateShading(){
   const mode=preview?.activeShading ?? 'solid';
   for(const id of ['solid','wire','textured'])pressed(id,mode===id);
-  $('viewInfo').textContent={solid:'Solid',wire:'Wireframe',textured:'Approximate materials'}[mode];
+  $('viewInfo').textContent=preview?.rig.mode==='only'?'Skeleton only':{solid:'Solid',wire:'Wireframe',textured:'Approximate materials'}[mode];
 }
 for(const id of ['solid','wire','textured'])$(id).onclick=()=>{
+  if(preview?.rig.mode==='only')changeMode('overlay');
   preview?.shading(id);
   updateShading();
 };
@@ -53,15 +55,107 @@ function rows(asset,current) {
         values.push(['Unresolved textures',materialInfo.missing_textures.join(', ')]);
     }
   }
+  writeRows(values);
+}
+function writeRows(values){
   $('metadata').replaceChildren(...values.flatMap(([label,value])=>{
     const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=String(value??'—');return [dt,dd];
   }));
 }
+const treeRows=new Map();
+let hierarchyActive=false;
+
+function showHierarchy(active) {
+  hierarchyActive=active;
+  $('libraryBody').hidden=active;
+  $('hierarchyBody').hidden=!active;
+  pressed('libraryTab',!active);
+  pressed('hierarchyTab',active);
+  inspectSelection();
+}
+
+function inspectSelection() {
+  const joint=hierarchyActive && preview?.rig.selected;
+  $('clearJoint').hidden=!joint;
+  $('inspectedName').textContent=joint?joint.name:'Zoraban Girl';
+  if(joint)writeRows(jointDetails(joint));
+  else if(lastStatus)rows(lastStatus.asset,lastStatus.current);
+  document.querySelector('.inspector-scroll').scrollTop=0;
+}
+
+function changeMode(mode) {
+  $('skeletonMode').value=mode;
+  preview.rig.setMode(mode);
+  updateShading();
+}
+
+function selectJoint(joint) {
+  const rig=preview.rig;
+  if(rig.selected)treeRows.get(rig.selected).button.setAttribute('aria-pressed','false');
+  rig.selected=joint;
+  if(!joint){inspectSelection();return;}
+  if(rig.mode==='off')changeMode('overlay');
+  for(let parent=joint.parent;parent;parent=parent.parent)treeRows.get(parent).expand(true);
+  const {button}=treeRows.get(joint);
+  button.setAttribute('aria-pressed','true');
+  showHierarchy(true);
+  button.scrollIntoView({block:'nearest'});
+}
+
+function branch(joint) {
+  const group=document.createElement('div');
+  const row=document.createElement('div');
+  row.className='joint-row';
+  const toggle=document.createElement('button');
+  toggle.className='branch';
+  const children=document.createElement('div');
+  children.className='joint-children';
+  function expand(open){
+    children.hidden=!open;
+    toggle.textContent=open?'▾':'▸';
+    toggle.setAttribute('aria-expanded',String(open));
+  }
+  if(joint.children.length){
+    toggle.setAttribute('aria-label','Toggle '+joint.name);
+    toggle.onclick=()=>expand(children.hidden);
+    expand(true);
+    children.append(...joint.children.map(branch));
+  }else{
+    toggle.disabled=true;
+    toggle.textContent='·';
+  }
+  const button=document.createElement('button');
+  button.className='joint';
+  button.title=joint.name;
+  button.textContent=joint.name;
+  button.setAttribute('aria-pressed','false');
+  button.onclick=()=>selectJoint(joint);
+  treeRows.set(joint,{button,expand});
+  row.append(toggle,button);
+  group.append(row,children);
+  return group;
+}
+
+function rebuildHierarchy(){
+  const joints=preview.rig.joints;
+  treeRows.clear();
+  $('jointTree').replaceChildren(...joints.filter(j=>!j.parent).map(branch));
+  $('jointCount').textContent=joints.length;
+  $('hierarchyTab').disabled=$('skeletonMode').disabled=!joints.length;
+  $('skeletonMode').value=preview.rig.mode;
+  showHierarchy(hierarchyActive && joints.length>0);
+}
+
+$('libraryTab').onclick=()=>showHierarchy(false);
+$('hierarchyTab').onclick=()=>showHierarchy(true);
+$('skeletonMode').onchange=()=>changeMode($('skeletonMode').value);
+$('clearJoint').onclick=()=>selectJoint(null);
+
 async function request(path,options){const response=await fetch(path,{cache:'no-store',...options});if(!response.ok&&response.status!==409)throw Error('HTTP '+response.status);return response.json();}
 function render(status){
   lastStatus=status;const {asset,current,building,stale,error}=status;
   const meta=current?.generation||null;
-  if(metadataGeneration!==meta){rows(asset,current);metadataGeneration=meta;}
+  if(metadataGeneration!==meta){inspectSelection();metadataGeneration=meta;}
   const warning=current?.warning;
   $('rebuild').disabled=building;
   $('cacheState').textContent=building?'Converting source…':error?'Build error':stale?'Source changed — rebuild':'Cache '+(current?(warning?'ready · warning':'ready'):'empty');
@@ -80,7 +174,7 @@ function render(status){
     if(!loaded)message('Loading Zoraban Girl…');
     preview.load('/api/model.glb?generation='+generation).then(ok=>{
       if(pending!==generation)return;
-      pending=null;if(ok){loaded=generation;$('viewport').dataset.generation=generation;loadingError=null;message('');render(lastStatus);}
+      pending=null;if(ok){loaded=generation;rebuildHierarchy();$('viewport').dataset.generation=generation;loadingError=null;message('');render(lastStatus);}
     }).catch(e=>{if(pending!==generation)return;pending=null;loadingError='Model load failed: '+e.message;message(loadingError);render(lastStatus);});
   }
 }

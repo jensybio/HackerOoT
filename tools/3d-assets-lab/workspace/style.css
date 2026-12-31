@@ -16,3 +16,21 @@ button,select{font:inherit;color:inherit;min-width:0;border:1px solid var(--line
 .nav-handle{display:grid;place-items:center;width:34px;height:34px;padding:6px;border-radius:50%;background:#253034d9;touch-action:none;user-select:none;cursor:grab}
 .nav-handle svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .nav-handle.dragging{background:var(--accent-dark);border-color:var(--accent);cursor:grabbing}
+
+#libraryBody,#hierarchyBody{display:flex;flex-direction:column;flex:1;min-height:0}
+.nav-tabs{display:flex;gap:8px;min-width:0}
+.nav-tabs button{font-weight:600;padding:3px 1px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--muted);font-size:12px}
+.nav-tabs button[aria-pressed=true]{color:var(--text);border-color:var(--accent)}
+#jointTree{overflow:auto;flex:1;padding:5px}
+.joint-row{display:flex;align-items:center;min-height:27px}
+.joint-children{margin-left:9px;padding-left:4px;border-left:1px solid var(--line)}
+.joint-row button{font-size:11px;padding:4px;background:transparent;border-color:transparent}
+.joint-row .branch{flex:none;width:20px;color:var(--muted)}
+.joint-row .joint{flex:1;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.joint-row .joint[aria-pressed=true]{background:var(--accent-dark);border-color:#78af98;color:#d4fff0}
+#inspectedName{overflow-wrap:anywhere}
+#skeletonMode,#clearJoint{font-size:11px;padding:3px 5px}
+#viewport #jointOverlay{position:absolute;inset:0;pointer-events:none}
+#monitorName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.monitor .head-actions{flex-shrink:1}
+.monitor h2,#clearJoint{flex:none}

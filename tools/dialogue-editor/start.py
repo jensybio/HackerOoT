@@ -7,7 +7,7 @@ from audio_bridge import AudioBridge, load_engine
 import argparse
 import errno
 import subprocess
-import webbrowser
+import sys
 import json
 import re
 from collections import Counter, defaultdict
@@ -188,7 +188,9 @@ def main():
         url = f"http://127.0.0.1:{server.server_port}{INDEX}"
         print(f"{url}\nCtrl+C to stop.", flush=True)
         if not args.no_browser:
-            webbrowser.open(url)
+            sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+            from tool_window import open_tool_window
+            open_tool_window(url)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

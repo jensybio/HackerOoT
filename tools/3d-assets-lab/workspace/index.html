@@ -11,12 +11,16 @@
 </head>
 <body>
   <header class="top">
-    <div class="brand"><svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/></svg><h1>3D Assets Lab</h1><span class="version">0.0.3</span></div>
+    <div class="brand"><svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/></svg><h1>3D Assets Lab</h1><span class="version">0.0.4</span></div>
     <div class="top-actions"><span class="engine"><i id="statusDot"></i><span id="engineState" role="status">Connecting…</span></span><button id="resetWorkspace">Reset Workspace</button></div>
   </header>
   <main id="workspace">
     <section class="library panel" data-pane="library">
-      <div class="panelhead" data-maximize="library"><h2>Asset Library</h2><button class="maximize icon-button" data-panel="library" aria-pressed="false" aria-label="Maximize library"><svg viewBox="0 0 24 24"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg></button></div>
+      <div class="panelhead" data-maximize="library"><div class="nav-tabs" role="group" aria-label="Navigation">
+          <button id="libraryTab" aria-pressed="true" aria-controls="libraryBody">Asset Library</button>
+          <button id="hierarchyTab" aria-pressed="false" aria-controls="hierarchyBody" disabled>Hierarchy</button>
+        </div><button class="maximize icon-button" data-panel="library" aria-pressed="false" aria-label="Maximize library"><svg viewBox="0 0 24 24"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg></button></div>
+      <div id="libraryBody">
       <div class="list-header"><span>Asset</span><span>Type</span></div>
       <div class="asset-list">
         <button id="asset" class="asset-row" aria-pressed="true" title="Reference asset: Zoraban Girl">
@@ -25,9 +29,16 @@
         </button>
       </div>
       <div class="library-footer"><button id="rebuild" class="primary">Rebuild Asset</button><span id="cacheState" class="muted" role="status">Checking cache…</span></div>
+      </div>
+      <div id="hierarchyBody" hidden>
+        <div class="list-header"><span>Joints</span><span id="jointCount"></span></div>
+        <div id="jointTree"></div>
+      </div>
     </section>
     <section class="monitor panel" data-pane="monitor">
-      <div class="panelhead" data-maximize="monitor"><h2>3D Monitor</h2><div class="head-actions"><span class="muted" id="monitorName">Zoraban Girl</span><button class="maximize icon-button" data-panel="monitor" aria-pressed="false" aria-label="Maximize monitor"><svg viewBox="0 0 24 24"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg></button></div></div>
+      <div class="panelhead" data-maximize="monitor"><h2>3D Monitor</h2><div class="head-actions"><span class="muted" id="monitorName">Zoraban Girl</span>
+        <label class="sr" for="skeletonMode">Skeleton display</label>
+        <select id="skeletonMode" disabled><option value="off">Skeleton off</option><option value="overlay">Skeleton overlay</option><option value="only">Skeleton only</option></select><button class="maximize icon-button" data-panel="monitor" aria-pressed="false" aria-label="Maximize monitor"><svg viewBox="0 0 24 24"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg></button></div></div>
       <div class="toolstrip">
         <div class="seg" role="group" aria-label="Shading"><button id="solid" aria-pressed="true">Solid</button><button id="wire" aria-pressed="false">Wireframe</button><button id="textured" aria-pressed="false" disabled>Textured</button></div>
         <div class="seg" role="group" aria-label="Projection"><button id="persp" aria-pressed="true">Perspective</button><button id="ortho" aria-pressed="false">Ortho</button></div>
@@ -37,6 +48,7 @@
         <div class="toggles"><button id="grid" aria-pressed="true">Grid</button><button id="axes" aria-pressed="true">Axes</button></div>
       </div>
       <div id="viewport" tabindex="0" aria-label="Interactive 3D model viewport">
+        <canvas id="jointOverlay" aria-hidden="true" hidden></canvas>
         <div id="viewMessage" class="viewport-message" role="status">Preparing preview…</div>
         <div class="navigation-handles" role="group" aria-label="View navigation">
           <button id="panHandle" class="nav-handle" title="Pan: hold and drag (arrow keys when focused)" aria-label="Pan view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v6a7 7 0 0 1-7 7h-1c-3 0-5-2-7-5l-2-3a1.6 1.6 0 0 1 2.5-2L8 15"/></svg></button>
@@ -48,14 +60,14 @@
     </section>
     <section class="inspector panel" data-pane="inspector">
       <div class="panelhead" data-maximize="inspector"><h2>Inspector</h2><button class="maximize icon-button" data-panel="inspector" aria-pressed="false" aria-label="Maximize inspector"><svg viewBox="0 0 24 24"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg></button></div>
-      <div class="inspector-scroll"><div class="identity"><h3>Zoraban Girl</h3></div>
+      <div class="inspector-scroll"><div class="identity"><h3 id="inspectedName">Zoraban Girl</h3><button id="clearJoint" hidden>Show asset</button></div>
         <dl id="metadata" class="metadata"><dt>Source</dt><dd>Awaiting asset…</dd></dl>
         <div id="diagnostic" class="diagnostic" hidden><h3 id="diagnosticTitle">Conversion diagnostic</h3><pre id="errorText"></pre></div>
       </div>
     </section>
     <section class="timeline panel" data-pane="timeline">
       <div class="panelhead" data-maximize="timeline"><h2>Animation Timeline</h2><button class="maximize icon-button" data-panel="timeline" aria-pressed="false" aria-label="Maximize timeline"><svg viewBox="0 0 24 24"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg></button></div>
-      <div class="timeline-empty"><span>Animation playback is not available in 0.0.3.</span></div>
+      <div class="timeline-empty"><span>Animation playback is not available in 0.0.4.</span></div>
     </section>
     <div id="columnSplitter" class="splitter vertical" role="separator" aria-label="Library width" aria-orientation="vertical" tabindex="0"></div>
     <div id="rowSplitter" class="splitter horizontal" role="separator" aria-label="Monitor height" aria-orientation="horizontal" tabindex="0"></div>

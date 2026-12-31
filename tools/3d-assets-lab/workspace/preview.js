@@ -1,16 +1,18 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {SkeletonView} from './skeleton.js';
 import {Navigation} from './navigation.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
 export class Preview {
-  constructor(node, onOrbit) {
+  constructor(node, onOrbit, onPick) {
     this.node = node;
     this.renderer = new THREE.WebGLRenderer({antialias:true, alpha:false});
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setClearColor(0x151b20);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     node.prepend(this.renderer.domElement);
+    this.rig = new SkeletonView(node,onPick);
     this.scene = new THREE.Scene();
     this.scene.add(new THREE.HemisphereLight(0xe4f0ff, 0x49535e, 2.2));
     const key = new THREE.DirectionalLight(0xfff3e5, 2.3); key.position.set(4,7,5); this.scene.add(key);
@@ -29,7 +31,7 @@ export class Preview {
     this.serial = 0; this.orthoSpan = 5; this.model = null;
     this.resizeObserver = new ResizeObserver(()=>this.resize()); this.resizeObserver.observe(node);
     this.resize();
-    this.renderer.setAnimationLoop(()=>{this.controls.update();this.updateOrientation();this.renderer.render(this.scene,this.camera);});
+    this.renderer.setAnimationLoop(()=>{this.controls.update();this.updateOrientation();this.renderer.render(this.scene,this.camera);this.rig.draw(this.camera);});
   }
   resize() {
     const w=this.node.clientWidth,h=this.node.clientHeight;
@@ -95,6 +97,7 @@ export class Preview {
     });
     if(previous){this.scene.remove(previous);this.disposeModel(previous);}
     this.model=model;this.scene.add(model);this.box=box;
+    this.rig.bind(model,gltf.parser);
     this.applyShading();
     this.center=box.getCenter(new THREE.Vector3());
     this.radius=Math.max(box.getSize(new THREE.Vector3()).length()/2, .001);

@@ -67,7 +67,7 @@ export class Navigation {
     const action=wheelAction(e,this.mode);
     const unit=e.deltaMode===1?16:e.deltaMode===2?100:1;
     if(action==='orbit'&&this.controls.enableRotate)
-      this.orbit(e.deltaX*unit,e.deltaY*unit);
+      this.orbit(-e.deltaX*unit,-e.deltaY*unit);
     else if(action!=='orbit'&&this.controls.enableZoom)
       this.zoom(e.deltaY*unit*(action==='pinch'?10:1));
   }

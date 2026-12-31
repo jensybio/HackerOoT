@@ -18,7 +18,7 @@ from viewer_backend import BuildCache, REQUIRED_STAGES, completed_build
 from preview_dependencies import DEPS, THREE, install_three
 
 
-def synthetic_glb(path, textured=False):
+def synthetic_glb(path, textured=False, rigged=False):
     # Original simple tetrahedron; no project assets required.
     vertices = [-1,0,-1, 1,0,-1, 0,0,1, 0,2,0]
     indices = [0,2,1, 0,1,3, 1,2,3, 2,0,3]
@@ -49,13 +49,33 @@ def synthetic_glb(path, textured=False):
         d["materials"] = [{"doubleSided":True,"pbrMetallicRoughness":{
             "baseColorTexture":{"index":0},"metallicFactor":0,
         }}]
+    if rigged:
+        d["nodes"][0]["skin"] = 0
+        d["scenes"][0]["nodes"].append(1)
+        d["nodes"].extend([
+            {"name":"Root","children":[2,3]},
+            {"name":"Upper joint","translation":[0,1.4,0]},
+            {"name":"Side joint","translation":[1,0,0]},
+        ])
+        d["skins"] = [{"joints":[1,2,3]}]
+        attributes = d["meshes"][0]["primitives"][0]["attributes"]
+        for name, component, payload in [
+            ("JOINTS_0",5121,bytes(16)),
+            ("WEIGHTS_0",5126,struct.pack("<16f", *([1,0,0,0]*4))),
+        ]:
+            attributes[name]=len(d["accessors"])
+            d["accessors"].append({"bufferView":len(d["bufferViews"]),"componentType":component,
+                                   "count":4,"type":"VEC4"})
+            d["bufferViews"].append({"buffer":0,"byteOffset":len(binary),"byteLength":len(payload)})
+            binary += payload
+        d["buffers"][0]["byteLength"]=len(binary)
     data = json.dumps(d).encode();data += b" " * (-len(data)%4)
     path.write_bytes(struct.pack("<4sII",b"glTF",2,12+8+len(data)+8+len(binary))+
                      struct.pack("<I4s",len(data),b"JSON")+data+struct.pack("<I4s",len(binary),b"BIN\0")+binary)
 
 
 def builder(folder, textured=False):
-    synthetic_glb(folder / "asset.glb", textured=textured)
+    synthetic_glb(folder / "asset.glb", textured=textured, rigged=textured)
     return {"source_metrics":{"triangles":4,"vertices":4,"bones":0,"materials":[]},
             "glb_metrics":{"vertices":4,"skins":0,"joints_per_skin":[],"bytes":(folder/"asset.glb").stat().st_size},
             "timings":{"profile_import":.01,"asset_glb":.01},"export_mode":"geometry-only"}
@@ -179,7 +199,7 @@ class ViewerTest(unittest.TestCase):
                         if "blob:" in msg.text or "Content Security Policy" in msg.text else None)
                 page.goto(origin)
                 expect(page.locator("#engineState")).to_have_text("Ready",timeout=20000)
-                self.assertEqual(page.locator("#viewport canvas").count(),1)
+                self.assertEqual(page.locator("#viewport canvas:not(#jointOverlay)").count(),1)
                 expect(page.locator("#metadata")).to_contain_text("Triangles")
                 expect(page.locator("#diagnosticTitle")).to_have_text("Backend warning")
                 expect(page.locator("#errorText")).to_have_text("Synthetic shutdown warning")
@@ -190,7 +210,42 @@ class ViewerTest(unittest.TestCase):
                 page.locator("#textured").click()
                 expect(page.locator("#viewInfo")).to_have_text("Approximate materials")
 
-                canvas=page.locator("#viewport canvas").bounding_box()
+                page.locator("#hierarchyTab").click()
+                expect(page.locator(".joint")).to_have_count(3)
+                page.get_by_role("button",name="Upper joint",exact=True).click()
+                expect(page.locator("#inspectedName")).to_have_text("Upper joint")
+                expect(page.locator("#metadata")).to_contain_text("0, 1.4, 0")
+                expect(page.locator("#skeletonMode")).to_have_value("overlay")
+                page.locator(".branch").first.click()
+                page.locator("#libraryTab").click()
+                expect(page.locator("#metadata")).to_contain_text("Triangles")
+                page.locator("#hierarchyTab").click()
+                expect(page.locator(".branch").first).to_have_attribute("aria-expanded","false")
+                expect(page.locator("#inspectedName")).to_have_text("Upper joint")
+                page.locator("#libraryTab").click()
+                page.locator("#skeletonMode").select_option("only")
+                expect(page.locator("#viewInfo")).to_have_text("Skeleton only")
+                # Click the centre of the rightmost mint marker on the real overlay.
+                point=page.evaluate("""() => {
+                  const c=document.querySelector('#jointOverlay'), box=c.getBoundingClientRect();
+                  const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+                  let best=null;
+                  for(let i=0;i<pixels.length;i+=4){
+                    if(pixels[i]!==186 || pixels[i+1]!==255 || pixels[i+2]!==238)continue;
+                    const x=(i/4)%c.width, y=Math.floor(i/4/c.width);
+                    if(!best || x>best.x)best={x,y};
+                  }
+                  return best && [box.left+best.x*box.width/c.width,box.top+best.y*box.height/c.height];
+                }""")
+                self.assertIsNotNone(point)
+                page.mouse.click(*point)
+                expect(page.locator("#inspectedName")).to_have_text("Side joint")
+                expect(page.locator(".branch").first).to_have_attribute("aria-expanded","true")
+                expect(page.locator(".joint[aria-pressed=true]")).to_have_text("Side joint")
+                page.locator("#clearJoint").click()
+                page.locator("#libraryTab").click()
+                page.locator("#skeletonMode").select_option("off")
+                canvas=page.locator("#viewport canvas:not(#jointOverlay)").bounding_box()
                 x,y=canvas["x"]+canvas["width"]/2,canvas["y"]+canvas["height"]/2
                 page.mouse.move(x,y);page.mouse.down();page.mouse.move(x+55,y+25,steps=6);page.mouse.up()
                 page.mouse.move(x,y);page.mouse.down(button="right");page.mouse.move(x+15,y+10,steps=6);page.mouse.up(button="right")
@@ -218,14 +273,14 @@ class ViewerTest(unittest.TestCase):
                         distance:c.getDistance(), target:c.target.toArray(), zoom:c.object.zoom};
                     }""")
                 def wheel(**params):
-                    return page.evaluate("""params => !document.querySelector('#viewport canvas')
+                    return page.evaluate("""params => !document.querySelector('#viewport canvas:not(#jointOverlay)')
                       .dispatchEvent(new WheelEvent('wheel',{bubbles:true,cancelable:true,...params}))""",params)
                 page.locator("#resetCam").click()
                 before=snapshot()
                 self.assertTrue(wheel(deltaX=25,deltaY=17))
                 after=snapshot()
-                self.assertNotAlmostEqual(before["theta"],after["theta"])
-                self.assertNotAlmostEqual(before["phi"],after["phi"])
+                self.assertGreater(after["theta"],before["theta"])
+                self.assertGreater(after["phi"],before["phi"])
                 self.assertAlmostEqual(before["distance"],after["distance"])
                 self.assertEqual(before["target"],after["target"])
                 self.assertTrue(wheel(deltaY=-120))
@@ -249,7 +304,7 @@ class ViewerTest(unittest.TestCase):
                 # Safari's scale-based gesture path, including suppression of
                 # any overlapping wheel event while the gesture is active.
                 page.evaluate("""() => {
-                  const canvas=document.querySelector('#viewport canvas');
+                  const canvas=document.querySelector('#viewport canvas:not(#jointOverlay)');
                   for(const [type,scale] of [['gesturestart',1],['gesturechange',1.25]]){
                     const e=new Event(type,{bubbles:true,cancelable:true});
                     Object.defineProperty(e,'scale',{value:scale});
@@ -261,7 +316,7 @@ class ViewerTest(unittest.TestCase):
                 self.assertLess(gesture["distance"],scrolled["distance"])
                 wheel(deltaY=-60,ctrlKey=True)
                 self.assertAlmostEqual(snapshot()["distance"],gesture["distance"])
-                page.evaluate("""() => document.querySelector('#viewport canvas')
+                page.evaluate("""() => document.querySelector('#viewport canvas:not(#jointOverlay)')
                   .dispatchEvent(new Event('gestureend',{bubbles:true,cancelable:true}))""")
                 def drag_handle(id,dx,dy):
                     bounds=page.locator(id).bounding_box()

@@ -1,4 +1,4 @@
-# 3D Assets Lab 0.0.3 — Materials & Textures
+# 3D Assets Lab 0.0.4 — Skeleton Viewer
 
 Experimental, source-first asset inspection for Hero of Blocks (HackerOoT).
 A local four-panel model viewer built on the verified 0.0.1 conversion pipeline.
@@ -18,6 +18,10 @@ Blender application, CDN or browser extension is needed. Subsequent launches
 use the verified local files; the Blender worker uses the existing local venv.
 If the backend is absent, the workspace reports that setup is needed.
 
+The three tools share `tools/tool_window.py`. Each requests a separate window
+in supported default browsers on macOS and Windows/WSL. Safari may prompt for
+Automation permission. Other browsers can choose a tab via the fallback.
+
 The launcher opens a loopback-only server (default port 38473, falls back
 to a free port if occupied; `--port N`, `--no-browser` available).
 Keep the terminal open; Ctrl-C stops the server. A WebGL2-capable recent
@@ -32,9 +36,16 @@ JS modules, and the current generated model.
   basic tint and vertex color, and approximate filtering and lighting.
   Full N64 combiner behavior, tile transforms, mixed-axis wrap and texture
   animation are outside this pass.
+- **Hierarchy** shares the library panel. Select a joint to enable the overlay.
+  Use the monitor header to switch between Skeleton off, Skeleton overlay and
+  Skeleton only. Click a marker to reveal its tree branch. Repeat clicks cycle
+  through coincident joints. Switching tabs preserves selection and branches.
+  Inspector reports the zero-based GLB skin index and local GLB transforms
+  (XYZ Euler degrees), which may differ from native limb IDs and game units.
+  Show asset clears the joint selection.
 - Orbit (left drag), pan (right drag), wheel zoom, Frame (F
   with viewport focused), Reset Camera, orthographic/perspective and axis views.
-  Trackpad two-finger scroll orbits in both axes; pinch zooms. The hand and
+  Trackpad two-finger scroll orbits with both axes inverted; pinch zooms. The hand and
   magnifier handles in the monitor pan and zoom when held and dragged (arrow
   keys also work when focused). Auto input uses a wheel-delta heuristic:
   line/page events and common discrete wheel steps zoom, other pixel
