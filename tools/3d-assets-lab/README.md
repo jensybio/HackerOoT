@@ -32,8 +32,12 @@ material counts before export.
 
 The current GLB experiment is **geometry only**: materials are detached from
 meshes in the disposable worker and Blender exports without materials or
-animations, retaining skin data. No source files or dependency code are
-changed. The GLB container and triangle/skin metrics are checked before
+animations, retaining skin data. For skeletons the probe scopes new scene
+objects to the imported rigs and their attached meshes, then exports only
+that selection. It reports excluded helper meshes and checks the reference
+500 triangles and 23 source bones, including bone names in exported skins.
+No source files or dependency code are changed. The GLB container and
+triangle/skin metrics are checked before
 publishing `asset.glb`; this is not a full glTF conformance or fidelity test.
 Texture and material translation will be addressed separately.
 

@@ -63,16 +63,47 @@ def inspect_glb(path: Path):
             if "JOINTS_0" in attributes and "WEIGHTS_0" in attributes:
                 skin_primitives += 1
     skins = data.get("skins", [])
-    skinned_nodes = sum("skin" in n and "mesh" in n for n in data.get("nodes", []))
+    nodes = data.get("nodes", [])
+    skinned_nodes = sum("skin" in n and "mesh" in n for n in nodes)
+    joint_names = [[nodes[index].get("name", "") for index in skin["joints"]] for skin in skins]
     return {"bytes": length, "meshes": len(meshes), "triangles": triangles,
             "vertices": vertices, "skins": len(skins), "joints_per_skin": [len(s["joints"]) for s in skins],
             "skinned_primitives": skin_primitives, "skinned_nodes": skinned_nodes,
+            "joint_names_per_skin": joint_names,
+            "mesh_node_names": [n.get("name", "") for n in nodes if "mesh" in n],
             "materials": len(data.get("materials", [])), "animations": len(data.get("animations", []))}
 
 
-def scene_metrics(bpy):
-    meshes = [obj for obj in bpy.context.scene.objects if obj.type == "MESH"]
-    armatures = [obj for obj in bpy.context.scene.objects if obj.type == "ARMATURE"]
+def asset_objects(bpy, before):
+    """Scope to newly imported scene objects, not the Fast64 material library.
+
+    For skeleton imports include only meshes attached to one of the new rigs.
+    This uses hierarchy/modifier relationships, not just a name convention.
+    """
+    new = [obj for obj in bpy.context.scene.objects if obj.name not in before]
+    rigs = [obj for obj in new if obj.type == "ARMATURE"]
+    rig_names = {obj.name for obj in rigs}
+
+    def belongs_to_rig(obj):
+        parent = obj.parent
+        while parent is not None:
+            if parent.name in rig_names:
+                return True
+            parent = parent.parent
+        return any(mod.type == "ARMATURE" and mod.object is not None
+                   and mod.object.name in rig_names for mod in obj.modifiers)
+
+    meshes = [obj for obj in new if obj.type == "MESH"
+              and not obj.name.startswith("fast64_f3d_material_library")
+              and (not rigs or belongs_to_rig(obj))]
+    if not meshes:
+        raise RuntimeError("No mesh belongs to the imported asset")
+    return rigs + meshes
+
+
+def scene_metrics(bpy, objects):
+    meshes = [obj for obj in objects if obj.type == "MESH"]
+    armatures = [obj for obj in objects if obj.type == "ARMATURE"]
     if not meshes or not any(obj.data.polygons for obj in meshes):
         raise RuntimeError("Import produced no polygonal mesh")
     for obj in meshes:
@@ -82,23 +113,39 @@ def scene_metrics(bpy):
             "triangles": sum(len(o.data.loop_triangles) for o in meshes),
             "armatures": len(armatures), "bones": sum(len(o.data.bones) for o in armatures),
             "bones_per_armature": {o.name: len(o.data.bones) for o in armatures},
+            "bone_names_per_armature": {o.name: [bone.name for bone in o.data.bones] for o in armatures},
+            "export_objects": [o.name for o in objects],
             "materials": sorted({m.name for o in meshes for m in o.data.materials if m}),
             "actions": len(bpy.data.actions)}
 
 
-def export_glb(bpy, path: Path, expected=None):
+def export_glb(bpy, path: Path, objects, expected=None):
     """Geometry-only export; detach slots in the disposable worker after metrics."""
     # Also clear slots explicitly: even an exporter set to NONE may inspect
     # material nodes for vertex color/UV choices. Never change the source files.
-    for obj in bpy.context.scene.objects:
+    # Explicit selection prevents hidden/library meshes from entering the GLB.
+    layer = bpy.context.view_layer
+    layer_names = {obj.name for obj in layer.objects}
+    requested = {obj.name for obj in objects}
+    if not requested or not requested.issubset(layer_names):
+        raise RuntimeError(f"Export objects missing from view layer: {requested - layer_names}")
+    for obj in layer.objects:
+        obj.select_set(False)
+    for obj in objects:
+        obj.select_set(True)
         if obj.type == "MESH":
             obj.data.materials.clear()
+    layer.objects.active = next((o for o in objects if o.type == "ARMATURE"), objects[0])
+    selected = {obj.name for obj in layer.objects if obj.select_get()}
+    if selected != requested:
+        raise RuntimeError(f"Export selection mismatch: expected {requested}, got {selected}")
     partial = path.with_name(path.stem + ".partial.glb")
     partial.unlink(missing_ok=True)
     path.unlink(missing_ok=True)
     result = bpy.ops.export_scene.gltf(
         filepath=str(partial), export_format="GLB",
         export_materials="NONE", export_animations=False, export_skins=True,
+        use_selection=True, export_def_bones=False,
     )
     if "FINISHED" not in result:
         raise RuntimeError(f"GLB exporter returned {result}")
@@ -113,6 +160,13 @@ def export_glb(bpy, path: Path, expected=None):
             and max(metrics["joints_per_skin"], default=0) > 0
         ):
             raise ValueError("Imported armature missing from exported skin")
+        if expected["armatures"]:
+            # Allow exporter-added synthetic joints, but every source bone must
+            # occur in a skin, not merely as an unbound node in the GLB.
+            glb_joint_sets = [set(names) for names in metrics["joint_names_per_skin"]]
+            for armature, names in expected["bone_names_per_armature"].items():
+                if not any(set(names).issubset(joints) for joints in glb_joint_sets):
+                    raise ValueError(f"Not all bones of {armature} are present in an exported skin")
     partial.replace(path)
     return {"file": str(path), **metrics}
 
@@ -146,7 +200,7 @@ def main():
         mesh.update()
         obj = bpy.data.objects.new("LabSmoke", mesh)
         bpy.context.scene.collection.objects.link(obj)
-        result = export_glb(bpy, OUTPUT / "smoke.glb", scene_metrics(bpy))
+        result = export_glb(bpy, OUTPUT / "smoke.glb", [obj], scene_metrics(bpy, [obj]))
         bpy.data.objects.remove(obj, do_unlink=True)
         bpy.data.meshes.remove(mesh)
         return result
@@ -173,11 +227,19 @@ def main():
         save_report(report)
         return 0
 
+    imported_objects = []
+
     def import_asset():
         profile = json.loads(args.profile.read_text()) if args.profile else fast64.reference_profile(REPO)
+        before = {obj.name for obj in bpy.context.scene.objects}
         fast64.import_with_profile(bpy, profile)
-        metrics = scene_metrics(bpy)
-        if args.profile is None and (metrics["triangles"] != 500 or not metrics["bones"]):
+        imported_objects.extend(asset_objects(bpy, before))
+        metrics = scene_metrics(bpy, imported_objects)
+        included = set(metrics["export_objects"])
+        metrics["excluded_meshes_and_armatures"] = sorted({
+            obj.name for obj in bpy.data.objects if obj.type in {"MESH", "ARMATURE"}
+            and obj.name not in included})
+        if args.profile is None and (metrics["triangles"] != 500 or metrics["bones"] != 23):
             raise ValueError(f"Reference geometry/rig mismatch: {metrics}")
         return metrics
 
@@ -188,7 +250,7 @@ def main():
         print(f"[3D Assets Lab] Imported: {metrics['triangles']} triangles, {metrics['vertices']} vertices, "
               f"{metrics['bones']} bones, {len(metrics['materials'])} materials", flush=True)
         report["asset_import"] = "imported; export in progress"
-        ok = record(report, "asset_glb", lambda: export_glb(bpy, OUTPUT / "asset.glb", metrics))
+        ok = record(report, "asset_glb", lambda: export_glb(bpy, OUTPUT / "asset.glb", imported_objects, metrics))
     report["asset_import"] = "geometry exported; fidelity unverified" if ok else "failed"
     save_report(report)
     return 0 if ok else 1

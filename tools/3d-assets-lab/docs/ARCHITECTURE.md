@@ -76,3 +76,20 @@ skins. This is a new experiment: the material graph is a candidate cause,
 not a proven diagnosis. The target-machine export and visual fidelity remain
 unverified; do not mark 0.0.1 complete until checked. Materials, N64
 combiner/texture fidelity and animation playback remain later milestones.
+
+
+## Geometry export isolation follow-up
+
+The macOS geometry-only test reported 2.8814 seconds for import, 500 triangles,
+264 vertices, 23 bones and 58 material names. Blender reported a 0.007831-second
+GLB export, but the structural check rejected 532 rather than 500 exported
+triangles. The log showed an extra Fast64 material-library plane mesh. The
+updated worker scopes the import to new scene objects and rig relationships,
+explicitly selects the resulting meshes and armatures, and prevents unselected
+objects from entering the GLB. The report lists included and excluded objects.
+The reference check now expects 23 source bones and tests their names in the
+exported skin (additional exporter-generated joints are allowed). Static
+imports without rigs are provisionally scoped by new mesh objects and known
+library helpers; general asset isolation is still a later milestone.
+The new selection and skin checks are covered by offline unit tests; the
+target-machine end-to-end rerun remains pending.

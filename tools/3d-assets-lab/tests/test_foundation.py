@@ -9,7 +9,7 @@ from unittest.mock import patch, Mock
 import lab
 from extractor.source import asset_inventory
 from adapters.fast64 import import_with_profile, reference_profile, configure_oot
-from probe_worker import inspect_glb, export_glb, record
+from probe_worker import inspect_glb, export_glb, record, asset_objects
 
 
 class FoundationTests(unittest.TestCase):
@@ -84,9 +84,10 @@ class FoundationTests(unittest.TestCase):
             attrs.update({"JOINTS_0": 0, "WEIGHTS_0": 0})
         data = {"asset": {"version": "2.0"}, "accessors": [{"count": 3}],
                 "meshes": [{"primitives": [{"attributes": attrs}]}],
-                "nodes": [{"mesh": 0, **({"skin": 0} if skin else {})}]}
+                "nodes": [{"name": "Mesh", "mesh": 0, **({"skin": 0} if skin else {})}]}
         if skin:
-            data["skins"] = [{"joints": [0, 1]}]
+            data["nodes"].extend([{"name": "root"}, {"name": "tip"}])
+            data["skins"] = [{"joints": [1, 2]}]
         payload = json.dumps(data).encode()
         payload += b" " * (-len(payload) % 4)
         path.write_bytes(struct.pack("<4sII", b"glTF", 2, 20 + len(payload))
@@ -104,24 +105,63 @@ class FoundationTests(unittest.TestCase):
             with self.assertRaises((ValueError, struct.error)):
                 inspect_glb(path)
 
-    def test_geometry_export_skips_materials(self):
+    def test_geometry_export_skips_materials_and_helpers(self):
+        class Obj:
+            def __init__(self, name, kind, selected=False):
+                self.name = name
+                self.type = kind
+                self.selected = selected
+                self.data = SimpleNamespace(materials=Mock())
+            def select_set(self, value):
+                self.selected = value
+            def select_get(self):
+                return self.selected
+
+        class LayerObjects(list):
+            active = None
+
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "test.glb"
-            slots = Mock()
+            mesh = Obj("Mesh", "MESH")
+            rig = Obj("Rig", "ARMATURE")
+            helper = Obj("fast64_f3d_material_library_Plane", "MESH", True)
+            objects = LayerObjects([mesh, rig, helper])
             def gltf(**kwargs):
                 self.assertEqual(kwargs["export_materials"], "NONE")
                 self.assertTrue(kwargs["export_skins"])
+                self.assertTrue(kwargs["use_selection"])
                 self.assertFalse(kwargs["export_animations"])
-                slots.clear.assert_called_once()
+                self.assertFalse(kwargs["export_def_bones"])
+                self.assertEqual([o.name for o in objects if o.selected], ["Mesh", "Rig"])
+                mesh.data.materials.clear.assert_called_once()
+                helper.data.materials.clear.assert_not_called()
                 self.write_glb(Path(kwargs["filepath"]))
                 return {"FINISHED"}
-            bpy = SimpleNamespace(context=SimpleNamespace(scene=SimpleNamespace(
-                objects=[SimpleNamespace(type="MESH", data=SimpleNamespace(materials=slots))])),
+            bpy = SimpleNamespace(context=SimpleNamespace(view_layer=SimpleNamespace(objects=objects)),
                 ops=SimpleNamespace(export_scene=SimpleNamespace(gltf=gltf)))
-            result = export_glb(bpy, path, {"triangles": 1, "armatures": 1})
+            expected = {"triangles": 1, "armatures": 1, "bone_names_per_armature": {"Rig": ["root", "tip"]}}
+            result = export_glb(bpy, path, [mesh, rig], expected)
             self.assertEqual(result["skins"], 1)
+            self.assertEqual(result["joint_names_per_skin"], [["root", "tip"]])
             self.assertTrue(path.exists())
             self.assertFalse(path.with_name("test.partial.glb").exists())
+            mesh.data.materials.clear.reset_mock()
+            expected["bone_names_per_armature"]["Rig"].append("missing")
+            with self.assertRaisesRegex(ValueError, "Not all bones"):
+                export_glb(bpy, path, [mesh, rig], expected)
+            self.assertFalse(path.exists())
+
+    def test_asset_scope_excludes_unrelated_objects(self):
+        rig = SimpleNamespace(name="Rig", type="ARMATURE")
+        old = SimpleNamespace(name="Existing", type="MESH")
+        mesh = SimpleNamespace(name="Mesh", type="MESH", parent=rig, modifiers=[])
+        bound = SimpleNamespace(name="Bound", type="MESH", parent=None,
+                                modifiers=[SimpleNamespace(type="ARMATURE", object=rig)])
+        other = SimpleNamespace(name="Unrelated", type="MESH", parent=None, modifiers=[])
+        helper = SimpleNamespace(name="fast64_f3d_material_library_Plane", type="MESH", parent=None, modifiers=[])
+        bpy = SimpleNamespace(context=SimpleNamespace(scene=SimpleNamespace(
+            objects=[rig, old, mesh, bound, other, helper])))
+        self.assertEqual([o.name for o in asset_objects(bpy, {"Existing"})], ["Rig", "Mesh", "Bound"])
 
     def test_timing_report(self):
         with tempfile.TemporaryDirectory() as directory:
