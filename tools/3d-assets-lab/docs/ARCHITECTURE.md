@@ -122,3 +122,7 @@ failed rebuilds. Multiple simultaneous launcher processes sharing a checkout
 are not an intended workflow. No native renderer or asset writer is added.
 
 Asset-free tests on Linux passed: eleven foundation tests, two cache/HTTP tests, and an opt-in Chromium WebGL integration test with a synthetic tetrahedron. The browser test covers GLB loading, controls, panel resize/maximize, and reload after rebuild. The 1280×720 workspace was visually checked with the synthetic fixture. The real-reference preview and macOS/WSL launcher behavior are not yet verified.
+
+### Worker shutdown follow-up
+
+On macOS the first 0.0.2 conversion passed the asset GLB stage (0.0279s) but the launcher rejected exit 245, consistent with a wrapped negative process return code of -11. The supervisor now records the raw subprocess return code and normalizes signals to shell exit status. Only a confirmed SIGSEGV after all eight gates and the final report pass can be accepted, and only after independent GLB metric and source-joint revalidation. A warning remains visible in the Inspector. All other nonzero exits, timeouts, missing reports and mismatched GLBs fail closed; this is not a fix for Blender's shutdown error itself. Target machine verification is pending.

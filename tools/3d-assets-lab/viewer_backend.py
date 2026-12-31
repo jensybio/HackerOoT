@@ -2,6 +2,7 @@
 import hashlib
 import json
 import re
+import signal
 import struct
 import subprocess
 import threading
@@ -32,6 +33,59 @@ def fingerprint(repo=REPO, root=ROOT):
     for name in ("dependencies.json", "lab.py", "probe_worker.py", "adapters/fast64.py", "extractor/source.py"):
         h.update(name.encode() + b"\0" + hashlib.sha256((root / name).read_bytes()).digest())
     return h.hexdigest()
+
+
+REQUIRED_STAGES = (
+    "asset_inventory", "bpy", "synthetic_glb", "fast64_registration",
+    "oot_initialization", "importer_discovery", "profile_import", "asset_glb",
+)
+
+
+def completed_build(folder, exit_code, report, worker_exit):
+    """Allow only an observed shutdown SIGSEGV after a fully verified export."""
+    stages = report.get("stages", {})
+    last = list(stages.items())[-1] if stages else ("startup", {})
+    log = folder / "build.log"
+    def fail(reason):
+        raise RuntimeError(f"Conversion failed at {last[0]} (exit {exit_code}): {reason}\n"
+                           f"{last[1].get('error', '')[-1200:]}\nLog: {log}")
+
+    if (report.get("asset_import") != "geometry exported; fidelity unverified"
+            or report.get("export_mode") != "geometry-only"
+            or any(stages.get(name, {}).get("status") != "pass" for name in REQUIRED_STAGES)):
+        fail("Worker did not finalize all conversion gates")
+    if (worker_exit.get("exit_code") != exit_code or worker_exit.get("timed_out") is not False):
+        fail("Worker exit metadata is missing or inconsistent")
+    raw = worker_exit.get("raw_returncode")
+    warning = None
+    if exit_code == 128 + signal.SIGSEGV and raw == -signal.SIGSEGV:
+        warning = ("Blender worker received SIGSEGV after completing all conversion gates. "
+                   "The finalized GLB was independently rechecked; shutdown cleanup remains unresolved.")
+    elif exit_code != 0 or raw != 0:
+        fail(f"Unexpected worker exit status {raw}")
+
+    source = stages["profile_import"]["result"]
+    recorded = {k:v for k,v in stages["asset_glb"]["result"].items() if k != "file"}
+    try:
+        actual = inspect_glb(folder / "asset.glb")
+    except (OSError, ValueError, KeyError, TypeError, struct.error) as exc:
+        fail(f"Final GLB could not be rechecked: {exc}")
+    if actual != recorded:
+        fail("Final GLB metrics differ from the worker report")
+    if (source.get("triangles") != 500 or source.get("bones") != 23
+            or actual["triangles"] != source["triangles"] or actual["materials"] != 0
+            or not actual["skins"] or not actual["skinned_primitives"] or not actual["skinned_nodes"]):
+        fail("Reference geometry or skin check failed")
+    joint_sets = [set(names) for names in actual["joint_names_per_skin"]]
+    bone_groups = source.get("bone_names_per_armature", {})
+    if (sum(map(len, bone_groups.values())) != 23
+            or not all(any(set(names).issubset(joints) for joints in joint_sets)
+                       for names in bone_groups.values())):
+        fail("Reference joints missing from exported skin")
+    return {"source_metrics": source, "glb_metrics": actual,
+            "timings": {name: stage.get("seconds") for name, stage in stages.items()},
+            "export_mode": report["export_mode"], "worker_exit": worker_exit,
+            "warning": warning}
 
 
 class BuildCache:
@@ -114,13 +168,9 @@ class BuildCache:
         log = folder / "build.log"
         with log.open("w") as stream:
             result = subprocess.run(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT, timeout=140)
-        report = json.loads((folder / "probe.json").read_text())
-        if result.returncode or report["stages"].get("asset_glb", {}).get("status") != "pass":
-            stages = report["stages"]
-            last = list(stages.items())[-1] if stages else ("startup", {})
-            raise RuntimeError(f"Conversion failed at {last[0]} (exit {result.returncode}). "
-                               f"{last[1].get('error', '')[-1200:]}\nLog: {log}")
-        return {"source_metrics": report["stages"]["profile_import"]["result"],
-                "glb_metrics": {k:v for k,v in report["stages"]["asset_glb"]["result"].items() if k != "file"},
-                "timings": {name: stage.get("seconds") for name, stage in report["stages"].items()},
-                "export_mode": report["export_mode"]}
+        try:
+            report = json.loads((folder / "probe.json").read_text())
+            worker_exit = json.loads((folder / "worker_exit.json").read_text())
+        except (OSError, ValueError) as exc:
+            raise RuntimeError(f"Missing or incomplete worker report (exit {result.returncode}): {exc}\nLog: {log}") from exc
+        return completed_build(folder, result.returncode, report, worker_exit)

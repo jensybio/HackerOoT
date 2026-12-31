@@ -44,7 +44,11 @@ folder per generation. Fingerprinting includes the reference object's C/H/PNG/
 INC files, actor overlay files, pinned dependencies and conversion code.
 Uncommitted edits to these inputs invalidate the cache; external includes
 outside those directories are not covered yet. Rebuild Asset always regenerates.
-The previous successful preview is retained on build errors. Changes during
+The previous successful preview is retained on build errors. A confirmed
+worker SIGSEGV after all eight gates and the final report have completed may
+be published only if the final GLB independently matches the recorded geometry
+and skin metrics. This remains a visible backend warning. Unexpected exits,
+incomplete reports and failed verification are rejected. Changes during
 conversion reject publication; older generations and diagnostic logs are
 retained locally for debugging (can be removed with the server stopped).
 No game source is written; generated GLBs are disposable. No material,

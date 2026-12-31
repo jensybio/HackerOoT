@@ -72,14 +72,27 @@ def probe(profile, discover_only=False, timeout=120, output_dir=None):
     if discover_only:
         command.append("--discover-only")
     env["PYTHONUNBUFFERED"] = "1"
+    report_dir = Path(output_dir).resolve() if output_dir else OUTPUT
+    report_dir.mkdir(parents=True, exist_ok=True)
+    exit_path = report_dir / "worker_exit.json"
+    exit_path.unlink(missing_ok=True)
+    raw_returncode = None
+    timed_out = False
     try:
         result = subprocess.run([str(a) for a in command], env=env, cwd=ROOT, timeout=timeout)
     except subprocess.TimeoutExpired:
         print(f"Probe timed out after {timeout}s. Last stage is in the diagnostic report.")
+        timed_out = True
         returncode = 124
     else:
-        returncode = result.returncode
-    print(f"Diagnostic report: {(Path(output_dir) if output_dir else OUTPUT) / 'probe.json'}")
+        raw_returncode = result.returncode
+        # Preserve signal semantics instead of wrapping -11 into exit 245.
+        returncode = 128 - raw_returncode if raw_returncode < 0 else raw_returncode
+        if raw_returncode < 0:
+            print(f"Blender worker terminated by signal {-raw_returncode} (exit {returncode}).", flush=True)
+    exit_path.write_text(json.dumps({"raw_returncode": raw_returncode, "exit_code": returncode,
+                                    "timed_out": timed_out}) + "\n")
+    print(f"Diagnostic report: {report_dir / 'probe.json'}")
     return returncode
 
 

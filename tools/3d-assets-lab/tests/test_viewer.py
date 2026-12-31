@@ -1,4 +1,5 @@
 """Asset-free backend and optional local Three.js browser integration."""
+import copy
 import json
 import os
 from pathlib import Path
@@ -7,11 +8,12 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest.mock import patch
 import urllib.error
 import urllib.request
 
 from launch import Server
-from viewer_backend import BuildCache
+from viewer_backend import BuildCache, REQUIRED_STAGES, completed_build
 from preview_dependencies import DEPS, THREE, install_three
 
 
@@ -73,6 +75,45 @@ class ViewerTest(unittest.TestCase):
         self.assertEqual(self.cache.current["generation"],second)
         self.assertIn("test failure",self.cache.status()["error"])
 
+    def test_shutdown_signal_requires_finalized_and_matching_glb(self):
+        names = [f"joint{i}" for i in range(23)]
+        actual = {"triangles":500,"materials":0,"skins":1,"skinned_primitives":1,
+                  "skinned_nodes":1,"joint_names_per_skin":[names]}
+        stages = {name: {"status":"pass","seconds":.01} for name in REQUIRED_STAGES}
+        stages["profile_import"]["result"] = {"triangles":500,"bones":23,
+                                               "bone_names_per_armature":{"Rig":names}}
+        stages["asset_glb"]["result"] = {"file":str(self.path/"asset.glb"), **actual}
+        report = {"stages":stages,"asset_import":"geometry exported; fidelity unverified",
+                  "export_mode":"geometry-only"}
+        shutdown = {"raw_returncode":-11,"exit_code":139,"timed_out":False}
+        with patch("viewer_backend.inspect_glb",return_value=actual) as read:
+            info=completed_build(self.path,139,report,shutdown)
+            read.assert_called_once_with(self.path/"asset.glb")
+            self.assertIn("SIGSEGV",info["warning"])
+            self.assertEqual(info["worker_exit"],shutdown)
+            ok={"raw_returncode":0,"exit_code":0,"timed_out":False}
+            self.assertIsNone(completed_build(self.path,0,report,ok)["warning"])
+            incomplete=copy.deepcopy(report)
+            incomplete["asset_import"]="imported; export in progress"
+            with self.assertRaisesRegex(RuntimeError,"did not finalize"):
+                completed_build(self.path,139,incomplete,shutdown)
+            incomplete=copy.deepcopy(report)
+            incomplete["stages"]["oot_initialization"]["status"]="fail"
+            with self.assertRaisesRegex(RuntimeError,"did not finalize"):
+                completed_build(self.path,139,incomplete,shutdown)
+            with self.assertRaisesRegex(RuntimeError,"Unexpected worker exit"):
+                completed_build(self.path,1,report,{"raw_returncode":1,"exit_code":1,"timed_out":False})
+            with self.assertRaisesRegex(RuntimeError,"Unexpected worker exit"):
+                completed_build(self.path,139,report,{"raw_returncode":139,"exit_code":139,"timed_out":False})
+            with self.assertRaisesRegex(RuntimeError,"metadata"):
+                completed_build(self.path,124,report,{"raw_returncode":None,"exit_code":124,"timed_out":True})
+        with patch("viewer_backend.inspect_glb",return_value={**actual,"triangles":532}):
+            with self.assertRaisesRegex(RuntimeError,"metrics differ"):
+                completed_build(self.path,139,report,shutdown)
+        with patch("viewer_backend.inspect_glb",side_effect=FileNotFoundError("missing")):
+            with self.assertRaisesRegex(RuntimeError,"could not be rechecked"):
+                completed_build(self.path,139,report,shutdown)
+
     def test_http_and_origin(self):
         self.ready()
         server=Server(("127.0.0.1",0),self.path,self.cache)
@@ -97,6 +138,9 @@ class ViewerTest(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("HOB_TEST_BROWSER")=="1","opt-in local browser integration")
     def test_browser(self):
         from playwright.sync_api import sync_playwright, expect
+        def warned_builder(folder):
+            return {**builder(folder), "warning":"Synthetic shutdown warning"}
+        self.cache.builder=warned_builder
         self.ready()
         vendor=install_three()
         server=Server(("127.0.0.1",0),vendor,self.cache)
@@ -113,6 +157,8 @@ class ViewerTest(unittest.TestCase):
                 expect(page.locator("#engineState")).to_have_text("Ready",timeout=20000)
                 self.assertEqual(page.locator("#viewport canvas").count(),1)
                 expect(page.locator("#metadata")).to_contain_text("Triangles")
+                expect(page.locator("#diagnosticTitle")).to_have_text("Backend warning")
+                expect(page.locator("#errorText")).to_have_text("Synthetic shutdown warning")
                 canvas=page.locator("#viewport canvas").bounding_box()
                 x,y=canvas["x"]+canvas["width"]/2,canvas["y"]+canvas["height"]/2
                 page.mouse.move(x,y);page.mouse.down();page.mouse.move(x+55,y+25,steps=6);page.mouse.up()

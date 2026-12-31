@@ -35,10 +35,15 @@ function render(status){
   lastStatus=status;const {asset,current,building,stale,error}=status;
   const meta=current?.generation||null;
   if(metadataGeneration!==meta){rows(asset,current);metadataGeneration=meta;}
+  const warning=current?.warning;
   $('rebuild').disabled=building;
-  $('cacheState').textContent=building?'Converting source…':error?'Build error':stale?'Source changed — rebuild':'Cache '+(current?'ready':'empty');
+  $('cacheState').textContent=building?'Converting source…':error?'Build error':stale?'Source changed — rebuild':'Cache '+(current?(warning?'ready · warning':'ready'):'empty');
   state(building?'Converting asset':error?'Conversion error':loadingError?'Preview unavailable':stale?'Source changed':current&&loaded!==current.generation?'Loading preview':loaded?'Ready':'Waiting for preview',error||loadingError?'error':(loaded&&!building&&!stale&&loaded===current?.generation?'ready':''));
-  $('diagnostic').hidden=!(error||loadingError);$('errorText').textContent=error||loadingError||'';
+  const failure=error||loadingError;
+  $('diagnostic').hidden=!(failure||warning);
+  $('diagnostic').classList.toggle('warning',!failure&&!!warning);
+  $('diagnosticTitle').textContent=failure?'Conversion diagnostic':'Backend warning';
+  $('errorText').textContent=failure||warning||'';
   for(const id of controls)$(id).disabled=!preview||!loaded;
   if(!loaded&&!pending&&!loadingError)message(building?'Importing Zoraban Girl…':error?'Conversion failed. See Inspector.':current?'Loading model…':'No cached model. Rebuild Asset.');
   if(current&&preview&&current.generation!==loaded&&(!pending||pending!==current.generation)&&(!loadingError||retry)){
