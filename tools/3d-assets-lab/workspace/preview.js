@@ -1,3 +1,4 @@
+import {Playback} from './playback.js';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {SkeletonView} from './skeleton.js';
@@ -31,7 +32,13 @@ export class Preview {
     this.serial = 0; this.orthoSpan = 5; this.model = null;
     this.resizeObserver = new ResizeObserver(()=>this.resize()); this.resizeObserver.observe(node);
     this.resize();
-    this.renderer.setAnimationLoop(()=>{this.controls.update();this.updateOrientation();this.renderer.render(this.scene,this.camera);this.rig.draw(this.camera);});
+    this.renderer.setAnimationLoop(()=>{
+      if(this.playback?.tick(performance.now()))this.onPose?.();
+      this.controls.update();
+      this.updateOrientation();
+      this.renderer.render(this.scene,this.camera);
+      this.rig.draw(this.camera);
+    });
   }
   resize() {
     const w=this.node.clientWidth,h=this.node.clientHeight;
@@ -71,11 +78,17 @@ export class Preview {
     for(const image of images)image?.close?.();
     model.traverse(o=>{if(o.isSkinnedMesh)o.skeleton?.dispose();});
   }
-  async load(url) {
+  async load(url, metadata, preferences) {
     const serial=++this.serial;
     const gltf=await this.loader.loadAsync(url);
     if(serial!==this.serial){this.disposeModel(gltf.scene);return false;}
     const model=gltf.scene;model.updateMatrixWorld(true);
+    const playback=new Playback(model,gltf.animations,metadata);
+    playback.loop=preferences.loop;
+    if(gltf.animations.length){
+      playback.select(0,preferences.autoplay);
+      model.updateMatrixWorld(true);
+    }
     const box=new THREE.Box3().setFromObject(model,true);
     if(box.isEmpty()||![...box.min,...box.max].every(Number.isFinite)){this.disposeModel(model);throw Error('Asset has invalid bounds');}
     const previous=this.model;
@@ -92,9 +105,12 @@ export class Preview {
     this.hasMaterials=materials.length>0;
     model.traverse(o=>{
       if(!o.isMesh)return;
+      if(o.isSkinnedMesh && gltf.animations.length)o.frustumCulled=false;
       this.sourceMaterials.set(o,o.material);
       if(!o.geometry.getAttribute('normal'))o.geometry.computeVertexNormals();
     });
+    this.playback?.dispose();
+    this.playback=playback;
     if(previous){this.scene.remove(previous);this.disposeModel(previous);}
     this.model=model;this.scene.add(model);this.box=box;
     this.rig.bind(model,gltf.parser);
@@ -110,6 +126,10 @@ export class Preview {
   }
   frame(dir) {
     if(!this.model)return;
+    this.model.updateMatrixWorld(true);
+    this.box.setFromObject(this.model,true);
+    this.box.getCenter(this.center);
+    this.radius=Math.max(this.box.getSize(new THREE.Vector3()).length()/2,.001);
     const direction=(dir||this.camera.position.clone().sub(this.controls.target)).normalize();
     if(direction.lengthSq()<.5)direction.set(1,.55,1.8).normalize();
     const aspect=Math.max(.05,this.node.clientWidth/Math.max(1,this.node.clientHeight));

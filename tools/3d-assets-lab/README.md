@@ -1,4 +1,4 @@
-# 3D Assets Lab 0.0.4 — Skeleton Viewer
+# 3D Assets Lab 0.0.5 — Animation Playback
 
 Experimental, source-first asset inspection for Hero of Blocks (HackerOoT).
 A local four-panel model viewer built on the verified 0.0.1 conversion pipeline.
@@ -59,7 +59,14 @@ JS modules, and the current generated model.
   saved proportions, not the model or camera. Layout is saved per browser origin.
 - Inspector reports source and GLB metrics, embedded image counts, imported
   texture formats, default-eye status and unresolved texture references.
-  The timeline is reserved for 0.0.5.
+- **Animation Timeline** opens Idle on frame 1 of 31, paused. The reference
+  adapter imports the actor's idle C file through the pinned Fast64 non-Link
+  importer. The GLB contains the active action sampled at 30 fps. This is the
+  preview rate, independent of the game's display update cadence.
+  Play/Pause holds the current pose, Stop returns to frame 1, and Rest Pose
+  toggles the bind pose. Loop defaults on and Autoplay defaults off. Both
+  preferences persist per browser origin. Frame (F) refits the current pose.
+  Models without animation clips retain their original pose.
 
 ### Cache and rebuild
 
@@ -75,7 +82,7 @@ and skin metrics. This remains a visible backend warning. Unexpected exits,
 incomplete reports and failed verification are rejected. Changes during
 conversion reject publication; older generations and diagnostic logs are
 retained locally for debugging (can be removed with the server stopped).
-Version 0.0.3 regenerates the cached preview once when upgrading from 0.0.2.1.
+Version 0.0.5 regenerates the cached preview on first launch after upgrading.
 Game source is read-only and generated previews stay in the local cache.
 
 ## Run from the Hero of Blocks checkout

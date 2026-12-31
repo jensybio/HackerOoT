@@ -160,3 +160,26 @@ def import_reference_preview(bpy, repo, addon_name):
     with patch.object(module, "getImportData", initial_eye_input):
         import_with_profile(bpy, profile)
     return symbol if used else None
+
+
+def import_reference_idle(bpy, repo, addon_name, objects):
+    """Import the actor's standard non-Link action from its dedicated C file."""
+    importer = importlib.import_module(f"{addon_name}.fast64_internal.z64.animation.importer.functions")
+    utility = importlib.import_module(f"{addon_name}.fast64_internal.z64.utility")
+    path = repo / "assets/objects/object_zoraban_girl/zoraban_girl_idle.c"
+    symbol = "gZorabanGirlSkelObject_bg_anim_009890Anim"
+    rig, = (obj for obj in objects if obj.type == "ARMATURE")
+    scale = utility.getOOTScale(rig.ootActorScale)
+    # The reference's frame data and joint indices are inline in this file.
+    importer.ootImportNonLinkAnimationC(rig, str(path), symbol, scale, True)
+    action = rig.animation_data.action
+    if not action or tuple(action.frame_range) != (0, 30):
+        raise ValueError(f"Expected 31 keys per channel starting at frame zero for {symbol}")
+    action.name = "Idle"
+    scene = bpy.context.scene
+    scene.render.fps = 30
+    scene.render.fps_base = 1.0
+    scene.frame_start = 0
+    scene.frame_end = 30
+    scene.frame_set(0)
+    return {"name": "Idle", "symbol": symbol, "frames": 31, "fps": scene.render.fps}

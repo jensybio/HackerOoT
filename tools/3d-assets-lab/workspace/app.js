@@ -151,6 +151,68 @@ $('hierarchyTab').onclick=()=>showHierarchy(true);
 $('skeletonMode').onchange=()=>changeMode($('skeletonMode').value);
 $('clearJoint').onclick=()=>selectJoint(null);
 
+const preferences={loop:true,autoplay:false};
+for(const key of Object.keys(preferences)){
+  const storageKey='hob.3dassetslab.'+key;
+  try{
+    const value=localStorage.getItem(storageKey);
+    if(value!==null)preferences[key]=value==='true';
+  }catch{}
+  $(key).checked=preferences[key];
+  $(key).onchange=()=>{
+    preferences[key]=$(key).checked;
+    try{localStorage.setItem(storageKey,String(preferences[key]));}catch{}
+    if(key==='loop' && preview?.playback)preview.playback.loop=preferences.loop;
+  };
+}
+
+function updatePose(){
+  const playback=preview.playback;
+  const rest=playback.index<0;
+  $('play').textContent=playback.playing?'Pause':'Play';
+  pressed('rest',rest);
+  $('frameCount').textContent=rest?'Rest Pose':
+    'Frame '+(playback.frame+1)+' / '+playback.count+' · '+playback.fps+' fps';
+  $('progress').max=playback.count || 1;
+  $('progress').value=rest?0:playback.frame+1;
+  if(hierarchyActive && preview.rig.selected){
+    const details=jointDetails(preview.rig.selected);
+    $('metadata').querySelectorAll('dd').forEach((cell,i)=>{
+      const value=String(details[i][1]);
+      if(cell.textContent!==value)cell.textContent=value;
+    });
+  }
+}
+
+function bindTransport(metadata){
+  const playback=preview.playback;
+  const available=playback.clips.length>0;
+  $('transport').hidden=!available;
+  $('noAnimation').hidden=available;
+  $('noAnimation').textContent='No animations in this model';
+  $('clip').replaceChildren(...playback.clips.map((clip,i)=>
+    new Option((i===0 && metadata?.name) || clip.name || 'Clip '+(i+1),String(i))));
+  if(!available)return;
+  preview.onPose=updatePose;
+  const selected=()=>Number($('clip').value);
+  $('clip').onchange=()=>{
+    playback.select(selected(),preferences.autoplay);
+    updatePose();
+  };
+  $('play').onclick=()=>{
+    if(!playback.action)playback.select(selected(),false);
+    if(playback.playing)playback.pause();
+    else playback.play();
+    updatePose();
+  };
+  $('stop').onclick=()=>{playback.select(selected(),false);updatePose();};
+  $('rest').onclick=()=>{
+    playback.select(playback.action?-1:selected(),false);
+    updatePose();
+  };
+  updatePose();
+}
+
 async function request(path,options){const response=await fetch(path,{cache:'no-store',...options});if(!response.ok&&response.status!==409)throw Error('HTTP '+response.status);return response.json();}
 function render(status){
   lastStatus=status;const {asset,current,building,stale,error}=status;
@@ -172,9 +234,9 @@ function render(status){
   if(current&&preview&&current.generation!==loaded&&(!pending||pending!==current.generation)&&(!loadingError||retry)){
     const generation=current.generation;pending=generation;retry=false;
     if(!loaded)message('Loading Zoraban Girl…');
-    preview.load('/api/model.glb?generation='+generation).then(ok=>{
+    preview.load('/api/model.glb?generation='+generation,current.animation,preferences).then(ok=>{
       if(pending!==generation)return;
-      pending=null;if(ok){loaded=generation;rebuildHierarchy();$('viewport').dataset.generation=generation;loadingError=null;message('');render(lastStatus);}
+      pending=null;if(ok){loaded=generation;rebuildHierarchy();bindTransport(current.animation);$('viewport').dataset.generation=generation;loadingError=null;message('');render(lastStatus);}
     }).catch(e=>{if(pending!==generation)return;pending=null;loadingError='Model load failed: '+e.message;message(loadingError);render(lastStatus);});
   }
 }

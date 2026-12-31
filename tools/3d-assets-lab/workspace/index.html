@@ -11,7 +11,7 @@
 </head>
 <body>
   <header class="top">
-    <div class="brand"><svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/></svg><h1>3D Assets Lab</h1><span class="version">0.0.4</span></div>
+    <div class="brand"><svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/></svg><h1>3D Assets Lab</h1><span class="version">0.0.5</span></div>
     <div class="top-actions"><span class="engine"><i id="statusDot"></i><span id="engineState" role="status">Connecting…</span></span><button id="resetWorkspace">Reset Workspace</button></div>
   </header>
   <main id="workspace">
@@ -67,7 +67,21 @@
     </section>
     <section class="timeline panel" data-pane="timeline">
       <div class="panelhead" data-maximize="timeline"><h2>Animation Timeline</h2><button class="maximize icon-button" data-panel="timeline" aria-pressed="false" aria-label="Maximize timeline"><svg viewBox="0 0 24 24"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg></button></div>
-      <div class="timeline-empty"><span>Animation playback is not available in 0.0.4.</span></div>
+      <div class="timeline-empty" id="noAnimation">Waiting for model…</div>
+      <div id="transport" hidden>
+        <div class="clip-row">
+          <label for="clip">Animation</label><select id="clip"></select>
+          <span id="frameCount"></span>
+        </div>
+        <progress id="progress" aria-label="Animation progress" max="1" value="0"></progress>
+        <div class="transport-row">
+          <button id="play" class="primary">Play</button>
+          <button id="stop">Stop</button>
+          <button id="rest" aria-pressed="false">Rest Pose</button>
+          <label><input id="loop" type="checkbox" checked> Loop</label>
+          <label><input id="autoplay" type="checkbox"> Autoplay</label>
+        </div>
+      </div>
     </section>
     <div id="columnSplitter" class="splitter vertical" role="separator" aria-label="Library width" aria-orientation="vertical" tabindex="0"></div>
     <div id="rowSplitter" class="splitter horizontal" role="separator" aria-label="Monitor height" aria-orientation="horizontal" tabindex="0"></div>

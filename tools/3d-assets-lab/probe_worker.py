@@ -84,7 +84,24 @@ def inspect_glb(path: Path):
     nodes = data.get("nodes", [])
     skinned_nodes = sum("skin" in n and "mesh" in n for n in nodes)
     joint_names = [[nodes[index].get("name", "") for index in skin["joints"]] for skin in skins]
-    return {"bytes": length, "meshes": len(meshes), "triangles": triangles,
+    joint_ids = {index for skin in skins for index in skin["joints"]}
+    clips = []
+    for animation in data.get("animations", []):
+        times = []
+        for channel in animation["channels"]:
+            target = channel["target"]
+            if target.get("node") not in joint_ids or target["path"] not in ("translation", "rotation"):
+                continue
+            sampler = animation["samplers"][channel["sampler"]]
+            keys = data["accessors"][sampler["input"]]
+            if keys["count"] != data["accessors"][sampler["output"]]["count"]:
+                raise ValueError("Animation keyframe counts disagree")
+            times.append(keys)
+        if times:
+            clips.append({"samples": max(k["count"] for k in times),
+                          "start": min(k["min"][0] for k in times),
+                          "end": max(k["max"][0] for k in times)})
+    return {"clips": clips, "bytes": length, "meshes": len(meshes), "triangles": triangles,
             "vertices": vertices, "skins": len(skins), "joints_per_skin": [len(s["joints"]) for s in skins],
             "skinned_primitives": skin_primitives, "skinned_nodes": skinned_nodes,
             "joint_names_per_skin": joint_names,
@@ -138,7 +155,7 @@ def scene_metrics(bpy, objects):
             "actions": len(bpy.data.actions)}
 
 
-def export_glb(bpy, path: Path, objects, expected=None, *, textured=False):
+def export_glb(bpy, path: Path, objects, expected=None, *, textured=False, animated=False):
     """Export the selected objects with either no materials or translated materials."""
     # Also clear slots explicitly: even an exporter set to NONE may inspect
     # material nodes for vertex color/UV choices. Never change the source files.
@@ -168,7 +185,10 @@ def export_glb(bpy, path: Path, objects, expected=None, *, textured=False):
     result = bpy.ops.export_scene.gltf(
         filepath=str(partial), export_format="GLB",
         export_materials="EXPORT" if textured else "NONE",
-        export_animations=False, export_skins=True,
+        export_animations=animated, export_skins=True,
+        export_animation_mode="ACTIVE_ACTIONS", export_nla_strips_merged_animation_name="Idle",
+        export_frame_range=True, export_frame_step=1, export_force_sampling=True,
+        export_optimize_animation_size=False, export_rest_position_armature=True,
         use_selection=True, export_def_bones=False,
     )
     if "FINISHED" not in result:
@@ -206,7 +226,7 @@ def main():
         OUTPUT = args.output_dir.resolve()
         REPORT = OUTPUT / "probe.json"
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    report = {"version": "0.0.3", "export_mode": "preview-materials", "stages": {}, "asset_import": "not tested"}
+    report = {"version": "0.0.5", "export_mode": "preview-materials", "stages": {}, "asset_import": "not tested"}
     for stale in ("smoke.glb", "asset.glb", "smoke.partial.glb", "asset.partial.glb"):
         (OUTPUT / stale).unlink(missing_ok=True)
     save_report(report)
@@ -289,9 +309,12 @@ def main():
               f"{metrics['bones']} bones, {len(metrics['materials'])} materials", flush=True)
         report["asset_import"] = "imported; export in progress"
         ok = record(report, "preview_materials", lambda: preview_materials.translate(bpy, imported_objects, addon_name))
+        if ok and not args.profile:
+            ok = record(report, "idle_animation", lambda: fast64.import_reference_idle(
+                bpy, REPO, addon_name, imported_objects))
         if ok:
             ok = record(report, "asset_glb", lambda: export_glb(
-                bpy, OUTPUT / "asset.glb", imported_objects, metrics, textured=True))
+                bpy, OUTPUT / "asset.glb", imported_objects, metrics, textured=True, animated=not args.profile))
     report["asset_import"] = "preview exported; fidelity unverified" if ok else "failed"
     save_report(report)
     return 0 if ok else 1

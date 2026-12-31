@@ -54,7 +54,7 @@ def synthetic_glb(path, textured=False, rigged=False):
         d["scenes"][0]["nodes"].append(1)
         d["nodes"].extend([
             {"name":"Root","children":[2,3]},
-            {"name":"Upper joint","translation":[0,1.4,0]},
+            {"name":"Upper joint","translation":[0,0.6,0]},
             {"name":"Side joint","translation":[1,0,0]},
         ])
         d["skins"] = [{"joints":[1,2,3]}]
@@ -68,6 +68,18 @@ def synthetic_glb(path, textured=False, rigged=False):
                                    "count":4,"type":"VEC4"})
             d["bufferViews"].append({"buffer":0,"byteOffset":len(binary),"byteLength":len(payload)})
             binary += payload
+        times = [i/30 for i in range(31)]
+        positions = [v for time in times for v in (0, 1.4+time, 0)]
+        start = len(d["accessors"])
+        for kind, values in [("SCALAR",times),("VEC3",positions)]:
+            payload = struct.pack(f"<{len(values)}f", *values)
+            d["accessors"].append({"bufferView":len(d["bufferViews"]),"componentType":5126,
+                                   "count":31,"type":kind})
+            d["bufferViews"].append({"buffer":0,"byteOffset":len(binary),"byteLength":len(payload)})
+            binary += payload
+        d["accessors"][start].update(min=[0], max=[1])
+        d["animations"] = [{"name":"Idle","samplers":[{"input":start,"output":start+1}],
+                            "channels":[{"sampler":0,"target":{"node":2,"path":"translation"}}]}]
         d["buffers"][0]["byteLength"]=len(binary)
     data = json.dumps(d).encode();data += b" " * (-len(data)%4)
     path.write_bytes(struct.pack("<4sII",b"glTF",2,12+8+len(data)+8+len(binary))+
@@ -118,10 +130,12 @@ class ViewerTest(unittest.TestCase):
     def test_shutdown_signal_requires_finalized_and_matching_glb(self):
         names = [f"joint{i}" for i in range(23)]
         actual = {"triangles":500,"materials":1,"images":1,"textured_primitives":1,"skins":1,"skinned_primitives":1,
-                  "skinned_nodes":1,"joint_names_per_skin":[names]}
+                  "skinned_nodes":1,"joint_names_per_skin":[names],"animations":1,
+                  "clips":[{"samples":31,"start":0,"end":1}]}
         stages = {name: {"status":"pass","seconds":.01} for name in REQUIRED_STAGES}
         stages["profile_import"]["result"] = {"triangles":500,"bones":23,
                                                "bone_names_per_armature":{"Rig":names}}
+        stages["idle_animation"]["result"] = {"name":"Idle","frames":31,"fps":30}
         stages["preview_materials"]["result"] = {"missing_textures": []}
         stages["asset_glb"]["result"] = {"file":str(self.path/"asset.glb"), **actual}
         report = {"stages":stages,"asset_import":"preview exported; fidelity unverified",
@@ -215,6 +229,31 @@ class ViewerTest(unittest.TestCase):
                 page.get_by_role("button",name="Upper joint",exact=True).click()
                 expect(page.locator("#inspectedName")).to_have_text("Upper joint")
                 expect(page.locator("#metadata")).to_contain_text("0, 1.4, 0")
+                count = page.locator("#frameCount")
+                expect(count).to_contain_text("Frame 1 / 31")
+                expect(page.locator("#autoplay")).not_to_be_checked()
+                expect(page.locator("#loop")).to_be_checked()
+                page.locator("#rest").click()
+                expect(page.locator("#metadata")).to_contain_text("0, 0.6, 0")
+                page.locator("#play").click()
+                expect(count).not_to_contain_text("Frame 1 / 31")
+                page.locator("#play").click()
+                expect(page.locator("#play")).to_have_text("Play")
+                paused=count.text_content()
+                page.wait_for_timeout(120)
+                self.assertEqual(count.text_content(),paused)
+                page.locator("#stop").click()
+                expect(count).to_contain_text("Frame 1 / 31")
+                page.locator("#loop").uncheck()
+                page.locator("#play").click()
+                expect(count).to_contain_text("Frame 31 / 31")
+                expect(page.locator("#play")).to_have_text("Play")
+                expect(page.locator("#metadata")).to_contain_text("0, 2.4, 0")
+                page.locator("#stop").click()
+                expect(page.locator("#metadata")).to_contain_text("0, 1.4, 0")
+                page.locator("#autoplay").check()
+                page.locator("#loop").check()
+
                 expect(page.locator("#skeletonMode")).to_have_value("overlay")
                 page.locator(".branch").first.click()
                 page.locator("#libraryTab").click()
@@ -372,6 +411,11 @@ class ViewerTest(unittest.TestCase):
                 self.assertNotEqual(next_generation,generation)
                 expect(page.locator("#viewport")).to_have_attribute("data-generation",next_generation,timeout=15000)
                 expect(page.locator("#engineState")).to_have_text("Ready")
+                expect(page.locator("#play")).to_have_text("Pause")
+                page.reload()
+                expect(page.locator("#play")).to_have_text("Pause")
+                expect(page.locator("#loop")).to_be_checked()
+                page.locator("#stop").click()
                 page.locator("#solid").click();page.locator("#grid").click();page.locator("#axes").click()
                 page.locator("#resetCam").click()
                 self.assertEqual(page.evaluate("document.documentElement.scrollHeight"),720)

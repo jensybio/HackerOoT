@@ -38,7 +38,7 @@ def fingerprint(repo=REPO, root=ROOT):
 
 REQUIRED_STAGES = (
     "asset_inventory", "bpy", "synthetic_glb", "fast64_registration",
-    "oot_initialization", "importer_discovery", "profile_import", "preview_materials", "asset_glb",
+    "oot_initialization", "importer_discovery", "profile_import", "preview_materials", "idle_animation", "asset_glb",
 )
 
 
@@ -79,13 +79,18 @@ def completed_build(folder, exit_code, report, worker_exit):
         fail("Reference geometry or skin check failed")
     if not (actual["materials"] and actual["images"] and actual["textured_primitives"]):
         fail("Preview did not export any textured primitives with embedded images")
+    idle = stages["idle_animation"]["result"]
+    clips = actual["clips"]
+    if (actual["animations"] != 1 or len(clips) != 1 or clips[0]["samples"] != idle["frames"]
+            or clips[0]["start"] != 0 or abs(clips[0]["end"] - (idle["frames"]-1)/idle["fps"]) > 1e-5):
+        fail(f"Idle joint animation timing mismatch: {clips}")
     joint_sets = [set(names) for names in actual["joint_names_per_skin"]]
     bone_groups = source.get("bone_names_per_armature", {})
     if (sum(map(len, bone_groups.values())) != 23
             or not all(any(set(names).issubset(joints) for joints in joint_sets)
                        for names in bone_groups.values())):
         fail("Reference joints missing from exported skin")
-    return {"source_metrics": source, "glb_metrics": actual,
+    return {"animation": idle, "source_metrics": source, "glb_metrics": actual,
             "timings": {name: stage.get("seconds") for name, stage in stages.items()},
             "export_mode": report["export_mode"], "worker_exit": worker_exit,
             "preview_materials": stages["preview_materials"]["result"],
