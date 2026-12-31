@@ -56,3 +56,23 @@ No certificate checks were disabled. This means runtime gates 2–6 are
 unverified, not failed due to a demonstrated Fast64 incompatibility.
 The local setup and diagnostic scripts are the next test on the target
 machine. No GLB based on the reference asset was generated.
+
+
+## macOS experiment follow-up (2026-12-31)
+
+The user's local macOS ARM64 test confirmed all five original probe gates:
+source inventory (237 declaration candidates), standalone bpy 4.5.4 LTS,
+synthetic GLB, pinned Fast64 registration, and real importer discovery.
+A local profile selecting OoT, the active repo and the generic skeleton
+importer successfully loaded the reference asset (500 triangles reported by
+Fast64). The original GLB exporter stalled in mesh extraction for over ten
+minutes and the user stopped it. A dynamic segment texture warning was
+also observed. Fast64 and bpy were not modified.
+
+The updated probe sets OoT before inspecting properties, defaults to the
+successful reference profile, records import and GLB metrics and timing,
+and explicitly detaches material slots before geometry-only export with
+skins. This is a new experiment: the material graph is a candidate cause,
+not a proven diagnosis. The target-machine export and visual fidelity remain
+unverified; do not mark 0.0.1 complete until checked. Materials, N64
+combiner/texture fidelity and animation playback remain later milestones.

@@ -16,6 +16,36 @@ def load_and_register(checkout: Path):
     return addon
 
 
+def configure_oot(bpy, repo: Path):
+    """Select OoT before touching any game-dependent RNA getters."""
+    scene = bpy.context.scene
+    scene.gameEditorMode = "OOT"
+    scene.fast64.oot.oot_decomp_path = str(repo.resolve())
+    if scene.gameEditorMode != "OOT":
+        raise RuntimeError("Fast64 did not select OoT mode")
+    return {"game": scene.gameEditorMode, "decomp_path": scene.ootDecompPath}
+
+
+def reference_profile(repo: Path):
+    """Reference fixture tested on macOS with the pinned Fast64 revision."""
+    settings = "fast64.oot.skeletonImportSettings."
+    return {
+        "operator": "object.oot_import_skeleton",
+        "scene_settings": {
+            "gameEditorMode": "OOT",
+            "fast64.oot.oot_decomp_path": str(repo.resolve()),
+            settings + "mode": "Generic",
+            settings + "name": "gZorabanGirlSkel",
+            settings + "folder": "object_zoraban_girl",
+            settings + "actorOverlayName": "ovl_En_Zoraban_Girl",
+            settings + "isCustom": False,
+            settings + "autoDetectActorScale": True,
+            settings + "import_animations": False,
+        },
+        "arguments": {},
+    }
+
+
 def describe_importers(bpy):
     """Report actual registered RNA operators; do not assume API names."""
     result = []
@@ -63,11 +93,12 @@ def describe_scene_settings(bpy):
     result = []
     for prop in bpy.context.scene.bl_rna.properties:
         name = prop.identifier
-        if any(tag in name.lower() for tag in ("fast64", "oot", "z64")):
-            value = getattr(bpy.context.scene, name)
+        if name == "gameEditorMode" or any(tag in name.lower() for tag in ("fast64", "oot", "z64")):
             result.append({"path": name, "type": prop.type})
-            if isinstance(value, bpy.types.PropertyGroup):
-                result.extend(walk(value, name, 1))
+            if prop.type == "POINTER":
+                value = getattr(bpy.context.scene, name, None)
+                if isinstance(value, bpy.types.PropertyGroup):
+                    result.extend(walk(value, name, 1))
     return result
 
 

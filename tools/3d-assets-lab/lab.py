@@ -50,7 +50,7 @@ def setup():
     print("Dependency setup complete. Run lab.py probe.")
 
 
-def probe(profile):
+def probe(profile, discover_only=False, timeout=120):
     if not python_path().is_file():
         raise SystemExit("Missing local Python environment. Run setup first.")
     OUTPUT.mkdir(exist_ok=True)
@@ -67,9 +67,18 @@ def probe(profile):
     command = [python_path(), ROOT / "probe_worker.py"]
     if profile:
         command.extend(["--profile", Path(profile).resolve()])
-    result = subprocess.run([str(a) for a in command], env=env, cwd=ROOT)
+    if discover_only:
+        command.append("--discover-only")
+    env["PYTHONUNBUFFERED"] = "1"
+    try:
+        result = subprocess.run([str(a) for a in command], env=env, cwd=ROOT, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        print(f"Probe timed out after {timeout}s. Last stage is in the diagnostic report.")
+        returncode = 124
+    else:
+        returncode = result.returncode
     print(f"Diagnostic report: {OUTPUT / 'probe.json'}")
-    return result.returncode
+    return returncode
 
 
 def main():
@@ -79,14 +88,19 @@ def main():
     inv = sub.add_parser("inventory")
     inv.add_argument("--asset", default=DEFAULT_ASSET)
     p = sub.add_parser("probe")
-    p.add_argument("--profile", help="Explicit Fast64 import profile JSON")
+    group = p.add_mutually_exclusive_group()
+    group.add_argument("--profile", help="Explicit Fast64 import profile JSON")
+    group.add_argument("--discover-only", action="store_true", help="Stop after importer discovery")
+    p.add_argument("--timeout", type=int, default=120, help="Worker time limit in seconds (default: 120)")
     args = parser.parse_args()
     if args.command == "setup":
         setup()
     elif args.command == "inventory":
         print(json.dumps(asset_inventory(REPO, args.asset), indent=2))
     else:
-        return probe(args.profile)
+        if args.timeout <= 0:
+            parser.error("--timeout must be positive")
+        return probe(args.profile, args.discover_only, args.timeout)
     return 0
 
 
