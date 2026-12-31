@@ -1,4 +1,4 @@
-"""Launch 3D Assets Lab 0.0.2.1 on a loopback-only browser workspace."""
+"""Launch 3D Assets Lab 0.0.3 on a loopback-only browser workspace."""
 import argparse
 import base64
 import hashlib
@@ -40,7 +40,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy", f"default-src 'self'; script-src 'self' 'sha256-{MAP_HASH}'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
+        # GLTFLoader fetches embedded images from browser-local blob URLs.
+        self.send_header("Content-Security-Policy", f"default-src 'self'; script-src 'self' 'sha256-{MAP_HASH}'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
         self.end_headers()
         self.wfile.write(data)
 
@@ -96,7 +97,7 @@ def main():
             raise
         server = Server(("127.0.0.1", 0), vendor, cache)
     url = f"http://127.0.0.1:{server.server_port}/"
-    print(f"3D Assets Lab 0.0.2.1 — {url}", flush=True)
+    print(f"3D Assets Lab 0.0.3 — {url}", flush=True)
     cache.request()
     if not args.no_browser:
         webbrowser.open(url)

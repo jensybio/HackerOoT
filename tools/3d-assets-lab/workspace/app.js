@@ -2,7 +2,7 @@ import {Preview} from './preview.js';
 const $=id=>document.getElementById(id);
 AssetsWorkspace.initLayout($('workspace'));
 let preview=null, loaded=null, pending=null, loadingError=null, retry=false, lastStatus=null, metadataGeneration=undefined;
-const controls=['solid','wire','persp','ortho','view','frame','resetCam','grid','axes','navMode','panHandle','zoomHandle'];
+const controls=['solid','wire','textured','persp','ortho','view','frame','resetCam','grid','axes','navMode','panHandle','zoomHandle'];
 function message(text){$('viewMessage').textContent=text;$('viewMessage').hidden=!text;}
 function pressed(id,value){$(id).setAttribute('aria-pressed',String(value));}
 function state(text,kind){$('engineState').textContent=text;$('statusDot').className=kind||'';}
@@ -23,8 +23,15 @@ function setNavigationMode(){
 $('navMode').onchange=setNavigationMode;
 setNavigationMode();
 function projection(ortho){preview?.project(ortho);pressed('ortho',ortho);pressed('persp',!ortho);}
-$('solid').onclick=()=>{preview?.shading(false);pressed('solid',true);pressed('wire',false);};
-$('wire').onclick=()=>{preview?.shading(true);pressed('solid',false);pressed('wire',true);};
+function updateShading(){
+  const mode=preview?.activeShading ?? 'solid';
+  for(const id of ['solid','wire','textured'])pressed(id,mode===id);
+  $('viewInfo').textContent={solid:'Solid',wire:'Wireframe',textured:'Approximate materials'}[mode];
+}
+for(const id of ['solid','wire','textured'])$(id).onclick=()=>{
+  preview?.shading(id);
+  updateShading();
+};
 $('persp').onclick=()=>projection(false);$('ortho').onclick=()=>projection(true);
 $('view').onchange=()=>{if($('view').value!=='free'){projection(true);preview?.view($('view').value);}};
 $('frame').onclick=()=>preview?.frame();
@@ -36,7 +43,15 @@ function rows(asset,current) {
     const s=current.source_metrics,g=current.glb_metrics,t=current.timings;
     values.push(['Triangles',s.triangles],['Vertices (source mesh)',s.vertices],['Bones',s.bones],
       ['Materials (source)',s.materials.length],['GLB vertices',g.vertices],['GLB skins',g.skins],['GLB joints',g.joints_per_skin.join(', ')],
+      ['Preview materials',g.materials??0],['Embedded images',g.images??0],
       ['GLB size', (g.bytes/1024).toFixed(1)+' KiB'],['Import time',t.profile_import.toFixed(3)+' s'],['Export time',t.asset_glb.toFixed(3)+' s']);
+    const materialInfo=current.preview_materials;
+    if(materialInfo){
+      values.push(['Texture formats',materialInfo.texture_formats.join(', ')||'—']);
+      values.push(['Eyes',s.default_eye?'Default open texture':'Default texture unresolved']);
+      if(materialInfo.missing_textures.length)
+        values.push(['Unresolved textures',materialInfo.missing_textures.join(', ')]);
+    }
   }
   $('metadata').replaceChildren(...values.flatMap(([label,value])=>{
     const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=String(value??'—');return [dt,dd];
@@ -57,6 +72,8 @@ function render(status){
   $('diagnosticTitle').textContent=failure?'Conversion diagnostic':'Backend warning';
   $('errorText').textContent=failure||warning||'';
   for(const id of controls)$(id).disabled=!preview||!loaded;
+  $('textured').disabled=!loaded||!preview?.hasMaterials;
+  updateShading();
   if(!loaded&&!pending&&!loadingError)message(building?'Importing Zoraban Girl…':error?'Conversion failed. See Inspector.':current?'Loading model…':'No cached model. Rebuild Asset.');
   if(current&&preview&&current.generation!==loaded&&(!pending||pending!==current.generation)&&(!loadingError||retry)){
     const generation=current.generation;pending=generation;retry=false;

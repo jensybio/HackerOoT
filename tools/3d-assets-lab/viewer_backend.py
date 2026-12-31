@@ -21,7 +21,7 @@ ID = re.compile(r"[0-9a-f]{32}\Z")
 
 
 def fingerprint(repo=REPO, root=ROOT):
-    h = hashlib.sha256(b"3d-assets-lab-geometry-v1\0")
+    h = hashlib.sha256(b"3d-assets-lab-preview-materials-v1\0")
     for base, folder in [(repo, DEFAULT_ASSET), (repo, OVERLAY)]:
         path = base / folder
         if not path.is_dir():
@@ -30,14 +30,15 @@ def fingerprint(repo=REPO, root=ROOT):
             if f.is_file() and f.suffix.lower() in {".c", ".h", ".png", ".inc"}:
                 h.update(f.relative_to(base).as_posix().encode() + b"\0")
                 h.update(hashlib.sha256(f.read_bytes()).digest())
-    for name in ("dependencies.json", "lab.py", "probe_worker.py", "adapters/fast64.py", "extractor/source.py"):
+    for name in ("dependencies.json", "lab.py", "probe_worker.py", "adapters/fast64.py",
+                 "adapters/preview_materials.py", "extractor/source.py"):
         h.update(name.encode() + b"\0" + hashlib.sha256((root / name).read_bytes()).digest())
     return h.hexdigest()
 
 
 REQUIRED_STAGES = (
     "asset_inventory", "bpy", "synthetic_glb", "fast64_registration",
-    "oot_initialization", "importer_discovery", "profile_import", "asset_glb",
+    "oot_initialization", "importer_discovery", "profile_import", "preview_materials", "asset_glb",
 )
 
 
@@ -50,8 +51,8 @@ def completed_build(folder, exit_code, report, worker_exit):
         raise RuntimeError(f"Conversion failed at {last[0]} (exit {exit_code}): {reason}\n"
                            f"{last[1].get('error', '')[-1200:]}\nLog: {log}")
 
-    if (report.get("asset_import") != "geometry exported; fidelity unverified"
-            or report.get("export_mode") != "geometry-only"
+    if (report.get("asset_import") != "preview exported; fidelity unverified"
+            or report.get("export_mode") != "preview-materials"
             or any(stages.get(name, {}).get("status") != "pass" for name in REQUIRED_STAGES)):
         fail("Worker did not finalize all conversion gates")
     if (worker_exit.get("exit_code") != exit_code or worker_exit.get("timed_out") is not False):
@@ -68,14 +69,16 @@ def completed_build(folder, exit_code, report, worker_exit):
     recorded = {k:v for k,v in stages["asset_glb"]["result"].items() if k != "file"}
     try:
         actual = inspect_glb(folder / "asset.glb")
-    except (OSError, ValueError, KeyError, TypeError, struct.error) as exc:
+    except (OSError, ValueError, KeyError, IndexError, TypeError, struct.error) as exc:
         fail(f"Final GLB could not be rechecked: {exc}")
     if actual != recorded:
         fail("Final GLB metrics differ from the worker report")
     if (source.get("triangles") != 500 or source.get("bones") != 23
-            or actual["triangles"] != source["triangles"] or actual["materials"] != 0
+            or actual["triangles"] != source["triangles"]
             or not actual["skins"] or not actual["skinned_primitives"] or not actual["skinned_nodes"]):
         fail("Reference geometry or skin check failed")
+    if not (actual["materials"] and actual["images"] and actual["textured_primitives"]):
+        fail("Preview did not export any textured primitives with embedded images")
     joint_sets = [set(names) for names in actual["joint_names_per_skin"]]
     bone_groups = source.get("bone_names_per_armature", {})
     if (sum(map(len, bone_groups.values())) != 23
@@ -85,6 +88,7 @@ def completed_build(folder, exit_code, report, worker_exit):
     return {"source_metrics": source, "glb_metrics": actual,
             "timings": {name: stage.get("seconds") for name, stage in stages.items()},
             "export_mode": report["export_mode"], "worker_exit": worker_exit,
+            "preview_materials": stages["preview_materials"]["result"],
             "warning": warning}
 
 
@@ -104,7 +108,7 @@ class BuildCache:
             if ID.fullmatch(info["generation"]) and self.model_path(info["generation"]).is_file():
                 inspect_glb(self.model_path(info["generation"]))
                 self.current = info
-        except (OSError, ValueError, KeyError, TypeError, struct.error):
+        except (OSError, ValueError, KeyError, IndexError, TypeError, struct.error):
             pass
 
     def model_path(self, generation):

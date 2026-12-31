@@ -1,7 +1,7 @@
-# 3D Assets Lab 0.0.2.1 — Navigation Polish
+# 3D Assets Lab 0.0.3 — Materials & Textures
 
 Experimental, source-first asset inspection for Hero of Blocks (HackerOoT).
-A local four-panel geometry viewer built on the verified 0.0.1 conversion pipeline.
+A local four-panel model viewer built on the verified 0.0.1 conversion pipeline.
 
 ## Launch the workspace
 
@@ -24,9 +24,15 @@ Keep the terminal open; Ctrl-C stops the server. A WebGL2-capable recent
 browser is required. The server exposes only the workspace, its pinned
 JS modules, and the current generated model.
 
-- Zoraban Girl is the only configured asset in 0.0.2. First launch builds
+- Zoraban Girl is the configured reference asset. First launch builds
   it automatically in a background process if the cache is absent or stale.
-- Solid/Wireframe, orbit (left drag), pan (right drag), wheel zoom, Frame (F
+- **Textured** opens automatically when a newly converted model has materials.
+  Solid and Wireframe are available for geometry inspection. Textured uses
+  Fast64-decoded images and mesh UVs, with one base texture per material,
+  basic tint and vertex color, and approximate filtering and lighting.
+  Full N64 combiner behavior, tile transforms, mixed-axis wrap and texture
+  animation are outside this pass.
+- Orbit (left drag), pan (right drag), wheel zoom, Frame (F
   with viewport focused), Reset Camera, orthographic/perspective and axis views.
   Trackpad two-finger scroll orbits in both axes; pinch zooms. The hand and
   magnifier handles in the monitor pan and zoom when held and dragged (arrow
@@ -40,9 +46,9 @@ JS modules, and the current generated model.
 - The four panels resize with the row/column dividers. Double-click a panel
   heading or use its maximize button; Escape restores. Reset Workspace resets
   saved proportions, not the model or camera. Layout is saved per browser origin.
-- Inspector reports source mesh and exported GLB metrics separately. Materials
-  and skeleton data are counted, but not visually inspected; the timeline
-  is reserved for 0.0.5.
+- Inspector reports source and GLB metrics, embedded image counts, imported
+  texture formats, default-eye status and unresolved texture references.
+  The timeline is reserved for 0.0.5.
 
 ### Cache and rebuild
 
@@ -52,14 +58,14 @@ INC files, actor overlay files, pinned dependencies and conversion code.
 Uncommitted edits to these inputs invalidate the cache; external includes
 outside those directories are not covered yet. Rebuild Asset always regenerates.
 The previous successful preview is retained on build errors. A confirmed
-worker SIGSEGV after all eight gates and the final report have completed may
+worker SIGSEGV after all conversion gates and the final report have completed may
 be published only if the final GLB independently matches the recorded geometry
 and skin metrics. This remains a visible backend warning. Unexpected exits,
 incomplete reports and failed verification are rejected. Changes during
 conversion reject publication; older generations and diagnostic logs are
 retained locally for debugging (can be removed with the server stopped).
-No game source is written; generated GLBs are disposable. No material,
-animation, or native-rendering fidelity is claimed.
+Version 0.0.3 regenerates the cached preview once when upgrading from 0.0.2.1.
+Game source is read-only and generated previews stay in the local cache.
 
 ## Run from the Hero of Blocks checkout
 
@@ -88,16 +94,12 @@ the local source directory using the pinned Fast64 skeleton importer. It
 measures each stage and records mesh, vertex, triangle, armature, bone and
 material counts before export.
 
-The current GLB experiment is **geometry only**: materials are detached from
-meshes in the disposable worker and Blender exports without materials or
-animations, retaining skin data. For skeletons the probe scopes new scene
-objects to the imported rigs and their attached meshes, then exports only
-that selection. It reports excluded helper meshes and checks the reference
-500 triangles and 23 source bones, including bone names in exported skins.
-No source files or dependency code are changed. The GLB container and
-triangle/skin metrics are checked before
-publishing `asset.glb`; this is not a full glTF conformance or fidelity test.
-Texture and material translation will be addressed separately.
+The worker replaces Fast64 shader graphs with simple preview materials in the
+disposable Blender process, retaining face material assignments, UVs and skins.
+The reference adapter can resolve the initial entry of the actor eye table in
+memory so that Fast64 decodes it with the display-list palette. Unresolved
+texture references are reported in the Inspector. The exporter embeds images
+and checks the reference's 500 triangles and 23 source joints before publishing.
 
 Existing installations can run without setup again:
 

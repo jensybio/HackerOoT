@@ -11,7 +11,7 @@
 </head>
 <body>
   <header class="top">
-    <div class="brand"><svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/></svg><h1>3D Assets Lab</h1><span class="version">0.0.2.1</span></div>
+    <div class="brand"><svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/></svg><h1>3D Assets Lab</h1><span class="version">0.0.3</span></div>
     <div class="top-actions"><span class="engine"><i id="statusDot"></i><span id="engineState" role="status">Connecting…</span></span><button id="resetWorkspace">Reset Workspace</button></div>
   </header>
   <main id="workspace">
@@ -29,7 +29,7 @@
     <section class="monitor panel" data-pane="monitor">
       <div class="panelhead" data-maximize="monitor"><h2>3D Monitor</h2><div class="head-actions"><span class="muted" id="monitorName">Zoraban Girl</span><button class="maximize icon-button" data-panel="monitor" aria-pressed="false" aria-label="Maximize monitor"><svg viewBox="0 0 24 24"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg></button></div></div>
       <div class="toolstrip">
-        <div class="seg" role="group" aria-label="Shading"><button id="solid" aria-pressed="true">Solid</button><button id="wire" aria-pressed="false">Wireframe</button></div>
+        <div class="seg" role="group" aria-label="Shading"><button id="solid" aria-pressed="true">Solid</button><button id="wire" aria-pressed="false">Wireframe</button><button id="textured" aria-pressed="false" disabled>Textured</button></div>
         <div class="seg" role="group" aria-label="Projection"><button id="persp" aria-pressed="true">Perspective</button><button id="ortho" aria-pressed="false">Ortho</button></div>
         <label class="sr" for="view">View</label><select id="view"><option value="free">Free view</option><option value="front">Front</option><option value="side">Side</option><option value="top">Top</option></select>
         <button id="frame" title="Frame model (F)">Frame</button><button id="resetCam" title="Reset camera">Reset Camera</button>
@@ -44,18 +44,18 @@
         </div>
         <div id="orientation" class="orientation" aria-hidden="true"><svg viewBox="0 0 80 80"><line id="axisX" x1="40" y1="40" stroke="#e17878"/><line id="axisY" x1="40" y1="40" stroke="#83cf96"/><line id="axisZ" x1="40" y1="40" stroke="#80a8ef"/><text id="labelX" fill="#e17878">X</text><text id="labelY" fill="#83cf96">Y</text><text id="labelZ" fill="#80a8ef">Z</text><circle cx="40" cy="40" r="2" fill="#9ba8b5"/></svg></div>
       </div>
-      <div class="monitor-footer"><span>Orbit: two fingers / drag · Pan: hand / right drag · Zoom: pinch / wheel</span><span id="viewInfo">Geometry only</span></div>
+      <div class="monitor-footer"><span>Orbit: two fingers / drag · Pan: hand / right drag · Zoom: pinch / wheel</span><span id="viewInfo">Solid</span></div>
     </section>
     <section class="inspector panel" data-pane="inspector">
       <div class="panelhead" data-maximize="inspector"><h2>Inspector</h2><button class="maximize icon-button" data-panel="inspector" aria-pressed="false" aria-label="Maximize inspector"><svg viewBox="0 0 24 24"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg></button></div>
-      <div class="inspector-scroll"><div class="identity"><h3>Zoraban Girl</h3><span class="muted">Geometry only</span></div>
+      <div class="inspector-scroll"><div class="identity"><h3>Zoraban Girl</h3></div>
         <dl id="metadata" class="metadata"><dt>Source</dt><dd>Awaiting asset…</dd></dl>
         <div id="diagnostic" class="diagnostic" hidden><h3 id="diagnosticTitle">Conversion diagnostic</h3><pre id="errorText"></pre></div>
       </div>
     </section>
     <section class="timeline panel" data-pane="timeline">
       <div class="panelhead" data-maximize="timeline"><h2>Animation Timeline</h2><button class="maximize icon-button" data-panel="timeline" aria-pressed="false" aria-label="Maximize timeline"><svg viewBox="0 0 24 24"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg></button></div>
-      <div class="timeline-empty"><span>Animation playback is not available in 0.0.2.1.</span></div>
+      <div class="timeline-empty"><span>Animation playback is not available in 0.0.3.</span></div>
     </section>
     <div id="columnSplitter" class="splitter vertical" role="separator" aria-label="Library width" aria-orientation="vertical" tabindex="0"></div>
     <div id="rowSplitter" class="splitter horizontal" role="separator" aria-label="Monitor height" aria-orientation="horizontal" tabindex="0"></div>

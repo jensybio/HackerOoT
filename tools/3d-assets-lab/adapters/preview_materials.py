@@ -1,0 +1,95 @@
+"""Translate the subset of Fast64 materials used by the preview into simple glTF nodes."""
+from importlib import import_module
+
+
+def translate(bpy, objects, addon_name):
+    fast64_material = import_module(f"{addon_name}.fast64_internal.f3d.f3d_material")
+    replacements = {}
+    missing = set()
+    formats = set()
+    for obj in objects:
+        if obj.type != "MESH":
+            continue
+        for index, source in enumerate(obj.data.materials):
+            if source is None:
+                continue
+            has_colors = "Col" in obj.data.color_attributes
+            key = (source.as_pointer(), has_colors)
+            if key not in replacements:
+                replacements[key] = make_material(bpy, source, fast64_material, missing, formats, has_colors=has_colors)
+            # Changing an existing slot preserves the face material indices.
+            obj.data.materials[index] = replacements[key]
+    return {"materials": len(replacements), "texture_formats": sorted(formats),
+            "missing_textures": sorted(missing)}
+
+
+def multiply_color(nodes, links, left, right):
+    blend = nodes.new("ShaderNodeMix")
+    blend.data_type = "RGBA"
+    blend.blend_type = "MULTIPLY"
+    blend.inputs["Factor"].default_value = 1
+    a, b = (next(socket for socket in blend.inputs if socket.identifier == key)
+            for key in ("A_Color", "B_Color"))
+    links.new(left, a)
+    if isinstance(right, tuple):
+        b.default_value = right
+    else:
+        links.new(right, b)
+    return next(socket for socket in blend.outputs if socket.identifier == "Result_Color")
+
+
+def make_material(bpy, source, fast64_material, missing, formats, *, has_colors=False):
+    preview = bpy.data.materials.new(f"Preview {source.name}")
+    preview.use_nodes = True
+    nodes = preview.node_tree.nodes
+    links = preview.node_tree.links
+    surface = nodes.get("Principled BSDF")
+    surface.inputs["Metallic"].default_value = 0
+    surface.inputs["Roughness"].default_value = 1
+    surface.inputs["Specular IOR Level"].default_value = 0
+    if not source.is_f3d:
+        surface.inputs["Base Color"].default_value = source.diffuse_color
+        return preview
+
+    f3d = source.f3d_mat
+    uses = fast64_material.all_combiner_uses(f3d)
+    tint = (1, 1, 1, 1)
+    if f3d.set_prim and fast64_material.combiner_uses(f3d, ["PRIMITIVE"], checkAlpha=False):
+        tint = (*f3d.prim_color[:3], 1)
+    elif f3d.set_env and fast64_material.combiner_uses(f3d, ["ENVIRONMENT"], checkAlpha=False):
+        tint = (*f3d.env_color[:3], 1)
+    color = surface.inputs["Base Color"]
+    color.default_value = tint
+    preview.use_backface_culling = f3d.rdp_settings.g_cull_back
+
+    image_color = None
+    for slot, tile in enumerate((f3d.tex0, f3d.tex1)):
+        if not (tile.tex_set and uses[f"Texture {slot}"]):
+            continue
+        if not tile.tex or not all(tile.tex.size):
+            missing.add(tile.tex_reference if tile.use_tex_reference else source.name)
+            continue
+        formats.add(tile.tex_format)
+        image = nodes.new("ShaderNodeTexImage")
+        image.image = tile.tex
+        image.interpolation = "Closest" if f3d.rdp_settings.g_mdsft_text_filt == "G_TF_POINT" else "Linear"
+        if tile.S.clamp and tile.T.clamp:
+            image.extension = "EXTEND"
+        image_color = image.outputs["Color"]
+        if f3d.rdp_settings.g_mdsft_alpha_compare == "G_AC_THRESHOLD":
+            cutoff = nodes.new("ShaderNodeMath")
+            cutoff.operation = "GREATER_THAN"
+            cutoff.inputs[1].default_value = 0.5
+            links.new(image.outputs["Alpha"], cutoff.inputs[0])
+            links.new(cutoff.outputs[0], surface.inputs["Alpha"])
+        break
+    if has_colors and uses["Shade"]:
+        shade = nodes.new("ShaderNodeVertexColor")
+        shade.layer_name = "Col"
+        image_color = (multiply_color(nodes, links, image_color, shade.outputs["Color"])
+                       if image_color else shade.outputs["Color"])
+    if image_color:
+        if tint != (1, 1, 1, 1):
+            image_color = multiply_color(nodes, links, image_color, tint)
+        links.new(image_color, color)
+    return preview

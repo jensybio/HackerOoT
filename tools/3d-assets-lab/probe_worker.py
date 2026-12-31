@@ -8,7 +8,7 @@ import traceback
 
 from lab import REPO, FAST64, OUTPUT, LOCK, run
 from extractor.source import asset_inventory
-from adapters import fast64
+from adapters import fast64, preview_materials
 
 REPORT = OUTPUT / "probe.json"
 
@@ -53,11 +53,29 @@ def inspect_glb(path: Path):
     triangles = 0
     vertices = 0
     skin_primitives = 0
+    textured_primitives = 0
+    materials = data.get("materials", [])
+    textures = data.get("textures", [])
+    images = data.get("images", [])
+    for image in images:
+        if "uri" in image or "bufferView" not in image:
+            raise ValueError("Preview images must be embedded in the GLB")
+        view = data["bufferViews"][image["bufferView"]]
+        if view["buffer"] != 0 or view["byteLength"] <= 0:
+            raise ValueError("Invalid embedded image buffer")
     for mesh in meshes:
         for primitive in mesh.get("primitives", []):
             attributes = primitive["attributes"]
             count = data["accessors"][attributes["POSITION"]]["count"]
             vertices += count
+            if "material" in primitive:
+                material = materials[primitive["material"]]
+                texture = material.get("pbrMetallicRoughness", {}).get("baseColorTexture")
+                if texture is not None:
+                    images[textures[texture["index"]]["source"]]
+                    if f"TEXCOORD_{texture.get('texCoord', 0)}" not in attributes:
+                        raise ValueError("Textured primitive missing UV coordinates")
+                    textured_primitives += 1
             if primitive.get("mode", 4) == 4:
                 triangles += data["accessors"][primitive["indices"]]["count"] // 3 if "indices" in primitive else count // 3
             if "JOINTS_0" in attributes and "WEIGHTS_0" in attributes:
@@ -71,7 +89,8 @@ def inspect_glb(path: Path):
             "skinned_primitives": skin_primitives, "skinned_nodes": skinned_nodes,
             "joint_names_per_skin": joint_names,
             "mesh_node_names": [n.get("name", "") for n in nodes if "mesh" in n],
-            "materials": len(data.get("materials", [])), "animations": len(data.get("animations", []))}
+            "materials": len(materials), "images": len(images),
+            "textured_primitives": textured_primitives, "animations": len(data.get("animations", []))}
 
 
 def asset_objects(bpy, before):
@@ -119,8 +138,8 @@ def scene_metrics(bpy, objects):
             "actions": len(bpy.data.actions)}
 
 
-def export_glb(bpy, path: Path, objects, expected=None):
-    """Geometry-only export; detach slots in the disposable worker after metrics."""
+def export_glb(bpy, path: Path, objects, expected=None, *, textured=False):
+    """Export the selected objects with either no materials or translated materials."""
     # Also clear slots explicitly: even an exporter set to NONE may inspect
     # material nodes for vertex color/UV choices. Never change the source files.
     # Explicit selection prevents hidden/library meshes from entering the GLB.
@@ -136,7 +155,7 @@ def export_glb(bpy, path: Path, objects, expected=None):
         obj.select_set(False)
     for obj in objects:
         obj.select_set(True)
-        if obj.type == "MESH":
+        if obj.type == "MESH" and not textured:
             obj.data.materials.clear()
     layer.objects.active = next((o for o in objects if o.type == "ARMATURE"), objects[0])
     layer.update()
@@ -148,14 +167,15 @@ def export_glb(bpy, path: Path, objects, expected=None):
     path.unlink(missing_ok=True)
     result = bpy.ops.export_scene.gltf(
         filepath=str(partial), export_format="GLB",
-        export_materials="NONE", export_animations=False, export_skins=True,
+        export_materials="EXPORT" if textured else "NONE",
+        export_animations=False, export_skins=True,
         use_selection=True, export_def_bones=False,
     )
     if "FINISHED" not in result:
         raise RuntimeError(f"GLB exporter returned {result}")
     metrics = inspect_glb(partial)
-    if metrics["materials"] or metrics["triangles"] == 0:
-        raise ValueError("Expected nonempty geometry without materials")
+    if metrics["triangles"] == 0 or (not textured and metrics["materials"]):
+        raise ValueError("Unexpected geometry or material count in GLB")
     if expected:
         if metrics["triangles"] != expected["triangles"]:
             raise ValueError(f"Triangle count mismatch: {metrics['triangles']} vs {expected['triangles']}")
@@ -186,7 +206,7 @@ def main():
         OUTPUT = args.output_dir.resolve()
         REPORT = OUTPUT / "probe.json"
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    report = {"version": "0.0.1", "export_mode": "geometry-only", "stages": {}, "asset_import": "not tested"}
+    report = {"version": "0.0.3", "export_mode": "preview-materials", "stages": {}, "asset_import": "not tested"}
     for stale in ("smoke.glb", "asset.glb", "smoke.partial.glb", "asset.partial.glb"):
         (OUTPUT / stale).unlink(missing_ok=True)
     save_report(report)
@@ -216,11 +236,15 @@ def main():
     if not record(report, "synthetic_glb", smoke):
         return 1
 
+    addon_name = None
+
     def register():
+        nonlocal addon_name
         sha = run("git", "-C", FAST64, "rev-parse", "HEAD", capture_output=True, text=True).stdout.strip()
         if sha != LOCK["fast64"]["commit"]:
             raise RuntimeError(f"Fast64 commit mismatch: {sha}")
         addon = fast64.load_and_register(FAST64)
+        addon_name = addon.__name__
         return {"commit": sha, "module": addon.__file__}
     if not record(report, "fast64_registration", register):
         return 1
@@ -239,12 +263,16 @@ def main():
     imported_objects = []
 
     def import_asset():
-        profile = json.loads(args.profile.read_text()) if args.profile else fast64.reference_profile(REPO)
         before = {obj.name for obj in bpy.context.scene.objects}
-        fast64.import_with_profile(bpy, profile)
+        default_eye = None
+        if args.profile:
+            fast64.import_with_profile(bpy, json.loads(args.profile.read_text()))
+        else:
+            default_eye = fast64.import_reference_preview(bpy, REPO, addon_name)
         bpy.context.view_layer.update()
         imported_objects.extend(asset_objects(bpy, before))
         metrics = scene_metrics(bpy, imported_objects)
+        metrics["default_eye"] = default_eye
         included = set(metrics["export_objects"])
         metrics["excluded_meshes_and_armatures"] = sorted({
             obj.name for obj in bpy.data.objects if obj.type in {"MESH", "ARMATURE"}
@@ -260,8 +288,11 @@ def main():
         print(f"[3D Assets Lab] Imported: {metrics['triangles']} triangles, {metrics['vertices']} vertices, "
               f"{metrics['bones']} bones, {len(metrics['materials'])} materials", flush=True)
         report["asset_import"] = "imported; export in progress"
-        ok = record(report, "asset_glb", lambda: export_glb(bpy, OUTPUT / "asset.glb", imported_objects, metrics))
-    report["asset_import"] = "geometry exported; fidelity unverified" if ok else "failed"
+        ok = record(report, "preview_materials", lambda: preview_materials.translate(bpy, imported_objects, addon_name))
+        if ok:
+            ok = record(report, "asset_glb", lambda: export_glb(
+                bpy, OUTPUT / "asset.glb", imported_objects, metrics, textured=True))
+    report["asset_import"] = "preview exported; fidelity unverified" if ok else "failed"
     save_report(report)
     return 0 if ok else 1
 

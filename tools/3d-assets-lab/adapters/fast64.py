@@ -121,3 +121,42 @@ def import_with_profile(bpy, profile: dict):
     result = op("EXEC_DEFAULT", **profile.get("arguments", {}))
     if "FINISHED" not in result:
         raise RuntimeError(f"Import did not finish: {result}")
+
+
+def import_reference_preview(bpy, repo, addon_name):
+    """Resolve the reference actor's initial eye texture in the import input only."""
+    import re
+    from unittest.mock import patch
+
+    profile = reference_profile(repo)
+    actor = repo / "src/overlays/actors/ovl_En_Zoraban_Girl/z_en_zoraban_girl.c"
+    source = actor.read_text() if actor.is_file() else ""
+    table = re.search(r"\bsEyeTextures\s*\[\s*\]\s*=\s*\{\s*(\w+)\s*,", source)
+    segment = re.search(
+        r"gSPSegment\s*\(\s*POLY_OPA_DISP\+\+\s*,\s*0x08\s*,\s*"
+        r"SEGMENTED_TO_VIRTUAL\(sEyeTextures\[this->eyeIndex\]\)", source
+    )
+    if not (table and segment and re.search(r"\bthis->eyeIndex\s*=\s*0\s*;", source)):
+        import_with_profile(bpy, profile)
+        return None
+
+    module = importlib.import_module(f"{addon_name}.fast64_internal.z64.skeleton.importer.functions")
+    read_model = module.getImportData
+    symbol = table[1]
+    used = False
+
+    def initial_eye_input(paths):
+        nonlocal used
+        data = read_model(paths)
+        if not re.search(r"\b" + re.escape(symbol) + r"\s*\[[^\]]*\]\s*=\s*\{", data):
+            return data
+        data, count = re.subn(
+            r"(gsDPSetTextureImage\s*\([^,]+,[^,]+,[^,]+,\s*)0x08000000(?=\s*\))",
+            lambda match: match[1] + symbol, data, flags=re.IGNORECASE
+        )
+        used = used or bool(count)
+        return data
+
+    with patch.object(module, "getImportData", initial_eye_input):
+        import_with_profile(bpy, profile)
+    return symbol if used else None

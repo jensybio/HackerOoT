@@ -1,4 +1,5 @@
 """Asset-free backend and optional local Three.js browser integration."""
+import base64
 import copy
 import json
 import os
@@ -17,7 +18,7 @@ from viewer_backend import BuildCache, REQUIRED_STAGES, completed_build
 from preview_dependencies import DEPS, THREE, install_three
 
 
-def synthetic_glb(path):
+def synthetic_glb(path, textured=False):
     # Original simple tetrahedron; no project assets required.
     vertices = [-1,0,-1, 1,0,-1, 0,0,1, 0,2,0]
     indices = [0,2,1, 0,1,3, 1,2,3, 2,0,3]
@@ -29,13 +30,32 @@ def synthetic_glb(path):
                         {"buffer":0,"byteOffset":48,"byteLength":24,"target":34963}],
          "accessors":[{"bufferView":0,"componentType":5126,"count":4,"type":"VEC3","min":[-1,0,-1],"max":[1,2,1]},
                       {"bufferView":1,"componentType":5123,"count":12,"type":"SCALAR","min":[0],"max":[3]}]}
+    if textured:
+        uv = struct.pack("<8f",0,0,1,0,0,1,1,1)
+        png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR4nGO85Kb7n4GBgYGJAQoAIx0CSFGpOzcAAAAASUVORK5CYII=")
+        d["bufferViews"].extend([
+            {"buffer":0,"byteOffset":len(binary),"byteLength":len(uv),"target":34962},
+            {"buffer":0,"byteOffset":len(binary)+len(uv),"byteLength":len(png)},
+        ])
+        binary += uv + png
+        binary += b"\0" * (-len(binary)%4)
+        d["buffers"][0]["byteLength"] = len(binary)
+        d["accessors"].append({"bufferView":2,"componentType":5126,"count":4,"type":"VEC2"})
+        primitive = d["meshes"][0]["primitives"][0]
+        primitive["attributes"]["TEXCOORD_0"] = 2
+        primitive["material"] = 0
+        d["images"] = [{"bufferView":3,"mimeType":"image/png"}]
+        d["textures"] = [{"source":0}]
+        d["materials"] = [{"doubleSided":True,"pbrMetallicRoughness":{
+            "baseColorTexture":{"index":0},"metallicFactor":0,
+        }}]
     data = json.dumps(d).encode();data += b" " * (-len(data)%4)
     path.write_bytes(struct.pack("<4sII",b"glTF",2,12+8+len(data)+8+len(binary))+
                      struct.pack("<I4s",len(data),b"JSON")+data+struct.pack("<I4s",len(binary),b"BIN\0")+binary)
 
 
-def builder(folder):
-    synthetic_glb(folder / "asset.glb")
+def builder(folder, textured=False):
+    synthetic_glb(folder / "asset.glb", textured=textured)
     return {"source_metrics":{"triangles":4,"vertices":4,"bones":0,"materials":[]},
             "glb_metrics":{"vertices":4,"skins":0,"joints_per_skin":[],"bytes":(folder/"asset.glb").stat().st_size},
             "timings":{"profile_import":.01,"asset_glb":.01},"export_mode":"geometry-only"}
@@ -77,14 +97,15 @@ class ViewerTest(unittest.TestCase):
 
     def test_shutdown_signal_requires_finalized_and_matching_glb(self):
         names = [f"joint{i}" for i in range(23)]
-        actual = {"triangles":500,"materials":0,"skins":1,"skinned_primitives":1,
+        actual = {"triangles":500,"materials":1,"images":1,"textured_primitives":1,"skins":1,"skinned_primitives":1,
                   "skinned_nodes":1,"joint_names_per_skin":[names]}
         stages = {name: {"status":"pass","seconds":.01} for name in REQUIRED_STAGES}
         stages["profile_import"]["result"] = {"triangles":500,"bones":23,
                                                "bone_names_per_armature":{"Rig":names}}
+        stages["preview_materials"]["result"] = {"missing_textures": []}
         stages["asset_glb"]["result"] = {"file":str(self.path/"asset.glb"), **actual}
-        report = {"stages":stages,"asset_import":"geometry exported; fidelity unverified",
-                  "export_mode":"geometry-only"}
+        report = {"stages":stages,"asset_import":"preview exported; fidelity unverified",
+                  "export_mode":"preview-materials"}
         shutdown = {"raw_returncode":-11,"exit_code":139,"timed_out":False}
         with patch("viewer_backend.inspect_glb",return_value=actual) as read:
             info=completed_build(self.path,139,report,shutdown)
@@ -139,7 +160,7 @@ class ViewerTest(unittest.TestCase):
     def test_browser(self):
         from playwright.sync_api import sync_playwright, expect
         def warned_builder(folder):
-            return {**builder(folder), "warning":"Synthetic shutdown warning"}
+            return {**builder(folder, textured=True), "warning":"Synthetic shutdown warning"}
         self.cache.builder=warned_builder
         self.ready()
         vendor=install_three()
@@ -153,12 +174,22 @@ class ViewerTest(unittest.TestCase):
                 browser=pw.chromium.launch(**options)
                 page=browser.new_page(viewport={"width":1280,"height":720})
                 errors=[];page.on("pageerror",lambda e: errors.append(str(e)))
+                texture_errors=[]
+                page.on("console",lambda msg: texture_errors.append(msg.text)
+                        if "blob:" in msg.text or "Content Security Policy" in msg.text else None)
                 page.goto(origin)
                 expect(page.locator("#engineState")).to_have_text("Ready",timeout=20000)
                 self.assertEqual(page.locator("#viewport canvas").count(),1)
                 expect(page.locator("#metadata")).to_contain_text("Triangles")
                 expect(page.locator("#diagnosticTitle")).to_have_text("Backend warning")
                 expect(page.locator("#errorText")).to_have_text("Synthetic shutdown warning")
+                expect(page.locator("#textured")).to_have_attribute("aria-pressed","true")
+                expect(page.locator("#viewInfo")).to_have_text("Approximate materials")
+                page.locator("#solid").click()
+                expect(page.locator("#viewInfo")).to_have_text("Solid")
+                page.locator("#textured").click()
+                expect(page.locator("#viewInfo")).to_have_text("Approximate materials")
+
                 canvas=page.locator("#viewport canvas").bounding_box()
                 x,y=canvas["x"]+canvas["width"]/2,canvas["y"]+canvas["height"]/2
                 page.mouse.move(x,y);page.mouse.down();page.mouse.move(x+55,y+25,steps=6);page.mouse.up()
@@ -291,6 +322,7 @@ class ViewerTest(unittest.TestCase):
                 self.assertEqual(page.evaluate("document.documentElement.scrollHeight"),720)
                 if os.environ.get("HOB_SCREENSHOT"):page.screenshot(path=os.environ["HOB_SCREENSHOT"])
                 self.assertEqual(errors,[])
+                self.assertEqual(texture_errors,[])
                 browser.close()
         finally:
             server.shutdown();server.server_close();t.join()

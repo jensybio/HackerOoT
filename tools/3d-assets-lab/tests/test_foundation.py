@@ -8,11 +8,33 @@ from unittest.mock import patch, Mock
 
 import lab
 from extractor.source import asset_inventory
-from adapters.fast64 import import_with_profile, reference_profile, configure_oot
+from adapters.fast64 import import_reference_preview, import_with_profile, reference_profile, configure_oot
 from probe_worker import inspect_glb, export_glb, record, asset_objects
 
 
 class FoundationTests(unittest.TestCase):
+    def test_reference_eye_uses_verified_initial_texture_in_memory(self):
+        original = ("u64 openEye[] = {0};\n"
+                    "gsDPSetTextureImage(G_IM_FMT_CI, G_IM_SIZ_8b, 1, 0x08000000),")
+        parser = SimpleNamespace(getImportData=Mock(return_value=original))
+        original_reader = parser.getImportData
+        with tempfile.TemporaryDirectory() as directory:
+            repo = Path(directory)
+            actor = repo / "src/overlays/actors/ovl_En_Zoraban_Girl/z_en_zoraban_girl.c"
+            actor.parent.mkdir(parents=True)
+            actor.write_text(
+                "static void* sEyeTextures[] = { openEye, halfEye };\n"
+                "this->eyeIndex = 0;\n"
+                "gSPSegment(POLY_OPA_DISP++, 0x08, SEGMENTED_TO_VIRTUAL(sEyeTextures[this->eyeIndex]));"
+            )
+            def import_asset(_bpy, _profile):
+                self.assertIn("1, openEye)", parser.getImportData([]))
+            with patch("adapters.fast64.import_with_profile", side_effect=import_asset), \
+                 patch("adapters.fast64.importlib.import_module", return_value=parser):
+                self.assertEqual(import_reference_preview(None, repo, "fast64"), "openEye")
+            self.assertIs(parser.getImportData, original_reader)
+            self.assertEqual(parser.getImportData([]), original)
+
     def test_inventory(self):
         with tempfile.TemporaryDirectory() as directory:
             repo = Path(directory)

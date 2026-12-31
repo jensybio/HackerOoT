@@ -21,7 +21,10 @@ export class Preview {
     this.controls.enableDamping = true; this.controls.dampingFactor = .12;
     this.controls.addEventListener('start',()=>onOrbit?.());
     this.navigation = new Navigation(node,this.controls,onOrbit);
-    this.gridVisible = true; this.axesVisible = true; this.wire = false;
+    this.gridVisible = true; this.axesVisible = true; this.shadingMode = null; this.hasMaterials = false;
+    this.clayMaterial = new THREE.MeshStandardMaterial({color:0xb8c3c4,roughness:.82,metalness:0,side:THREE.DoubleSide});
+    this.wireMaterial = new THREE.MeshStandardMaterial({color:0xb8c3c4,wireframe:true,emissive:0x839d9e,side:THREE.DoubleSide});
+    this.sourceMaterials = new WeakMap();
     this.loader = new GLTFLoader();
     this.serial = 0; this.orthoSpan = 5; this.model = null;
     this.resizeObserver = new ResizeObserver(()=>this.resize()); this.resizeObserver.observe(node);
@@ -49,9 +52,21 @@ export class Preview {
   }
   disposeModel(model) {
     if(!model)return;
-    const materials=new Set(), geometries=new Set();
-    model.traverse(o=>{if(o.isMesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m);}});
-    geometries.forEach(g=>g.dispose());materials.forEach(m=>m?.dispose());
+    const materials=new Set(), geometries=new Set(), textures=new Set(), images=new Set();
+    model.traverse(o=>{
+      if(!o.isMesh)return;
+      geometries.add(o.geometry);
+      const source=this.sourceMaterials.get(o) ?? o.material;
+      for(const m of Array.isArray(source)?source:[source])materials.add(m);
+    });
+    geometries.forEach(g=>g.dispose());
+    for(const material of materials){
+      if(!material)continue;
+      for(const value of Object.values(material))if(value?.isTexture)textures.add(value);
+      material.dispose();
+    }
+    for(const texture of textures){images.add(texture.image);texture.dispose();}
+    for(const image of images)image?.close?.();
     model.traverse(o=>{if(o.isSkinnedMesh)o.skeleton?.dispose();});
   }
   async load(url) {
@@ -62,15 +77,25 @@ export class Preview {
     const box=new THREE.Box3().setFromObject(model,true);
     if(box.isEmpty()||![...box.min,...box.max].every(Number.isFinite)){this.disposeModel(model);throw Error('Asset has invalid bounds');}
     const previous=this.model;
-    const original=new Set();
-    model.traverse(o=>{if(o.isMesh){
-      for(const m of Array.isArray(o.material)?o.material:[o.material])original.add(m);
+    const materials=gltf.parser.json.materials ?? [];
+    if(materials.some(material=>material.pbrMetallicRoughness?.baseColorTexture)){
+      let decodedTexture=false;
+      model.traverse(o=>{
+        if(!o.isMesh)return;
+        const assigned=Array.isArray(o.material)?o.material:[o.material];
+        if(assigned.some(material=>material?.map?.image))decodedTexture=true;
+      });
+      if(!decodedTexture){this.disposeModel(model);throw Error('Embedded textures could not be decoded');}
+    }
+    this.hasMaterials=materials.length>0;
+    model.traverse(o=>{
+      if(!o.isMesh)return;
+      this.sourceMaterials.set(o,o.material);
       if(!o.geometry.getAttribute('normal'))o.geometry.computeVertexNormals();
-      o.material=new THREE.MeshStandardMaterial({color:0xb8c3c4,roughness:.82,metalness:0,wireframe:this.wire,emissive:this.wire?0x839d9e:0,side:THREE.DoubleSide});
-    }});
-    original.forEach(m=>m?.dispose());
+    });
     if(previous){this.scene.remove(previous);this.disposeModel(previous);}
     this.model=model;this.scene.add(model);this.box=box;
+    this.applyShading();
     this.center=box.getCenter(new THREE.Vector3());
     this.radius=Math.max(box.getSize(new THREE.Vector3()).length()/2, .001);
     for(const helper of [this.grid,this.axes])if(helper){this.scene.remove(helper);helper.geometry.dispose();for(const m of Array.isArray(helper.material)?helper.material:[helper.material])m.dispose();}
@@ -115,7 +140,24 @@ export class Preview {
     if(directions[name])this.frame(new THREE.Vector3(...directions[name]));
   }
   reset() {this.project(false);this.frame(new THREE.Vector3(1,.55,1.8));}
-  shading(wire) {this.wire=wire;this.model?.traverse(o=>{if(o.isMesh){o.material.wireframe=wire;o.material.emissive.setHex(wire?0x839d9e:0);}});}
+  get activeShading(){
+    if(!this.hasMaterials&&this.shadingMode==='textured')return 'solid';
+    return this.shadingMode ?? (this.hasMaterials?'textured':'solid');
+  }
+  shading(mode){this.shadingMode=mode;this.applyShading();}
+  applyShading(){
+    const mode=this.activeShading;
+    this.model?.traverse(o=>{
+      if(!o.isMesh)return;
+      if(mode==='textured'){
+        o.material=this.sourceMaterials.get(o);
+      }else{
+        const material=mode==='wire'?this.wireMaterial:this.clayMaterial;
+        const source=this.sourceMaterials.get(o);
+        o.material=Array.isArray(source)?source.map(()=>material):material;
+      }
+    });
+  }
   showGrid(value){this.gridVisible=value;if(this.grid)this.grid.visible=value;}
   showAxes(value){this.axesVisible=value;if(this.axes)this.axes.visible=value;}
 }
