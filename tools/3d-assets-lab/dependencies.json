@@ -1,0 +1,8 @@
+{
+  "python": "3.11",
+  "bpy": "4.5.4",
+  "fast64": {
+    "url": "https://github.com/Fast-64/fast64.git",
+    "commit": "7dc7771f0f5ee3f5c4045cc3102e2865b6e3b97a"
+  }
+}
