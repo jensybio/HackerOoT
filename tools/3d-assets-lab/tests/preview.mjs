@@ -350,3 +350,53 @@ console.log('Clip wrap, tabs and playback state passed');
   assert.equal(b.channels[0].index,0);
 }
 console.log('Clip cues, asymmetric gaze, override priority and wake seeking passed');
+{
+  const storage=new Map();
+  const element=()=>({value:'',children:[],classList:{toggle(){}},addEventListener(){},
+    append(...items){this.children.push(...items);},replaceChildren(...items){this.children=items;},
+    setAttribute(k,v){this[k]=v;},getAttribute(k){return this[k];}});
+  const ui={};
+  const getElementById=id=>ui[id]??=element();
+  const create=new Function('document','localStorage','fetch',source('workspace/library.js')+';return createLibrary;')(
+    {getElementById,createElement:element,createDocumentFragment:element},
+    {getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},async()=>({ok:true,json:async()=>({
+      models:[{key:'test/b',name:'Bea',kind:'Skeleton',category:'NPCs',package:'test'}],
+      objects:[],summary:{},warnings:[]
+    })}));
+  const init=async()=>{
+    create(()=>{},()=>assert.fail('Star opened model'));
+    await new Promise(resolve=>setImmediate(resolve));
+  };
+  await init();
+  const lines=()=>ui.models.children[0].children;
+  assert.equal(lines().length,2);
+  lines()[1].children[0].onclick();
+  await init();
+  ui.favoritesOnly.onclick();
+  assert.equal(lines().length,1);
+  assert.equal(lines()[0].children[0]['aria-label'],'Favorite Bea');
+  ui.modelSearch.value='Zoraban';
+  ui.modelSearch.oninput();
+  assert.equal(ui.modelCount.textContent,'0 models');
+  ui.modelSearch.value='';
+  ui.modelSearch.oninput();
+  lines()[0].children[0].onclick();
+  assert.equal(ui.modelCount.textContent,'0 models');
+  ui.favoritesOnly.onclick();
+  assert.equal(lines().length,2);
+}
+{
+  const app=read('workspace/app.js');
+  let handler, toggles=0;
+  new Function('document','preview','$',app.slice(app.lastIndexOf("document.addEventListener('keydown'"),
+    app.indexOf('function updatePose()')))({addEventListener:(_,fn)=>handler=fn},
+    {playback:{clips:[{}]}},()=>({click(){toggles++;}}));
+  for(const tag of ['button','select','input','textarea']){
+    const e={code:'Space',target:{closest:s=>s.includes(tag)},preventDefault(){this.defaultPrevented=true;}};
+    handler(e);
+    assert.equal(!!e.defaultPrevented,['button','select'].includes(tag));
+    handler({...e,defaultPrevented:false,repeat:true});
+  }
+  assert.equal(toggles,2);
+}
+console.log('Favorite persistence, filtering and global Space passed');

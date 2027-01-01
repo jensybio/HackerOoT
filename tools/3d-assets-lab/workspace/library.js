@@ -44,6 +44,18 @@ export function createLibrary(inspect, openModel) {
   let index, packages=new Map(), active=fallback, selected, resource, mode='models';
   let selectedButton, resourceButton, busy=false, displayed=null;
   const states=new Map(), marks=new Map();
+  const favoriteKey='hob.3dassetslab.favorites.v1';
+  const favorites=new Set();
+  const filter=$('favoritesOnly');
+  try{
+    const saved=JSON.parse(localStorage.getItem(favoriteKey));
+    if(Array.isArray(saved))for(const key of saved)if(typeof key==='string')favorites.add(key);
+  }catch{}
+  const favoritesOnly=()=>filter.getAttribute('aria-pressed')==='true';
+  filter.onclick=()=>{
+    filter.setAttribute('aria-pressed',String(!favoritesOnly()));
+    drawModels();
+  };
   const expanded=new Set(), groups=new Set();
   for(const id of ['modelSearch','objectSearch','category','modelType'])persist(id);
 
@@ -98,6 +110,7 @@ export function createLibrary(inspect, openModel) {
     const models=index?.models ?? [];
     const entries=models.some(m=>m.key===reference)?models:[fallback,...models];
     for(const model of entries){
+      if(favoritesOnly() && !favorites.has(model.key))continue;
       if(type==='Static preview'){
         if(model.kind!=='Display list' || !supported(model))continue;
       }else if(type!=='All' && type!==model.kind)continue;
@@ -123,11 +136,27 @@ export function createLibrary(inspect, openModel) {
       row.append(title,node('span','asset-type',model.category),mark);
       row.setAttribute('aria-pressed',String(model===active));
       if(model===active)selectedButton=row;
-      fragment.append(row);
+      const line=node('div','model-line');
+      const star=button('favorite','',()=>{
+        if(favorites.has(model.key))favorites.delete(model.key);
+        else favorites.add(model.key);
+        try{localStorage.setItem(favoriteKey,JSON.stringify([...favorites]));}catch{}
+        if(favoritesOnly())drawModels();else paintStar();
+      });
+      function paintStar(){
+        const on=favorites.has(model.key);
+        star.textContent=on?'★':'☆';
+        star.title=on?'Remove from favorites':'Add to favorites';
+        star.setAttribute('aria-label','Favorite '+model.name);
+        star.setAttribute('aria-pressed',String(on));
+      }
+      paintStar();
+      line.append(star,row);
+      fragment.append(line);
       count++;
     }
-    $('modelCount').textContent=count+' models';
-    if(!count)fragment.append(node('div','library-empty','No matching models'));
+    $('modelCount').textContent=count+(count===1?' model':' models');
+    if(!count)fragment.append(node('div','library-empty',favoritesOnly()?'No matching favorites · turn off ★ to see all matches':'No matching models'));
     list.replaceChildren(fragment);
     footer();
   }

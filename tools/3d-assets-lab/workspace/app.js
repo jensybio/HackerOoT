@@ -281,13 +281,13 @@ scrubber.onpointermove=e=>{if(scrubber.hasPointerCapture(e.pointerId))scrub(e);}
 document.addEventListener('keydown',e=>{
   if(e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing ||
      !preview?.playback?.clips.length || e.target.isContentEditable ||
-     e.target.closest('input,select,textarea,.splitter,.nav-handle'))return;
+     e.target.closest('input:not([type=checkbox]),textarea'))return;
   if(e.code==='Space'){
-    if(e.target.closest('button'))return;
     e.preventDefault();
     if(!e.repeat)$('play').click();
     return;
   }
+  if(e.target.closest('input,select,.splitter,.nav-handle'))return;
   const jump=e.shiftKey?5:1;
   const frame=preview.playback.frame;
   const target={ArrowLeft:frame-jump,ArrowRight:frame+jump,Home:0,End:Infinity}[e.key];

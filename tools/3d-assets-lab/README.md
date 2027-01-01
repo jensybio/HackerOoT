@@ -1,7 +1,36 @@
-# 3D Assets Lab 0.0.7.5.4 — Animation Associations & UI Polish
+# 3D Assets Lab 0.0.7.6 — Compatibility Scanner
 
 Experimental, source-first asset inspection for Hero of Blocks (HackerOoT).
 A local four-panel model viewer built on the verified 0.0.1 conversion pipeline.
+
+## Compatibility scanner
+
+Stop the viewer and run one scanner at a time from the repo root. It uses
+the viewer cache, local Blender worker and existing per-model timeouts.
+No ROM or game source edits. Each completed check updates
+`tools/3d-assets-lab/output/compatibility.json` atomically.
+
+```sh
+python3 tools/3d-assets-lab/scan.py --plan
+python3 tools/3d-assets-lab/scan.py --skeletal --limit 10
+python3 tools/3d-assets-lab/scan.py --category NPCs
+python3 tools/3d-assets-lab/scan.py --match Zelda
+python3 tools/3d-assets-lab/scan.py --static
+```
+
+Plan counts eligible and blocked models without running Blender. Static checks
+use only approved roots. Match searches names, packages and symbols. Use
+`--limit 185` for a larger batch. The default is ten new checks, including
+validated cache hits. Repeat to continue. Ctrl+C leaves unfinished checks
+pending. Unchanged failures are skipped unless you add `--retry`.
+Changed fingerprints requeue automatically. Rebuild in the viewer to force
+a new conversion of an existing preview, then scan again.
+
+The report groups failures by stage and includes GLB counts, timings, cache
+generation, warnings and errors. Selected covers the current filter. Total
+includes earlier runs with other filters. A warning means the GLB passed
+validation with caveats. Blocked means no supported job. Passed does not
+verify visual fidelity. Exit 1 indicates failures in the selection.
 
 ## Launch the workspace
 
@@ -32,6 +61,9 @@ JS modules, local inventory metadata, status and the current generated model.
 
 - **Models** opens first. Search by label, symbol, package or ID. All Types,
   Skeletal and Static combine with categories. Filters persist per browser origin.
+  Click ☆ to save a model locally in this browser. The ★ next to search
+  filters favorites alongside type, category and search. Toggle it off to
+  restore all matches. Marking a favorite never starts conversion.
   Select a candidate for metadata. Double-click, press Enter on the row or use
   **Open** to request a preview. The left accent marks the displayed model.
   **Rebuild** forces a fresh conversion of the selected model. A failed
@@ -183,8 +215,8 @@ Blender, run `python3 tools/3d-assets-lab/lab.py index` from the repo root.
   shows the start of the selected frame and total clip duration at 1×.
   Drag or click the ruler to pause and inspect a pose. Use Home/End or the
   outer buttons for the first/last frame. Left/Right steps one frame
-  (Shift steps five). Space toggles playback when the timeline or viewport
-  has focus. Form controls keep their native keyboard behavior. The speed
+  (Shift steps five). Space toggles playback across the workspace, including
+  buttons and dropdowns. Text entry keeps spaces. Use Enter to activate buttons. The speed
   selector changes playback from 0.25× to 2× without changing the pose keys.
   Play/Pause holds the current pose, Stop returns to frame 1, and Rest Pose
   toggles the bind pose. Loop defaults on and Autoplay defaults off. Both

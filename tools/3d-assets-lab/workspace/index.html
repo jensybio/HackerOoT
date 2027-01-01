@@ -11,7 +11,7 @@
 </head>
 <body>
   <header class="top">
-    <div class="brand"><svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/></svg><h1>3D Assets Lab</h1><span class="version">0.0.7.5.4</span></div>
+    <div class="brand"><svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/></svg><h1>3D Assets Lab</h1><span class="version">0.0.7.6</span></div>
     <div class="top-actions"><span class="engine"><i id="statusDot"></i><span id="engineState" role="status">Connecting…</span></span><button id="resetWorkspace">Reset Workspace</button></div>
   </header>
   <main id="workspace">
@@ -23,7 +23,10 @@
         </div><button class="maximize icon-button" data-panel="library" aria-pressed="false" aria-label="Maximize library"><svg viewBox="0 0 24 24"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg></button></div>
       <div id="libraryBody">
         <div class="filters">
-          <input type="search" id="modelSearch" aria-label="Search models" placeholder="Search models…">
+          <div class="model-search">
+            <input type="search" id="modelSearch" aria-label="Search models" placeholder="Search models…">
+            <button id="favoritesOnly" class="favorite" aria-label="Favorites only" title="Favorites only" aria-pressed="false">★</button>
+          </div>
           <select id="modelType" aria-label="Model type">
             <option value="All">All Types</option><option value="Skeleton">Skeletal</option><option value="Display list">Static</option><option value="Static preview">Static · previewable</option>
           </select>
