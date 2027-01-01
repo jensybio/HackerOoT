@@ -1,4 +1,4 @@
-# 3D Assets Lab 0.0.7.5.1.1 — Shared Asset Dependencies
+# 3D Assets Lab 0.0.7.5.1.2 — External File Resolution
 
 Experimental, source-first asset inspection for Hero of Blocks (HackerOoT).
 A local four-panel model viewer built on the verified 0.0.1 conversion pipeline.
@@ -49,8 +49,11 @@ JS modules, local inventory metadata, status and the current generated model.
   other candidates for metadata inspection. No composite items yet.
   Static previews disable hierarchy and playback. Press **F** to frame the
   model at either scale. Changing the importer invalidates old previews once.
-- Static previews resolve direct texture symbols and WIDTH/HEIGHT references
-  against unique definitions in the local object index, including gameplay_keep.
+- Static previews inspect C sources and package-local display list .inc.c
+  includes for texture names and WIDTH/HEIGHT references. Local definitions
+  take precedence. ExternalFile entries in object XML disambiguate shared
+  owners such as gameplay_keep. Missing numeric dimensions in texture loads
+  are reported before Fast64 mesh import.
   Inspector lists shared textures and Objects → Related only shows their owners.
   Fast64 receives the array and dimensions in memory. XML supplies missing
   dimensions when available. Cache checks include the indexed C, header,

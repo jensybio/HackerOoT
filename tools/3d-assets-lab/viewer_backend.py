@@ -36,7 +36,10 @@ def fingerprint(repo=REPO, root=ROOT, job=None):
                     folders.append(folder)
         if job.get("display_list"):
             h.update(hashlib.sha256((root / "extractor/shared_textures.py").read_bytes()).digest())
-            for file in sorted({f for tex in job.get("shared_textures", []) for f in tex["files"]}):
+            dependencies = {f for tex in job.get("shared_textures", []) for f in tex["files"]}
+            if job.get("object_xml"):
+                dependencies.add(job["object_xml"])
+            for file in sorted(dependencies):
                 h.update(file.encode() + b"\0" + hashlib.sha256(checked(repo, file).read_bytes()).digest())
         if job.get("bank_source"):
             table = repo / job["bank_source"]

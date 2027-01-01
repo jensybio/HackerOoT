@@ -14,6 +14,50 @@ def checked(repo, relative):
     return path
 
 
+def external_packages(repo, job):
+    path = f"assets/xml/objects/{job['package']}.xml"
+    xml = checked(repo, path)
+    if not xml.is_file():
+        return set()
+    job["object_xml"] = path
+    try:
+        root = ET.parse(xml)
+    except ET.ParseError:
+        return set()  # Package scanner already reports malformed descriptions.
+    return {match[1] for node in root.iter("ExternalFile")
+            if (match := re.fullmatch(r"assets/objects/(\w+)/?", node.get("OutPath", "")))}
+
+
+def display_commands(repo, job, sources):
+    """Read display-list includes for discovery only. Fast64 expands them during import."""
+    folder = checked(repo, job["source"])
+    pending = []
+    for relative in sources:
+        if Path(relative).parent == Path(job["source"]):
+            code = COMMENT.sub("", checked(repo, relative).read_text(encoding="utf-8"))
+            yield code
+            pending.extend(re.findall(r"\bGfx\s+\w+\s*\[[^\]]*\]\s*=\s*\{([^}]*)\}", code))
+    seen = set()
+    while pending:
+        for include in re.findall(r'#\s*include\s*"([^"]+\.inc\.c)"', pending.pop()):
+            path = Path(include)
+            if path.is_absolute() or ".." in path.parts:
+                continue
+            if include.startswith("assets/objects/"):
+                try:
+                    path = path.relative_to(Path("assets/objects") / job["package"])
+                except ValueError:
+                    continue
+            file = folder / path
+            if file in seen or not file.is_file():
+                continue
+            seen.add(file)
+            job.setdefault("display_includes", []).append(file.relative_to(repo).as_posix())
+            code = COMMENT.sub("", checked(repo, file).read_text(encoding="utf-8"))
+            yield code
+            pending.append(code)
+
+
 def attach_textures(jobs, index, repo):
     """Use exact identifiers, preferring local definitions. Never guess between owners."""
     if not repo:
@@ -30,18 +74,32 @@ def attach_textures(jobs, index, repo):
         if not job or not job.get("display_list"):
             continue
         pkg = packages[job["package"]]
+        external = external_packages(repo, job)
         names = set()
-        for relative in pkg["sources"]:
-            if Path(relative).parent != Path(job["source"]):
-                continue
-            code = COMMENT.sub("", checked(repo, relative).read_text(encoding="utf-8"))
-            for token in re.findall(r"\b[A-Za-z_]\w*\b", code):
-                names.add(re.sub(r"_(WIDTH|HEIGHT)$", "", token))
+        dimensions = set()
+        for code in display_commands(repo, job, pkg["sources"]):
+            names.update(re.findall(r"\b[A-Za-z_]\w*\b", code))
+            for call in re.findall(r"\bgsDPLoad(?:Multi|Texture)\w*\s*\(([^;]*?)\)\s*(?=,|}|$)", code):
+                dimensions.update(re.findall(r"\b\w+_(?:WIDTH|HEIGHT)\b", call))
+        # A macro may be the only reference to the shared texture.
+        names.update({m.rsplit("_", 1)[0] for m in names if m.endswith(("_WIDTH", "_HEIGHT"))})
+        if dimensions:
+            job["texture_macros"] = sorted(dimensions)
+        if external:
+            job["external_packages"] = sorted(external)
+            for owner in sorted(external.intersection(packages)):
+                if owner not in model["related"]:
+                    model["related"].append(owner)
 
         shared = []
         for symbol in sorted(names.intersection(owners)):
             candidates = owners[symbol]
-            if pkg["name"] in candidates or len(candidates) != 1:
+            if pkg["name"] in candidates:
+                continue
+            declared = external.intersection(candidates)
+            if declared:
+                candidates = {owner: candidates[owner] for owner in declared}
+            if len(candidates) != 1:
                 continue
             owner, item = next(iter(candidates.items()))
             files = [f for f in item["files"] if f.endswith((".c", ".h", ".xml"))]
@@ -57,6 +115,7 @@ def attach_textures(jobs, index, repo):
 
 def texture_data(repo, job, local):
     """Supply Fast64 only the texture arrays and dimensions it is missing."""
+    required = set(job.get("texture_macros", []))
     sources = {}
     additions = []
     for texture in job.get("shared_textures", []):
@@ -79,7 +138,7 @@ def texture_data(repo, job, local):
             additions.append(match.group())
         for axis in ("Width", "Height"):
             macro = name + "_" + axis.upper()
-            if not re.search(rf"\b{macro}\b", local):
+            if macro not in required and not re.search(rf"\b{macro}\b", local):
                 continue
             pattern = rf"(?m)^[ \t]*#\s*define\s+{macro}\s+"
             if re.search(pattern + r"[0-9]", local):
@@ -90,6 +149,14 @@ def texture_data(repo, job, local):
                 root = ET.parse(checked(repo, xml))
                 value = next((t.get(axis) for t in root.iter("Texture") if t.get("Name") == name), None)
             if not value or not re.fullmatch(r"0[xX][\da-fA-F]+|\d+", value):
-                raise ValueError(f"Missing shared texture dimension: {texture['package']}/{macro}")
+                raise ValueError(f"{job['display_list']}: missing shared texture dimension "
+                                 f"{texture['package']}/{macro}. Check extracted headers and XML, then rescan.")
             additions.append(f"#define {macro} {value}")
-    return "\n".join(additions + [local])
+    result = "\n".join(additions + [local])
+    missing = [m for m in sorted(required)
+               if not re.search(rf"#\s*define\s+{m}\s+(?:0[xX][\da-fA-F]+|\d+)\b", result)]
+    if missing:
+        owners = ", ".join(job.get("external_packages", [])) or "none declared"
+        raise ValueError(f"{job['display_list']}: unresolved texture dimensions: {', '.join(missing)}. "
+                         f"XML external packages: {owners}. Check extracted C, headers and XML, then rescan.")
+    return result

@@ -114,6 +114,53 @@ class StaticTest(unittest.TestCase):
             file.write_text(file.read_text()+"\n")
             self.assertNotEqual(before, keys())
 
+    def test_included_commands_and_xml_owner(self):
+        key = "object_gi_key/gGiSmallKeyDL"
+        folder = self.repo/self.jobs[key]["source"]
+        xml = self.repo/"assets/xml/objects/object_gi_key.xml"
+        xml.parent.mkdir(parents=True)
+        xml.write_text('<Root><ExternalFile OutPath="assets/objects/gameplay_keep"/></Root>')
+        local = 'Gfx gGiSmallKeyDL[] = {\n#include "assets/objects/object_gi_key/gGiSmallKeyDL.inc.c"\n};'
+        (folder/"body.c").write_text(local)
+        commands = folder/"gGiSmallKeyDL.inc.c"
+        commands.write_text("gsDPLoadTextureBlock(gEffUnknown9Tex, G_IM_FMT_I, G_IM_SIZ_8b, "
+                            "gEffUnknown9Tex_WIDTH, gEffUnknown9Tex_HEIGHT, 0, 0, 0, 0, 0, 0, 0)")
+        for owner in ("gameplay_keep", "unrelated"):
+            root = folder.parent/owner
+            root.mkdir()
+            (root/"shared.c").write_text(f'u64 gEffUnknown9Tex[] = {{\n#include "assets/objects/{owner}/gEffUnknown9Tex.i8.inc.c"\n}};')
+        (xml.parent/"gameplay_keep.xml").write_text(
+            '<Root><Texture Name="gEffUnknown9Tex" Format="i8" Width="32" Height="32"/></Root>')
+        job = targets(discover(self.repo), self.repo)[key]
+        data = texture_data(self.repo, job, local)
+        self.assertIn("#define gEffUnknown9Tex_WIDTH 32", data)
+        self.assertIn("#define gEffUnknown9Tex_HEIGHT 32", data)
+        self.assertIn("gameplay_keep/gEffUnknown9Tex.i8.inc.c", data)
+        self.assertNotIn("unrelated", data)
+        before = fingerprint(self.repo, job=job)
+        xml.write_text(xml.read_text()+"\n")
+        self.assertNotEqual(before, fingerprint(self.repo, job=job))
+        before = fingerprint(self.repo, job=job)
+        commands.write_text(commands.read_text()+"\n")
+        self.assertNotEqual(before, fingerprint(self.repo, job=job))
+
+    def test_missing_external_dimensions_reported_before_import(self):
+        key = "object_gi_key/gGiSmallKeyDL"
+        folder = self.repo/self.jobs[key]["source"]
+        xml = self.repo/"assets/xml/objects/object_gi_key.xml"
+        xml.parent.mkdir(parents=True)
+        xml.write_text('<Root><ExternalFile OutPath="assets/objects/gameplay_keep"/></Root>')
+        local = 'Gfx gGiSmallKeyDL[] = {\n#include "key.inc.c"\n};'
+        (folder/"body.c").write_text(local)
+        (folder/"key.inc.c").write_text('#include "nested.inc.c"')
+        (folder/"nested.inc.c").write_text(
+            '#include "key.inc.c"\ngsDPLoadTextureBlock(gEffUnknown9Tex, G_IM_FMT_I, G_IM_SIZ_8b, '
+            'gEffUnknown9Tex_WIDTH, gEffUnknown9Tex_HEIGHT, 0),')
+        job = targets(discover(self.repo), self.repo)[key]
+        self.assertEqual(len(job["display_includes"]), 2)
+        with self.assertRaisesRegex(ValueError, "gGiSmallKeyDL.*gEffUnknown9Tex_WIDTH.*gameplay_keep"):
+            texture_data(self.repo, job, local)
+
     def test_local_and_ambiguous_names(self):
         plaque = self.repo/self.job["source"]/"body.c"
         plaque.write_text("Gfx Plaque[] = { SharedTex, LocalTex, /* UnusedTex */ }; u64 LocalTex[] = {};")
