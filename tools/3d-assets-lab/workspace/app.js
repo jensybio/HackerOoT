@@ -54,6 +54,9 @@ for(const [id,method] of [['grid','showGrid'],['axes','showAxes']])$(id).onclick
 function rows(asset,current) {
   const values=[['Type',asset.type],['Source',asset.source],
     asset.display_list?['Display list',asset.display_list]:['Skeleton',asset.skeleton]];
+  for(const texture of asset.shared_textures??[]){
+    values.push(['Shared texture',texture.package+' / '+texture.symbol]);
+  }
   if(current){
     const s=current.source_metrics,g=current.glb_metrics,t=current.timings;
     const anim=current.animation;

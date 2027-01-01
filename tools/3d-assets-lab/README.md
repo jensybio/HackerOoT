@@ -1,4 +1,4 @@
-# 3D Assets Lab 0.0.7.5.1 — Static Model Viewer
+# 3D Assets Lab 0.0.7.5.1.1 — Shared Asset Dependencies
 
 Experimental, source-first asset inspection for Hero of Blocks (HackerOoT).
 A local four-panel model viewer built on the verified 0.0.1 conversion pipeline.
@@ -49,6 +49,14 @@ JS modules, local inventory metadata, status and the current generated model.
   other candidates for metadata inspection. No composite items yet.
   Static previews disable hierarchy and playback. Press **F** to frame the
   model at either scale. Changing the importer invalidates old previews once.
+- Static previews resolve direct texture symbols and WIDTH/HEIGHT references
+  against unique definitions in the local object index, including gameplay_keep.
+  Inspector lists shared textures and Objects → Related only shows their owners.
+  Fast64 receives the array and dimensions in memory. XML supplies missing
+  dimensions when available. Cache checks include the indexed C, header,
+  XML and matching PNG files. Rescan after adding or renaming references.
+  Ambiguous names, indirect macro aliases and arbitrary C expressions are
+  outside this resolver's scope.
 - Opening a standard skeleton checks all local standard C animations in
   its package against the limb count, data bounds and action range. Valid
   clips share one GLB. Switch immediately in the Animation dropdown. Failed
@@ -160,7 +168,7 @@ One conversion runs at a time. Open checks the fingerprint before reuse.
 Rescan refreshes library status. Fingerprinting includes the object's C/H/PNG/
 INC files, actor overlay files, pinned dependencies and conversion code.
 Uncommitted edits to these inputs invalidate the cache; external includes
-outside those directories are not covered yet. Rebuild always regenerates.
+outside those directories are covered only for indexed shared textures. Rebuild always regenerates.
 The previous successful preview is retained on build errors. A confirmed
 worker SIGSEGV after all conversion gates and the final report have completed may
 be published only if the final GLB independently matches the recorded geometry

@@ -11,6 +11,7 @@ from pathlib import Path
 
 from lab import ROOT, REPO, OUTPUT, python_path
 from extractor.source import DEFAULT_ASSET
+from extractor.shared_textures import checked
 from extractor.animation_banks import attach_banks
 from extractor.targets import DEFAULT_KEY, targets
 from probe_worker import inspect_glb
@@ -33,6 +34,10 @@ def fingerprint(repo=REPO, root=ROOT, job=None):
                 folder = base + package
                 if folder not in folders and (repo / folder).is_dir():
                     folders.append(folder)
+        if job.get("display_list"):
+            h.update(hashlib.sha256((root / "extractor/shared_textures.py").read_bytes()).digest())
+            for file in sorted({f for tex in job.get("shared_textures", []) for f in tex["files"]}):
+                h.update(file.encode() + b"\0" + hashlib.sha256(checked(repo, file).read_bytes()).digest())
         if job.get("bank_source"):
             table = repo / job["bank_source"]
             if table.is_file() and table.resolve().is_relative_to(repo.resolve()):

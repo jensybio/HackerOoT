@@ -3,6 +3,7 @@ from pathlib import Path
 import re
 
 from .library import VERSION
+from .shared_textures import attach_textures
 
 DEFAULT_KEY = "object_zoraban_girl/gZorabanGirlSkel"
 STANDARD = {"Normal / Standard", "Flex / Standard", "SkeletonHeader", "FlexSkeletonHeader"}
@@ -121,5 +122,6 @@ def targets(index, repo=None):
             job["clips"] = candidates(pkg, symbol, key, initial)
             jobs[key] = job
             model["previewable"] = True
+    attach_textures(jobs, index, repo)
     index["models"].sort(key=lambda m: (m["key"] != DEFAULT_KEY, m["name"].casefold()))
     return jobs

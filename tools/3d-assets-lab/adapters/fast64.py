@@ -6,6 +6,8 @@ from contextlib import contextmanager
 import sys
 from pathlib import Path
 
+from extractor.shared_textures import texture_data
+
 
 # Actor_Init in z_actor.c sets 0.01 before the actor-specific initializer.
 # Fast64 divides by the reciprocal factor (in addition to Blender units).
@@ -243,6 +245,7 @@ def import_display_list(bpy, repo, addon_name, job):
     context.ignore_tlut = "{\n#include" in data
     roots = [str(repo), str(repo / oot.get_extracted_path())]
     data = dl.ootGetIncludedAssetData(roots, paths, data) + data
+    data = texture_data(repo, job, data)
     factor = 1.0 / job["scale"]
     obj = dl.importMeshC(data, symbol, dl.getOOTScale(factor), settings.removeDoubles,
                          settings.importNormals, settings.drawLayer, context)

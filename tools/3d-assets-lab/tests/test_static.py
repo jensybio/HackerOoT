@@ -7,6 +7,8 @@ from unittest.mock import Mock, patch
 from adapters.fast64 import import_display_list
 from extractor.library import discover
 from extractor.targets import targets
+from extractor.shared_textures import texture_data
+from viewer_backend import fingerprint
 from probe_worker import inspect_glb
 from test_viewer import synthetic_glb
 from viewer_backend import completed_build, REQUIRED_STAGES
@@ -61,6 +63,67 @@ class StaticTest(unittest.TestCase):
                 self.assertTrue(args[-1].ignore_tlut)
                 self.assertEqual(dl.getImportData.call_args.args[0],
                                  [str(self.repo/job["source"]/f) for f in ("body.c", "body.h")])
+
+    def test_shared_item_textures_and_cache(self):
+        base = self.repo / "extracted/ntsc-1.0/assets/objects"
+        keep = base / "gameplay_keep"
+        keep.mkdir()
+        header = keep / "gameplay_keep.h"
+        header.write_text("#define gEffUnknown10Tex_WIDTH 32\n#define gEffUnknown10Tex_HEIGHT (32)\n")
+        xml = self.repo / "assets/xml/objects/gameplay_keep.xml"
+        xml.parent.mkdir(parents=True)
+        xml.write_text('<Root><Texture Name="gEffUnknown9Tex" Format="i8" Width="32" Height="32"/></Root>')
+        arrays = []
+        for n in (9, 10):
+            name = f"gEffUnknown{n}Tex"
+            (keep/f"{name}.i8.png").write_bytes(b"fixture")
+            arrays.append(f'u64 {name}[] = {{\n#include "assets/objects/gameplay_keep/{name}.i8.inc.c"\n}};')
+        source = keep / "gameplay_keep.c"
+        source.write_text("\n".join(arrays))
+        for job in self.jobs.values():
+            if job["package"].startswith("object_gi_"):
+                name = "gEffUnknown9Tex" if job["package"] == "object_gi_key" else "gEffUnknown10Tex"
+                (self.repo/job["source"]/"body.c").write_text(
+                    f'Gfx {job["display_list"]}[] = {{ gsDPLoadTextureBlock({name}, G_IM_FMT_I, '
+                    f'G_IM_SIZ_8b, {name}_WIDTH, {name}_HEIGHT, 0, 0, 0, 0, 0, 0, 0) }};')
+        index = discover(self.repo)
+        jobs = targets(index, self.repo)
+        def keys():
+            return {k: fingerprint(self.repo, job=v) for k,v in jobs.items()}
+        for key, job in jobs.items():
+            if not job["package"].startswith("object_gi_"):
+                self.assertNotIn("shared_textures", job)
+                continue
+            model = next(m for m in index["models"] if m["key"] == key)
+            self.assertIn("gameplay_keep", model["related"])
+            name = "gEffUnknown9Tex" if job["package"] == "object_gi_key" else "gEffUnknown10Tex"
+            local = (self.repo/job["source"]/"body.c").read_text()
+            data = texture_data(self.repo, job, local)
+            self.assertIn(f"#define {name}_WIDTH 32", data)
+            self.assertIn(f"#define {name}_HEIGHT 32", data)
+            self.assertIn(f"{name}.i8.inc.c", data)
+            self.assertEqual(data.count("#include"), 1)
+            self.assertEqual(texture_data(self.repo, job, data), data)
+        before = keys()
+        (keep/"gEffUnknown10Tex.i8.png").write_bytes(b"changed")
+        after = keys()
+        self.assertEqual({k for k in before if before[k] != after[k]},
+                         {"object_gi_shield_1/gGiDekuShieldDL", "object_gi_sword_1/gGiKokiriSwordDL"})
+        for file in (header, source, xml):
+            before = keys()
+            file.write_text(file.read_text()+"\n")
+            self.assertNotEqual(before, keys())
+
+    def test_local_and_ambiguous_names(self):
+        plaque = self.repo/self.job["source"]/"body.c"
+        plaque.write_text("Gfx Plaque[] = { SharedTex, LocalTex, /* UnusedTex */ }; u64 LocalTex[] = {};")
+        for package in ("object_a", "object_b"):
+            folder = plaque.parent.parent/package
+            folder.mkdir()
+            (folder/"body.c").write_text("u64 SharedTex[] = {};")
+        (folder/"more.c").write_text("u64 LocalTex[] = {}; u64 UnusedTex[] = {};")
+        jobs = targets(discover(self.repo), self.repo)
+        self.assertNotIn("shared_textures", jobs[self.job["id"]])
 
     def test_static_glb_validation(self):
         path = self.repo/"asset.glb"
