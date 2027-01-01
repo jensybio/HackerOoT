@@ -205,7 +205,6 @@ class ViewerTest(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get("HOB_TEST_BROWSER")=="1","opt-in local browser integration")
     def test_browser(self):
-        from playwright.sync_api import sync_playwright, expect
         def warned_builder(folder):
             axis = tile_axis(SimpleNamespace(mask=1, clamp=True, mirror=True,
                                              low=0, high=3, shift=0), 2, 1)
@@ -217,6 +216,18 @@ class ViewerTest(unittest.TestCase):
         self.ready()
         vendor=install_three()
         server=Server(("127.0.0.1",0),vendor,self.cache)
+        from extractor.library import discover
+        package = self.path / "assets/objects/object_plaque"
+        package.mkdir(parents=True)
+        (package/"object_plaque.c").write_text("Gfx Plaque[] = {}; Gfx Helper[] = {};")
+        server.models.repo = self.path
+        server.models.register(discover(self.path))
+        server.models.get("object_plaque/Plaque").builder = builder
+        with patch("launch.REPO", self.path):
+            self.run_browser(server)
+
+    def run_browser(self, server):
+        from playwright.sync_api import sync_playwright, expect
         t=threading.Thread(target=server.serve_forever,daemon=True);t.start()
         origin=f"http://127.0.0.1:{server.server_port}"
         try:
@@ -264,6 +275,21 @@ class ViewerTest(unittest.TestCase):
                 self.assertEqual(pixels, (red + green*2 + red*3 + blue + white*2 + blue*3)*2)
                 expect(page.locator("#libraryTab")).to_have_attribute("aria-pressed","true")
                 expect(page.locator("#referenceCache")).to_contain_text("●")
+                page.locator("#skeletonMode").select_option("only")
+                page.locator("#modelType").select_option("Static preview")
+                expect(page.locator("#models .asset-row")).to_have_count(1)
+                page.locator("#models .asset-row").dblclick()
+                expect(page.locator("#monitorName")).to_have_text("Plaque",timeout=10000)
+                expect(page.locator("#metadata")).to_contain_text("Display list")
+                expect(page.locator("#noAnimation")).to_contain_text("Static model")
+                expect(page.locator("#transport")).to_be_hidden()
+                expect(page.locator("#hierarchyTab")).to_be_disabled()
+                expect(page.locator("#skeletonMode")).to_have_value("off")
+                page.locator("#modelType").select_option("Skeleton")
+                page.locator("#asset").dblclick()
+                expect(page.locator("#monitorName")).to_have_text("Zoraban Girl",timeout=10000)
+                expect(page.locator("#transport")).to_be_visible()
+                expect(page.locator("#hierarchyTab")).to_be_enabled()
                 page.locator("#modelType").select_option("Display list")
                 expect(page.locator("#asset")).to_have_count(0)
                 page.locator("#modelType").select_option("Skeleton")

@@ -229,6 +229,28 @@ def import_reference_idle(bpy, repo, addon_name, objects):
             "fps": scene.render.fps, "playback_fps": 20}
 
 
+def import_display_list(bpy, repo, addon_name, job):
+    """Use Fast64's OOT_ImportDL parser with an indexed source and explicit scale."""
+    dl = importlib.import_module(f"{addon_name}.fast64_internal.z64.f3d.operators")
+    scene = bpy.context.scene
+    oot = scene.fast64.oot
+    settings = oot.DLImportSettings
+    folder = repo / job["source"]
+    symbol = job["display_list"]
+    paths = [str(p) for p in sorted(folder.glob("*.[ch]")) if not p.name.endswith(".inc.c")]
+    data = dl.getImportData(paths)
+    context = dl.OOTF3DContext(dl.get_F3D_GBI(), [symbol], str(repo), context="dl")
+    context.ignore_tlut = "{\n#include" in data
+    roots = [str(repo), str(repo / oot.get_extracted_path())]
+    data = dl.ootGetIncludedAssetData(roots, paths, data) + data
+    factor = 1.0 / job["scale"]
+    obj = dl.importMeshC(data, symbol, dl.getOOTScale(factor), settings.removeDoubles,
+                         settings.importNormals, settings.drawLayer, context)
+    obj.ootActorScale = factor
+    return {"overlay": job["overlay"], "actor_scale": job["scale"], "import_factor": factor,
+            "source": "Actor preset" if job["overlay"] else "Get Item preset · Player_DrawGetItemImpl"}
+
+
 def import_skeleton(bpy, repo, addon_name, job):
     """Use Fast64's normal decomp path resolution, including extracted assets."""
     from types import SimpleNamespace

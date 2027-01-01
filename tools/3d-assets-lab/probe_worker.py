@@ -228,7 +228,7 @@ def main():
         OUTPUT = args.output_dir.resolve()
         REPORT = OUTPUT / "probe.json"
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    report = {"version": "0.0.7.3.2", "export_mode": "preview-materials", "stages": {}, "asset_import": "not tested"}
+    report = {"version": "0.0.7.5.1", "export_mode": "preview-materials", "stages": {}, "asset_import": "not tested"}
     for stale in ("smoke.glb", "asset.glb", "smoke.partial.glb", "asset.partial.glb"):
         (OUTPUT / stale).unlink(missing_ok=True)
     save_report(report)
@@ -286,13 +286,16 @@ def main():
         save_report(report)
         return 0
 
+    static = bool(job and job.get("display_list"))
     imported_objects = []
 
     def import_asset():
         before = {obj.name for obj in bpy.context.scene.objects}
         default_eye = None
         scale_info = None
-        if args.profile:
+        if static:
+            scale_info = fast64.import_display_list(bpy, REPO, addon_name, job)
+        elif args.profile:
             fast64.import_with_profile(bpy, json.loads(args.profile.read_text()))
         else:
             overlay = job["overlay"] if job else fast64.REFERENCE_OVERLAY
@@ -309,12 +312,15 @@ def main():
         metrics["excluded_meshes_and_armatures"] = sorted({
             obj.name for obj in bpy.data.objects if obj.type in {"MESH", "ARMATURE"}
             and obj.name not in included})
-        if job and (metrics["armatures"] != 1 or not metrics["bones"] or not metrics["triangles"]):
+        if static:
+            if metrics["armatures"] or not metrics["triangles"] or metrics["meshes"] != 1:
+                raise ValueError("Expected one static mesh with geometry")
+        elif job and (metrics["armatures"] != 1 or not metrics["bones"] or not metrics["triangles"]):
             raise ValueError("Expected one nonempty rig with geometry")
         if not job and args.profile is None and (metrics["triangles"] != 500 or metrics["bones"] != 23):
             raise ValueError(f"Reference geometry/rig mismatch: {metrics}")
         if scale_info is not None:
-            metrics["scale"] = fast64.scale_metrics(imported_objects, scale_info)
+            metrics["scale"] = scale_info if static else fast64.scale_metrics(imported_objects, scale_info)
         return metrics
 
     report["asset_import"] = "in progress"
@@ -325,7 +331,9 @@ def main():
               f"{metrics['bones']} bones, {len(metrics['materials'])} materials", flush=True)
         report["asset_import"] = "imported; export in progress"
         ok = record(report, "preview_materials", lambda: preview_materials.translate(bpy, imported_objects, addon_name))
-        if ok and not args.profile:
+        if ok and static:
+            ok = record(report, "idle_animation", lambda: None)
+        elif ok and not args.profile:
             ok = record(report, "idle_animation", lambda: fast64.import_clips(
                 bpy, REPO, addon_name, imported_objects, job) if job else fast64.import_reference_idle(
                 bpy, REPO, addon_name, imported_objects))

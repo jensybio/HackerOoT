@@ -99,8 +99,14 @@ def completed_build(folder, exit_code, report, worker_exit, job=None):
         fail("Worker returned the wrong model")
     if not job and (source.get("triangles") != 500 or source.get("bones") != 23):
         fail("Reference geometry/rig mismatch")
-    if (not source["bones"] or not source["triangles"] or actual["triangles"] != source["triangles"]
-            or not actual["skins"] or not actual["skinned_primitives"] or not actual["skinned_nodes"]):
+    if not source["triangles"] or actual["triangles"] != source["triangles"]:
+        fail("Geometry or skin check failed")
+    if job and job.get("display_list"):
+        if (source["armatures"] or source["bones"] or source["meshes"] != 1 or actual["skins"]
+                or actual["skinned_primitives"] or actual["skinned_nodes"] or actual["animations"]
+                or stages["idle_animation"]["result"] is not None):
+            fail("Unexpected rig or animation in static preview")
+    elif not (source["bones"] and actual["skins"] and actual["skinned_primitives"] and actual["skinned_nodes"]):
         fail("Geometry or skin check failed")
     notices = [warning] if warning else []
     if job:
@@ -253,7 +259,7 @@ class BuildCache:
 
 
 class ModelCaches:
-    """One cache per indexed skeleton. Only one disposable bpy worker at a time."""
+    """One cache per indexed model. Only one disposable bpy worker at a time."""
     def __init__(self, reference, repo=REPO):
         self.repo = repo
         self.lock = threading.RLock()

@@ -1,4 +1,4 @@
-# 3D Assets Lab 0.0.7.4 — External animation packages
+# 3D Assets Lab 0.0.7.5.1 — Static Model Viewer
 
 Experimental, source-first asset inspection for Hero of Blocks (HackerOoT).
 A local four-panel model viewer built on the verified 0.0.1 conversion pipeline.
@@ -38,9 +38,17 @@ JS modules, local inventory metadata, status and the current generated model.
   conversion leaves the monitor, hierarchy and playback on the last good model.
 - Generic imports target NTSC 1.0 Normal and Flex skeletons with Standard
   limbs and local C definitions. Eligibility is not a successful import.
-  Static display lists, Curve, Skin and LOD remain browsable metadata.
+  Curve, Skin and LOD remain browsable metadata.
   Known actor overlays help Fast64 find scales and texture arrays. Other
   skeletons use the default scale and may have missing dynamic textures.
+- **Static · previewable** filters to five complete display lists with local C
+  definitions. Plaque and Ice Cavern Block use actor scale presets (0.1).
+  Deku Shield, Kokiri Sword and Small Key use the Get Item presentation scale
+  (0.2). These are fixed presets. The Ice Cavern Block is the original pushable
+  block, distinct from the generated Zoraban red ice. **Static** includes all
+  other candidates for metadata inspection. No composite items yet.
+  Static previews disable hierarchy and playback. Press **F** to frame the
+  model at either scale. Changing the importer invalidates old previews once.
 - Opening a standard skeleton checks all local standard C animations in
   its package against the limb count, data bounds and action range. Valid
   clips share one GLB. Switch immediately in the Animation dropdown. Failed
@@ -61,7 +69,7 @@ JS modules, local inventory metadata, status and the current generated model.
   Inspector reports a warning. A missing bank does not block the other.
   Use Objects → Rescan after changing symbols or the order of the tables,
   then reopen the model. Both banks and the actor table file participate
-  in cache validation. Other models can reuse 0.0.7.3.2 previews.
+  in cache validation.
 - **Objects** highlights packages related to the selected model. Use **Related
   only** to isolate them, or search for an ID, package or resource symbol.
   Expand a package and a resource group to inspect individual declarations.
@@ -147,7 +155,7 @@ Blender, run `python3 tools/3d-assets-lab/lab.py index` from the repo root.
 ### Cache and rebuild
 
 The cache is under `output/viewer-cache/`, with a separate worker output
-folder per generation. Other skeletons use models/<hash of package/symbol>/.
+folder per generation. Other models use models/<hash of package/symbol>/.
 One conversion runs at a time. Open checks the fingerprint before reuse.
 Rescan refreshes library status. Fingerprinting includes the object's C/H/PNG/
 INC files, actor overlay files, pinned dependencies and conversion code.

@@ -52,7 +52,8 @@ $('frame').onclick=()=>preview?.frame();
 $('resetCam').onclick=()=>{preview?.reset();pressed('persp',true);pressed('ortho',false);$('view').value='free';};
 for(const [id,method] of [['grid','showGrid'],['axes','showAxes']])$(id).onclick=()=>{const v=$(id).getAttribute('aria-pressed')!=='true';pressed(id,v);preview?.[method](v);};
 function rows(asset,current) {
-  const values=[['Type',asset.type],['Source',asset.source],['Skeleton',asset.skeleton]];
+  const values=[['Type',asset.type],['Source',asset.source],
+    asset.display_list?['Display list',asset.display_list]:['Skeleton',asset.skeleton]];
   if(current){
     const s=current.source_metrics,g=current.glb_metrics,t=current.timings;
     const anim=current.animation;
@@ -68,13 +69,15 @@ function rows(asset,current) {
     if(s.scale){
       const scale=s.scale;
       values.push(['Actor overlay',scale.overlay || '—'],
-        ['Actor scale',Number(scale.actor_scale.toPrecision(6))],
+        [asset.display_list?'Model scale':'Actor scale',Number(scale.actor_scale.toPrecision(6))],
         ['Scale source',scale.source],['Import factor',Number(scale.import_factor.toPrecision(6))]);
     }
-    values.push(['Triangles',s.triangles],['Vertices (source mesh)',s.vertices],['Bones',s.bones],
-      ['Materials (source)',s.materials.length],['GLB vertices',g.vertices],['GLB skins',g.skins],['GLB joints',g.joints_per_skin.join(', ')],
+    values.push(['Triangles',s.triangles],['Vertices (source mesh)',s.vertices],...(asset.display_list?[]:[['Bones',s.bones]]),
+      ['Materials (source)',s.materials.length],['GLB vertices',g.vertices],
+      ...(asset.display_list?[]:[['GLB skins',g.skins],['GLB joints',g.joints_per_skin.join(', ')]]),
       ['Preview materials',g.materials??0],['Embedded images',g.images??0],
-      ['Animations',g.animations],['Animation import',t.idle_animation==null?'—':t.idle_animation.toFixed(3)+' s'],
+      ...(asset.display_list?[]:[['Animations',g.animations],
+        ['Animation import',t.idle_animation==null?'—':t.idle_animation.toFixed(3)+' s']]),
       ['GLB size', (g.bytes/1024).toFixed(1)+' KiB'],['Import time',t.profile_import.toFixed(3)+' s'],['Export time',t.asset_glb.toFixed(3)+' s']);
     const materialInfo=current.preview_materials;
     if(materialInfo){
@@ -307,7 +310,7 @@ function bindTransport(metadata){
   const available=playback.clips.length>0;
   $('transport').hidden=!available;
   $('noAnimation').hidden=available;
-  $('noAnimation').textContent='Rest pose · No compatible clip loaded';
+  $('noAnimation').textContent=displayed.asset.display_list?'Static model · No animation':'Rest pose · No compatible clip loaded';
   const options=playback.clips.map((clip,i)=>{
     const source=metadata?.clips?.[i], bank=source?.bank;
     const name=bank?.label || source?.symbol || (i===0 && metadata?.name) || clip.name || 'Clip '+(i+1);

@@ -15,6 +15,17 @@ OVERLAYS = {
 }
 
 
+# One root display list per complete model. Get Item scale is the
+# presentation transform in Player_DrawGetItemImpl, not an actor scale.
+STATIC_MODELS = {
+    "object_plaque/Plaque": ("Plaque", "ovl_En_Plaque", 0.1),
+    "object_ice_objects/object_ice_objects_DL_000190": ("Ice Cavern Block", "ovl_Bg_Ice_Objects", 0.1),
+    "object_gi_shield_1/gGiDekuShieldDL": ("Deku Shield", None, 0.2),
+    "object_gi_sword_1/gGiKokiriSwordDL": ("Kokiri Sword", None, 0.2),
+    "object_gi_key/gGiSmallKeyDL": ("Small Key", None, 0.2),
+}
+
+
 def definition(item, package):
     roots = [Path(base) / "assets/objects" / package for base in (".", f"extracted/{VERSION}")]
     for path in item["files"]:
@@ -81,7 +92,22 @@ def targets(index, repo=None):
         key, name, symbol = model["key"], model["package"], model["symbol"]
         pkg = packages[name]
         if model["kind"] != "Skeleton":
-            model["blocked"] = "Static display list · metadata only"
+            spec = STATIC_MODELS.get(key)
+            if not spec or key != f"{name}/{symbol}" or model["kind"] != "Display list":
+                model["blocked"] = "Static display list · metadata only"
+                continue
+            title, overlay, scale = spec
+            model["name"] = title
+            item = next((r for r in pkg["resources"] if r["group"] == "Display lists"
+                         and r["name"] == symbol and r["defined"]), None)
+            source = definition(item, name) if item else None
+            if not source:
+                model["blocked"] = "Missing local display list definition"
+                continue
+            jobs[key] = dict(id=key, name=title, type="Static model", package=name,
+                             display_list=symbol, source=Path(source).parent.as_posix(),
+                             overlay=overlay, scale=scale, clips=[])
+            model["previewable"] = True
             continue
         skeleton = next(i for i in pkg["resources"] if i["group"] == "Skeletons" and i["name"] == symbol)
         source = definition(skeleton, name)
@@ -95,4 +121,5 @@ def targets(index, repo=None):
             job["clips"] = candidates(pkg, symbol, key, initial)
             jobs[key] = job
             model["previewable"] = True
+    index["models"].sort(key=lambda m: (m["key"] != DEFAULT_KEY, m["name"].casefold()))
     return jobs

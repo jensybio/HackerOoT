@@ -107,5 +107,21 @@ for(const ortho of [false,true]){
     assert.equal(p.grid,grid);
   }
   assert.notDeepEqual(snapshot(),before);
+  const SkeletonView=new Function('THREE','const {Vector3,MathUtils}=THREE;'+source('workspace/skeleton.js')+
+    ';return SkeletonView;')(THREE);
+  p.rig=Object.assign(Object.create(SkeletonView.prototype),{canvas:{},mode:'only'});
+  const camera=snapshot();
+  p.loader.loadAsync=async()=>({...sceneFor(3),animations:[]});
+  await p.load('static',null,{loop:true,autoplay:true});
+  assert.equal(p.model.visible,true);
+  assert.equal(p.rig.mode,'off');
+  assert.equal(p.rig.joints.length,0);
+  assert.equal(p.playback.count,0);
+  assert.equal(p.playback.playing,false);
+  assert.deepEqual(snapshot(),camera);
+  p.loader.loadAsync=async size=>sceneFor(size);
+  await load(1);
+  assert.equal(p.playback.count,31);
+  assert.deepEqual(snapshot(),camera);
 }
 console.log('Grid, scale, rig alignment, shared camera and animation checks passed');

@@ -94,10 +94,13 @@ export function createLibrary(inspect, openModel) {
     const list=$('models'), fragment=document.createDocumentFragment();
     marks.clear();
     let count=0;
+    const type=$('modelType').value;
     const models=index?.models ?? [];
     const entries=models.some(m=>m.key===reference)?models:[fallback,...models];
     for(const model of entries){
-      if($('modelType').value!=='All' && $('modelType').value!==model.kind)continue;
+      if(type==='Static preview'){
+        if(model.kind!=='Display list' || !supported(model))continue;
+      }else if(type!=='All' && type!==model.kind)continue;
       if(category!=='All' && model.category!==category)continue;
       if(!matches(query,model.name,model.symbol,model.package,packages.get(model.package)?.id))continue;
       const isRef=model.key===reference;
