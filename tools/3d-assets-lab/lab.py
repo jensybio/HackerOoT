@@ -100,6 +100,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("setup")
+    sub.add_parser("index", help="Print the read-only library report as JSON")
     inv = sub.add_parser("inventory")
     inv.add_argument("--asset", default=DEFAULT_ASSET)
     p = sub.add_parser("probe")
@@ -111,6 +112,9 @@ def main():
     args = parser.parse_args()
     if args.command == "setup":
         setup()
+    elif args.command == "index":
+        from extractor.library import discover
+        print(json.dumps(discover(REPO), indent=2))
     elif args.command == "inventory":
         print(json.dumps(asset_inventory(REPO, args.asset), indent=2))
     else:

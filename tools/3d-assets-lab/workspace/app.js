@@ -1,3 +1,4 @@
+import {createLibrary} from './library.js';
 import {jointDetails} from './skeleton.js';
 import {Preview} from './preview.js';
 const $=id=>document.getElementById(id);
@@ -65,21 +66,29 @@ function writeRows(values){
 const treeRows=new Map();
 let hierarchyActive=false;
 
-function showHierarchy(active) {
-  hierarchyActive=active;
-  $('libraryBody').hidden=active;
-  $('hierarchyBody').hidden=!active;
-  pressed('libraryTab',!active);
-  pressed('hierarchyTab',active);
+let tab='models';
+const library=createLibrary(inspectSelection,openReference);
+
+function navigate(next){
+  tab=next;
+  hierarchyActive=tab==='hierarchy';
+  for(const [name,id] of [['models','library'],['objects','objects'],['hierarchy','hierarchy']]){
+    $(id+'Body').hidden=tab!==name;
+    pressed(id+'Tab',tab===name);
+  }
   inspectSelection();
 }
 
 function inspectSelection() {
+  library.show(tab);
   const joint=hierarchyActive && preview?.rig.selected;
+  const details=hierarchyActive?null:library.details();
   $('clearJoint').hidden=!joint;
-  $('inspectedName').textContent=joint?joint.name:'Zoraban Girl';
+  $('inspectedName').textContent=joint?joint.name:details?.title||'Zoraban Girl';
   if(joint)writeRows(jointDetails(joint));
+  else if(details)writeRows(details.rows);
   else if(lastStatus)rows(lastStatus.asset,lastStatus.current);
+  $('diagnostic').hidden=!!details || !(lastStatus?.error || loadingError || lastStatus?.current?.warning);
   document.querySelector('.inspector-scroll').scrollTop=0;
 }
 
@@ -98,7 +107,7 @@ function selectJoint(joint) {
   for(let parent=joint.parent;parent;parent=parent.parent)treeRows.get(parent).expand(true);
   const {button}=treeRows.get(joint);
   button.setAttribute('aria-pressed','true');
-  showHierarchy(true);
+  navigate('hierarchy');
   button.scrollIntoView({block:'nearest'});
 }
 
@@ -143,11 +152,12 @@ function rebuildHierarchy(){
   $('jointCount').textContent=joints.length;
   $('hierarchyTab').disabled=$('skeletonMode').disabled=!joints.length;
   $('skeletonMode').value=preview.rig.mode;
-  showHierarchy(hierarchyActive && joints.length>0);
+  navigate(hierarchyActive && !joints.length?'models':tab);
 }
 
-$('libraryTab').onclick=()=>showHierarchy(false);
-$('hierarchyTab').onclick=()=>showHierarchy(true);
+$('objectsTab').onclick=()=>navigate('objects');
+$('libraryTab').onclick=()=>navigate('models');
+$('hierarchyTab').onclick=()=>navigate('hierarchy');
 $('skeletonMode').onchange=()=>changeMode($('skeletonMode').value);
 $('clearJoint').onclick=()=>selectJoint(null);
 
@@ -312,7 +322,8 @@ function render(status){
   $('cacheState').textContent=building?'Converting source…':error?'Build error':stale?'Source changed — rebuild':'Cache '+(current?(warning?'ready · warning':'ready'):'empty');
   state(building?'Converting asset':error?'Conversion error':loadingError?'Preview unavailable':stale?'Source changed':current&&loaded!==current.generation?'Loading preview':loaded?'Ready':'Waiting for preview',error||loadingError?'error':(loaded&&!building&&!stale&&loaded===current?.generation?'ready':''));
   const failure=error||loadingError;
-  $('diagnostic').hidden=!(failure||warning);
+  library.status(status);
+  $('diagnostic').hidden=!library.inspectingPreview() || !(failure||warning);
   $('diagnostic').classList.toggle('warning',!failure&&!!warning);
   $('diagnosticTitle').textContent=failure?'Conversion diagnostic':'Backend warning';
   $('errorText').textContent=failure||warning||'';
@@ -329,7 +340,7 @@ function render(status){
     }).catch(e=>{if(pending!==generation)return;pending=null;loadingError='Model load failed: '+e.message;message(loadingError);render(lastStatus);});
   }
 }
-$('asset').onclick=()=>{if(loaded)preview?.frame();else if(lastStatus?.current){retry=true;render(lastStatus);}else if(!lastStatus?.building)$('rebuild').click();};
+function openReference(){if(loaded)preview?.frame();else if(lastStatus?.current){retry=true;render(lastStatus);}else if(!lastStatus?.building)$('rebuild').click();};
 $('rebuild').onclick=async()=>{
   $('rebuild').disabled=true;loadingError=preview?null:loadingError;retry=true;
   try{render(await request('/api/rebuild',{method:'POST'}));}catch(e){state(e.message,'error');$('rebuild').disabled=false;}

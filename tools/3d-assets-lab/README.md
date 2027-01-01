@@ -1,4 +1,4 @@
-# 3D Assets Lab 0.0.6 — Animation Inspector
+# 3D Assets Lab 0.0.7.1 — Asset Discovery & Library Navigation
 
 Experimental, source-first asset inspection for Hero of Blocks (HackerOoT).
 A local four-panel model viewer built on the verified 0.0.1 conversion pipeline.
@@ -26,7 +26,38 @@ The launcher opens a loopback-only server (default port 38473, falls back
 to a free port if occupied; `--port N`, `--no-browser` available).
 Keep the terminal open; Ctrl-C stops the server. A WebGL2-capable recent
 browser is required. The server exposes only the workspace, its pinned
-JS modules, and the current generated model.
+JS modules, local inventory metadata, status and the current generated model.
+
+## Library
+
+- **Models** opens first. Search by label, symbol, package or ID. Category and
+  search filters persist per browser origin. Selecting a candidate updates
+  Inspector only. The monitor, timeline and hierarchy stay on Zoraban Girl,
+  the only preview supported in this release. Double-click her row or press
+  Enter on it to frame her or retry loading. Rebuild affects her preview only.
+- **Objects** highlights packages related to the selected model. Use **Related
+  only** to isolate them, or search for an ID, package or resource symbol.
+  Expand a package and a resource group to inspect individual declarations.
+  **Rescan** refreshes metadata without conversion. **Save report** downloads
+  the current index as asset-index.json, including missing-source diagnostics.
+- The cache column uses ● for a stored preview, ○ for empty, ◌ during
+  conversion and — for index-only rows. ⚠ shows a separate issue or warning.
+  A stale cache needs a rebuild. No editing or game file writes are supported.
+  Reserve * for unsaved changes and the pencil action for opening an editor.
+
+Discovery reads include/tables/object_table.h, assets/xml/objects,
+assets/objects and extracted/ntsc-1.0/assets/objects. It merges declarations by
+package, resource group and symbol while retaining source paths. Additional
+local directories can raise the package count above the registered count.
+The scanner does not preprocess C, follow includes or validate importability.
+It lists skeletons and candidate root display lists in packages without
+skeletons. Some helper lists may appear. C texture identification, names,
+categories and cross-package relationships are partial. Other is the fallback.
+The Zelda and Link associations are explicit, not proof of clip compatibility.
+The report may contain local paths and symbols. For a CLI-only scan without
+Blender, run `python3 tools/3d-assets-lab/lab.py index` from the repo root.
+
+## Preview
 
 - Zoraban Girl is the configured reference asset. First launch builds
   it automatically in a background process if the cache is absent or stale.
@@ -91,7 +122,7 @@ and skin metrics. This remains a visible backend warning. Unexpected exits,
 incomplete reports and failed verification are rejected. Changes during
 conversion reject publication; older generations and diagnostic logs are
 retained locally for debugging (can be removed with the server stopped).
-Version 0.0.6 regenerates the cached preview on first launch after upgrading.
+Version 0.0.7.1 regenerates the cached preview on first launch after upgrading.
 Game source is read-only and generated previews stay in the local cache.
 
 ## Run from the Hero of Blocks checkout

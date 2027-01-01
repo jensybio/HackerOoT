@@ -1,4 +1,4 @@
-"""Launch 3D Assets Lab 0.0.6 on a loopback-only browser workspace."""
+"""Launch 3D Assets Lab 0.0.7.1 on a loopback-only browser workspace."""
 import argparse
 import base64
 import hashlib
@@ -9,13 +9,15 @@ import re
 from urllib.parse import urlsplit, parse_qs
 import sys
 
-from lab import ROOT
+from lab import ROOT, REPO
+from extractor.library import discover
 from preview_dependencies import install_three, FILES
 from viewer_backend import BuildCache
 
 WEB = ROOT / "workspace"
 STATIC = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"),
           "/workspace.js": ("workspace.js", "text/javascript"), "/app.js": ("app.js", "text/javascript"),
+          "/library.js": ("library.js", "text/javascript"),
           "/preview.js": ("preview.js", "text/javascript"),
           "/playback.js": ("playback.js", "text/javascript"),
           "/skeleton.js": ("skeleton.js", "text/javascript"),
@@ -54,6 +56,11 @@ class Handler(BaseHTTPRequestHandler):
         if not self.trusted():
             return self.json({"error": "Loopback only"}, 403)
         url = urlsplit(self.path)
+        if url.path == "/api/library":
+            try:
+                return self.json(discover(REPO))
+            except (OSError, ValueError) as exc:
+                return self.json({"error": str(exc)}, 500)
         if url.path == "/api/status":
             return self.json(self.server.cache.status())
         if url.path == "/api/model.glb":
@@ -99,7 +106,7 @@ def main():
             raise
         server = Server(("127.0.0.1", 0), vendor, cache)
     url = f"http://127.0.0.1:{server.server_port}/"
-    print(f"3D Assets Lab 0.0.6 — {url}", flush=True)
+    print(f"3D Assets Lab 0.0.7.1 — {url}", flush=True)
     cache.request()
     if not args.no_browser:
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]))

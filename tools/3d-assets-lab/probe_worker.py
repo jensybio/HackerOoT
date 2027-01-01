@@ -226,7 +226,7 @@ def main():
         OUTPUT = args.output_dir.resolve()
         REPORT = OUTPUT / "probe.json"
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    report = {"version": "0.0.6", "export_mode": "preview-materials", "stages": {}, "asset_import": "not tested"}
+    report = {"version": "0.0.7.1", "export_mode": "preview-materials", "stages": {}, "asset_import": "not tested"}
     for stale in ("smoke.glb", "asset.glb", "smoke.partial.glb", "asset.partial.glb"):
         (OUTPUT / stale).unlink(missing_ok=True)
     save_report(report)

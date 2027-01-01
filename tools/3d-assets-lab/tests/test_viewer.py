@@ -262,6 +262,15 @@ class ViewerTest(unittest.TestCase):
                 red, green = [255,0,0,255], [0,255,0,255]
                 blue, white = [0,0,255,255], [255,255,255,255]
                 self.assertEqual(pixels, (red + green*2 + red*3 + blue + white*2 + blue*3)*2)
+                expect(page.locator("#libraryTab")).to_have_attribute("aria-pressed","true")
+                expect(page.locator("#referenceCache")).to_contain_text("●")
+                page.locator("#modelSearch").fill("zoraban")
+                expect(page.locator("#asset")).to_be_visible()
+                page.locator("#modelSearch").fill("")
+                page.locator("#objectsTab").click()
+                page.locator("#related").check()
+                expect(page.locator("#relation")).to_have_text("Zoraban Girl")
+                page.locator("#libraryTab").click()
                 expect(page.locator("#metadata")).to_contain_text("Triangles")
                 expect(page.locator("#diagnosticTitle")).to_have_text("Backend warning")
                 expect(page.locator("#errorText")).to_have_text("Synthetic shutdown warning")

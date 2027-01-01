@@ -11,25 +11,39 @@
 </head>
 <body>
   <header class="top">
-    <div class="brand"><svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/></svg><h1>3D Assets Lab</h1><span class="version">0.0.6</span></div>
+    <div class="brand"><svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/></svg><h1>3D Assets Lab</h1><span class="version">0.0.7.1</span></div>
     <div class="top-actions"><span class="engine"><i id="statusDot"></i><span id="engineState" role="status">Connecting…</span></span><button id="resetWorkspace">Reset Workspace</button></div>
   </header>
   <main id="workspace">
     <section class="library panel" data-pane="library">
       <div class="panelhead" data-maximize="library"><div class="nav-tabs" role="group" aria-label="Navigation">
-          <button id="libraryTab" aria-pressed="true" aria-controls="libraryBody">Asset Library</button>
+          <button id="libraryTab" aria-pressed="true" aria-controls="libraryBody">Models</button>
+          <button id="objectsTab" aria-pressed="false" aria-controls="objectsBody">Objects</button>
           <button id="hierarchyTab" aria-pressed="false" aria-controls="hierarchyBody" disabled>Hierarchy</button>
         </div><button class="maximize icon-button" data-panel="library" aria-pressed="false" aria-label="Maximize library"><svg viewBox="0 0 24 24"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg></button></div>
       <div id="libraryBody">
-      <div class="list-header"><span>Asset</span><span>Type</span></div>
-      <div class="asset-list">
-        <button id="asset" class="asset-row" aria-pressed="true" title="Reference asset: Zoraban Girl">
-          <span class="asset-icon"><svg viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 5 8-5M12 12.5V21"/></svg></span>
-          <span class="asset-title">Zoraban Girl<small>object_zoraban_girl</small></span><span class="asset-type">Skeletal</span>
-        </button>
+        <div class="filters">
+          <input type="search" id="modelSearch" aria-label="Search models" placeholder="Search models…">
+          <select id="category" aria-label="Model category">
+            <option>All</option><option>NPCs</option><option>Playable Characters</option>
+            <option>Enemies</option><option>Bosses</option><option>Interactive Objects</option>
+            <option>Items &amp; Equipment</option><option>Environment</option><option>Other</option>
+          </select>
+        </div>
+        <div class="list-header"><span id="modelCount">Indexing…</span><span>Cache</span></div>
+        <div class="asset-list" id="models"></div>
+        <div class="library-footer"><button id="rebuild" class="primary" title="Rebuild Zoraban Girl">Rebuild preview</button><span id="cacheState" class="muted" role="status">Checking cache…</span></div>
       </div>
-      <div class="library-footer"><button id="rebuild" class="primary">Rebuild Asset</button><span id="cacheState" class="muted" role="status">Checking cache…</span></div>
+      <div id="objectsBody" hidden>
+        <div class="filters">
+          <input type="search" id="objectSearch" aria-label="Search objects or symbols" placeholder="Object, ID or symbol…">
+          <label><input id="related" type="checkbox"> Related only</label>
+        </div>
+        <div class="list-header"><span id="objectCount">Indexing…</span><span id="relation"></span></div>
+        <div class="asset-list" id="objects"></div>
+        <div class="library-footer"><button id="rescan">Rescan</button><button id="report" disabled>Save report</button></div>
       </div>
+      <div id="indexNote" class="muted" role="status">Reading object table…</div>
       <div id="hierarchyBody" hidden>
         <div class="list-header"><span>Joints</span><span id="jointCount"></span></div>
         <div id="jointTree"></div>
