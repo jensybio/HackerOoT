@@ -5,7 +5,7 @@ const $=id=>document.getElementById(id);
 AssetsWorkspace.initLayout($('workspace'));
 let preview=null, displayed=null, loadingError=null, lastStatus=null;
 let target=reference, pending=false, sequence=0, timer;
-const controls=['solid','wire','textured','persp','ortho','view','frame','resetCam','grid','axes','navMode','panHandle','zoomHandle'];
+const controls=['solid','wire','textured','persp','ortho','view','frame','resetCam','grid','axes','scaleMode','navMode','panHandle','zoomHandle'];
 function message(text){$('viewMessage').textContent=text;$('viewMessage').hidden=!text;}
 function pressed(id,value){$(id).setAttribute('aria-pressed',String(value));}
 function state(text,kind){$('engineState').textContent=text;$('statusDot').className=kind||'';}
@@ -43,6 +43,11 @@ for(const id of ['solid','wire','textured'])$(id).onclick=()=>{
 };
 $('persp').onclick=()=>projection(false);$('ortho').onclick=()=>projection(true);
 $('view').onchange=()=>{if($('view').value!=='free'){projection(true);preview?.view($('view').value);}};
+$('scaleMode').value='relative';
+$('scaleMode').onchange=()=>{
+  preview?.setScaleMode($('scaleMode').value);
+  $('viewport').focus({preventScroll:true});
+};
 $('frame').onclick=()=>preview?.frame();
 $('resetCam').onclick=()=>{preview?.reset();pressed('persp',true);pressed('ortho',false);$('view').value='free';};
 for(const [id,method] of [['grid','showGrid'],['axes','showAxes']])$(id).onclick=()=>{const v=$(id).getAttribute('aria-pressed')!=='true';pressed(id,v);preview?.[method](v);};

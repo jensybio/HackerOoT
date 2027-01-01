@@ -24,7 +24,7 @@ export class Preview {
     this.controls.enableDamping = true; this.controls.dampingFactor = .12;
     this.controls.addEventListener('start',()=>onOrbit?.());
     this.navigation = new Navigation(node,this.controls,onOrbit);
-    this.gridVisible = true; this.axesVisible = true; this.shadingMode = null; this.hasMaterials = false;
+    this.initStage(); this.shadingMode = null; this.hasMaterials = false;
     this.clayMaterial = new THREE.MeshStandardMaterial({color:0xb8c3c4,roughness:.82,metalness:0,side:THREE.DoubleSide});
     this.wireMaterial = new THREE.MeshStandardMaterial({color:0xb8c3c4,wireframe:true,emissive:0x839d9e,side:THREE.DoubleSide});
     this.sourceMaterials = new WeakMap();
@@ -39,6 +39,31 @@ export class Preview {
       this.renderer.render(this.scene,this.camera);
       this.rig.draw(this.camera);
     });
+  }
+  initStage() {
+    // All models share one floor, including when the user changes scale.
+    this.grid=new THREE.GridHelper(10,40,0x718581,0x354447);
+    this.axes=new THREE.AxesHelper(.6);
+    this.stage=new THREE.Group();
+    this.scene.add(this.grid,this.axes,this.stage);
+    this.scaleMode='relative';
+  }
+  setScaleMode(mode) {
+    this.scaleMode=mode;
+    if(!this.model)return;
+    // The animation mixer owns the GLB's root. Only transform its parent.
+    const scale=mode==='absolute'?1:this.relativeScale;
+    this.stage.scale.setScalar(scale);
+    this.stage.position.copy(this.anchor).multiplyScalar(-scale);
+    this.stage.updateMatrixWorld(true);
+    this.updateBounds();
+    // Expand clipping and orbit limits without moving the camera.
+    const distance=this.camera.position.distanceTo(this.center);
+    this.camera.near=Math.min(this.camera.near,Math.max(.00001,this.radius/1000));
+    this.camera.far=Math.max(this.camera.far,this.radius*200+distance);
+    this.controls.minDistance=Math.min(this.controls.minDistance,this.radius*.05);
+    this.controls.maxDistance=Math.max(this.controls.maxDistance,this.radius*100+distance);
+    this.camera.updateProjectionMatrix();
   }
   resize() {
     const w=this.node.clientWidth,h=this.node.clientHeight;
@@ -126,37 +151,32 @@ export class Preview {
     });
     this.playback?.dispose();
     this.playback=playback;
-    if(previous){this.scene.remove(previous);this.disposeModel(previous);}
-    this.model=model;this.scene.add(model);this.box=box;
+    if(previous){this.stage.remove(previous);this.disposeModel(previous);}
+    // Measure once in unscaled coordinates, before parenting. Keep the
+    // initial floor contact and unit bounding radius throughout playback.
+    this.anchor=box.getCenter(new THREE.Vector3());
+    this.anchor.y=box.min.y;
+    const diagonal=box.getSize(new THREE.Vector3()).length();
+    this.relativeScale=diagonal>0?2/diagonal:1;
+    this.model=model;
+    this.stage.add(model);
+    this.box=box;
+    this.center=new THREE.Vector3();
     this.rig.bind(model,gltf.parser);
     this.applyShading();
-    this.center=box.getCenter(new THREE.Vector3());
-    this.radius=Math.max(box.getSize(new THREE.Vector3()).length()/2, .001);
-    for(const helper of [this.grid,this.axes])if(helper){this.scene.remove(helper);helper.geometry.dispose();for(const m of Array.isArray(helper.material)?helper.material:[helper.material])m.dispose();}
-    const size=Math.pow(2,Math.ceil(Math.log2(this.radius*4)));
-    this.grid=new THREE.GridHelper(size,20,0x718581,0x354447);
-    this.grid.position.set(this.center.x,box.min.y,this.center.z);this.grid.visible=this.gridVisible;
-    this.axes=new THREE.AxesHelper(this.radius*.6);this.axes.position.set(this.center.x,box.min.y,this.center.z);this.axes.visible=this.axesVisible;
-    this.scene.add(this.grid,this.axes);
+    this.setScaleMode(this.scaleMode);
     if(!previous)this.frame(new THREE.Vector3(1,.55,1.8));
-    else {
-      // Widen clipping and navigation limits without moving the camera,
-      // changing its projection scale, or shifting the orbit target.
-      const distance=this.camera.position.distanceTo(this.center);
-      this.camera.near=Math.min(this.camera.near,Math.max(.00001,this.radius/1000));
-      this.camera.far=Math.max(this.camera.far,this.radius*200+distance);
-      this.controls.minDistance=Math.min(this.controls.minDistance,this.radius*.05);
-      this.controls.maxDistance=Math.max(this.controls.maxDistance,this.radius*100+distance);
-      this.camera.updateProjectionMatrix();
-    }
     return true;
   }
-  frame(dir) {
-    if(!this.model)return;
+  updateBounds() {
     this.model.updateMatrixWorld(true);
     this.box.setFromObject(this.model,true);
     this.box.getCenter(this.center);
     this.radius=Math.max(this.box.getSize(new THREE.Vector3()).length()/2,.001);
+  }
+  frame(dir) {
+    if(!this.model)return;
+    this.updateBounds();
     const direction=(dir||this.camera.position.clone().sub(this.controls.target)).normalize();
     if(direction.lengthSq()<.5)direction.set(1,.55,1.8).normalize();
     const aspect=Math.max(.05,this.node.clientWidth/Math.max(1,this.node.clientHeight));
@@ -165,7 +185,7 @@ export class Preview {
     const distance=this.radius/Math.sin(fit)*1.12;
     this.controls.target.copy(this.center);
     this.camera.position.copy(this.center).addScaledVector(direction,distance);
-    this.camera.near=Math.max(.00001,this.radius/1000);this.camera.far=this.radius*200+distance;
+    this.camera.near=Math.max(.00001,this.radius/1000);this.camera.far=Math.max(this.radius*200+distance,this.camera.position.length()+10);
     this.orthoSpan=this.radius*2.35/Math.min(1,aspect);this.camera.zoom=1;
     this.controls.minDistance=this.radius*.05;this.controls.maxDistance=this.radius*100;
     this.controls.minZoom=.025;this.controls.maxZoom=100;
@@ -208,8 +228,8 @@ export class Preview {
       }
     });
   }
-  showGrid(value){this.gridVisible=value;if(this.grid)this.grid.visible=value;}
-  showAxes(value){this.axesVisible=value;if(this.axes)this.axes.visible=value;}
+  showGrid(value){this.grid.visible=value;}
+  showAxes(value){this.axes.visible=value;}
 }
 
 // Fast64's UVs already include half a texel. glTF restores the top-left

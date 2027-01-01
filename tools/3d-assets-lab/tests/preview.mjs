@@ -23,7 +23,12 @@ for(const ortho of [false,true]){
     rig:{bind(){}},loader:{loadAsync:async size=>sceneFor(size)}
   });
   const load=size=>p.load(size,metadata,{loop:true,autoplay:false});
+  p.initStage();
+  const {grid,axes}=p;
+  p.showGrid(false);
+  p.showAxes(false);
   await load(1);
+  assert.equal(p.scaleMode,'relative');
   p.project(ortho);
   p.controls.target.set(2,3,4);
   p.camera.position.set(6,7,9);
@@ -31,18 +36,76 @@ for(const ortho of [false,true]){
   p.camera.zoom=2;
   const snapshot=()=>[...p.controls.target,...p.camera.position,...p.camera.quaternion,p.camera.zoom,p.orthoSpan];
   const before=snapshot();
+  const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-6, a+' vs '+b);
   for(const size of [1000,.1,10]){
     await load(size);
     assert.deepEqual(snapshot(),before);
+    assert.equal(p.grid,grid);
+    assert.equal(p.axes,axes);
+    for(const helper of [grid,axes]){
+      assert.equal(helper.visible,false);
+      assert.equal(helper.position.length(),0);
+    }
+    assert.equal(p.stage.children.length,1);
+    close(p.radius,1);
+    close(p.box.min.y,0);
+    close(p.center.x,0);
+    close(p.center.z,0);
+    const transform=p.stage.matrix.clone();
     assert.equal(p.playback.playing,false);
     assert.equal(p.playback.count,31);
     assert.equal(p.model.position.x,1);
     p.playback.select(1,false);
     assert.equal(p.playback.count,8);
     assert.equal(p.model.position.x,2);
+    p.playback.seek(7);
+    p.updateBounds();
+    close(p.center.x,2*p.relativeScale);
+    assert.ok(p.stage.matrix.equals(transform));
+    p.setScaleMode('absolute');
+    close(p.center.x,2);
+    close(p.box.max.y,size);
+    assert.equal(p.playback.frame,7);
+    assert.deepEqual(snapshot(),before);
+    await load(size);
+    assert.equal(p.scaleMode,'absolute');
+    close(p.box.max.y,size);
+    p.setScaleMode('relative');
+    assert.ok(p.stage.matrix.equals(transform));
+    assert.deepEqual(snapshot(),before);
+    p.playback.select(1,false);
   }
   p.frame();
-  assert.equal(p.controls.target.x,2);
+  close(p.controls.target.x,p.relativeScale);
+  close(p.radius,1);
+  assert.equal(p.grid,grid);
+  p.showGrid(true);
+  p.showAxes(true);
+  assert.ok(grid.visible && axes.visible);
+
+  // The skeleton overlay and animated vertices must share a transform.
+  const scene=new THREE.Group(), bone=new THREE.Bone();
+  const geometry=new THREE.BoxGeometry(2,4,2);
+  const count=geometry.attributes.position.count;
+  geometry.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(new Uint16Array(count*4),4));
+  const weights=new Float32Array(count*4);
+  for(let i=0;i<count;i++)weights[4*i]=1;
+  geometry.setAttribute('skinWeight',new THREE.Float32BufferAttribute(weights,4));
+  const mesh=new THREE.SkinnedMesh(geometry,new THREE.MeshBasicMaterial());
+  scene.add(mesh,bone);
+  mesh.bind(new THREE.Skeleton([bone]));
+  p.loader.loadAsync=async()=>({scene,animations:[],parser:{json:{}}});
+  await p.load('rig',null,{loop:false,autoplay:false});
+  bone.position.y=1;
+  for(const mode of ['relative','absolute','relative']){
+    p.setScaleMode(mode);
+    const scale=mode==='relative'?2/Math.sqrt(24):1;
+    close(p.box.min.y,scale);
+    close(p.box.max.y,5*scale);
+    close(bone.getWorldPosition(new THREE.Vector3()).y,p.center.y);
+    assert.equal(bone.position.y,1);
+    assert.equal(p.grid,grid);
+  }
   assert.notDeepEqual(snapshot(),before);
 }
-console.log('Shared camera and animation priority checks passed');
+console.log('Grid, scale, rig alignment, shared camera and animation checks passed');

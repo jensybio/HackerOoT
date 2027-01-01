@@ -1,4 +1,4 @@
-# 3D Assets Lab 0.0.7.3 — Local animation library and shared camera
+# 3D Assets Lab 0.0.7.3.1 — Permanent grid and relative scale
 
 Experimental, source-first asset inspection for Hero of Blocks (HackerOoT).
 A local four-panel model viewer built on the verified 0.0.1 conversion pipeline.
@@ -98,7 +98,13 @@ Blender, run `python3 tools/3d-assets-lab/lab.py index` from the repo root.
   text and selection fields), Reset Camera, orthographic/perspective and axis views.
   The first load frames the model. Switching models or rebuilding preserves
   camera position, orbit target, zoom and projection in viewer coordinates.
-  Large changes in size may put a model outside the view. Press F to refit.
+  The grid and axes stay at the origin. **Relative Scale** (default on launch)
+  uniformly scales the initial pose to a bounding box diagonal of 2 viewer units.
+  **Absolute Scale** retains imported GLB dimensions, which may differ from
+  in-game sizes. Both modes center the initial footprint on the fixed grid and
+  place its lowest point at floor level. This offset and scale stay constant
+  across clips, so jumps and root motion remain visible. Press F to frame the
+  current pose if a model goes out of view. Scale changes affect display only.
   Trackpad two-finger scroll orbits with both axes inverted; pinch zooms. The hand and
   magnifier handles in the monitor pan and zoom when held and dragged (arrow
   keys also work when focused). Auto input uses a wheel-delta heuristic:
@@ -144,7 +150,7 @@ and skin metrics. This remains a visible backend warning. Unexpected exits,
 incomplete reports and failed verification are rejected. Changes during
 conversion reject publication; older generations and diagnostic logs are
 retained locally for debugging (can be removed with the server stopped).
-Version 0.0.7.3 rebuilds each preview on its first open after upgrading.
+Version 0.0.7.3.1 reuses previews from 0.0.7.3 without reconversion.
 Game source is read-only and generated previews stay in the local cache.
 
 ## Run from the Hero of Blocks checkout
