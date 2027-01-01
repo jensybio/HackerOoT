@@ -256,7 +256,7 @@ console.log('Flipbook decoding, independent maps, linked eyes, reset and disposa
     ';return clipOptions;')(function(text,value){Object.assign(this,{text,value});});
   const clips=[{symbol:'laugh',actor_indices:[28]},{symbol:'stand',actor_indices:[0,33]},{symbol:'extra'}];
   assert.deepEqual(picker(clips,{clips}).map(({option:o})=>[o.text,o.value]),
-    [['0','1'],['28','0'],['33','1'],['extra','2']]);
+    [['0 – stand','1'],['28 – laugh','0'],['33 – stand','1'],['extra','2']]);
 }
 console.log('Auto blink, manual overrides and animation slots passed');
 {
@@ -316,3 +316,37 @@ console.log('Pointer lock and bounded fallback passed');
   assert.equal(playback.index,0);
 }
 console.log('Clip wrap, tabs and playback state passed');
+{
+  const face=async (prefix,eyes,mouth=[])=>{
+    const parts=mouth.length?[eyes,eyes,mouth]:[eyes];
+    const mats=parts.map((_,i)=>new THREE.MeshStandardMaterial({name:'part'+i,map:new THREE.Texture({width:32,height:32})}));
+    const channels=parts.map((names,i)=>({kind:i===2?'mouth':'eye',segment:8+i,materials:[mats[i].name],
+      frames:names.map(name=>({symbol:prefix+(i===2?'Mouth':'Eye')+name+'Tex'}))}));
+    return bindBooks({channels,images:{}},mats,async()=>({width:32,height:32}));
+  };
+  const z=await face('gChildZelda',['Open','Blink','Shut','Squint','Out','In'],['Neutral','Happy','Worried']);
+  const indices=()=>z.channels.map(c=>c.index);
+  z.associate('gChildZeldaAnim_01C494',0,30);
+  z.tick(0);z.tick(4000);
+  assert.deepEqual(indices(),[3,3,1]);
+  z.link(false);
+  z.select(z.channels[0],2);z.select(z.channels[2],0);
+  z.associate('gChildZeldaAnim_013A50',0,30);
+  assert.deepEqual(indices(),[2,5,0]);
+  z.reset();
+  assert.deepEqual(indices(),[4,5,2]);
+  z.associate('gChildZeldaAnim_015F14',0,30);
+  assert.deepEqual(indices(),[5,4,2]);
+  z.associate(undefined,0,0);
+  assert.deepEqual(indices(),[0,0,0]);
+  const b=await face('gChuGirl',['Open','Half','Closed']);
+  b.associate('gChuGirlNoddingOffAnim',0,30);
+  assert.equal(b.channels[0].index,2);
+  for(const frame of [0,1,2,25,26,27,28,29,30,1]){
+    b.associate('gChuGirlWakeUpAnim',frame,31);
+    assert.equal(b.channels[0].index,frame<3?2-frame:2-(frame-25)%3);
+  }
+  b.associate('gChuGirlLeanOverCounterAnim',0,30);
+  assert.equal(b.channels[0].index,0);
+}
+console.log('Clip cues, asymmetric gaze, override priority and wake seeking passed');

@@ -1,4 +1,4 @@
-# 3D Assets Lab 0.0.7.5.3 — Expressions & Workspace
+# 3D Assets Lab 0.0.7.5.4 — Animation Associations & UI Polish
 
 Experimental, source-first asset inspection for Hero of Blocks (HackerOoT).
 A local four-panel model viewer built on the verified 0.0.1 conversion pipeline.
@@ -65,7 +65,7 @@ JS modules, local inventory metadata, status and the current generated model.
   clips share one GLB. The animation arrows cycle through the dropdown in
   display order, wrapping at both ends. Switching preserves play/pause.
   Unambiguous literal AnimationInfo and AnimationHeader pointer tables in
-  the assigned actor use zero-based C indices. Unnumbered clips retain
+  the assigned actor show zero-based C indices alongside names. Unnumbered clips retain
   their symbols. Child Zelda (zl4) slots 0 and 33 share one clip. Both
   entries select the same pose without simulating the transition. Failed
   imports are listed in Inspector. If none pass, the rest pose is shown.
@@ -132,11 +132,14 @@ Blender, run `python3 tools/3d-assets-lab/lab.py index` from the repo root.
   Auto · Blink uses an independent clock even while body playback is paused.
   Five neutral profiles cover Zoraban Girl, Bombchu Bowling Girl, both
   Child Zelda models and Adult Zelda. Timings approximate neutral actor
-  behaviour. Dialogue and per-clip expression changes are not simulated.
+  behaviour. Auto follows selected En_Zl4 expressions (e.g. 28 Squint + Happy,
+  11 and 13 opposite gazes) and En_Bom_Bowl_Man sleep and wake cues.
+  Wake uses clip frames for seeking and fits two rapid blinks into the
+  preview. These are curated defaults, not dialogue or cutscene simulation.
   Pick a fixed image to override blinking. Disable Link eyes to control
   each eye independently, including leaving just one eye on Auto. Relinking
   copies the first eye. Mouth choices are independent. Reset textures restores
-  the defaults. Manual choices last until reset or model load. Hover for
+  the current clip defaults. Manual choices persist until Auto, reset or model load. Hover for
   segment details. No game files are modified.
 - **Hierarchy** shares the library panel. Select a joint to enable the overlay.
   Use the monitor header to switch between Skeleton off, Skeleton overlay and

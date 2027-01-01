@@ -63,7 +63,7 @@ function rows(asset,current) {
     const clip=anim?.clips?.[Number($('clip').value)] ?? anim;
     if(clip?.frames){
       const bank=clip.bank;
-      if(clip.actor_indices)values.push(['Actor index',$('clip').selectedOptions[0]?.textContent]);
+      if(clip.actor_indices)values.push(['Actor index',$('clip').selectedOptions[0]?.textContent.split(" – ")[0]]);
       values.push(['Animation',bank?.label || clip.name],['Symbol',clip.symbol],
         ['Clip source',bank?.package || asset.package || asset.source.split('/').pop()]);
       if(bank)values.push(['Package index',bank.package_index+' / '+bank.package_count]);
@@ -300,6 +300,8 @@ document.addEventListener('keydown',e=>{
 function updatePose(){
   const playback=preview.playback;
   const rest=playback.index<0;
+  const symbol=displayed.current.animation?.clips?.[playback.index]?.symbol;
+  if(preview.flipbooks.associate(symbol,playback.frame,playback.count))textureInspector();
   $('play').textContent=playback.playing?'Pause':'Play';
   pressed('rest',rest);
   $('frameCount').textContent=rest?'Rest Pose':
@@ -323,7 +325,7 @@ function clipOptions(clips,metadata){
     const source=metadata?.clips?.[i], bank=source?.bank;
     const name=bank?.label || source?.symbol || (i===0 && metadata?.name) || clip.name;
     return (source?.actor_indices ?? [bank?.library_index]).map(number=>{
-      const option=new Option(number==null?name:String(number),String(i));
+      const option=new Option(number==null?name:number+' – '+name,String(i));
       option.title=source?.symbol || name;
       return {index:number??Infinity,option};
     });
@@ -492,7 +494,7 @@ function textureInspector(){
     const label=channel.kind==='mouth'?'Mouth':channel.kind==='eye'?
       (eyes.length===1?'Eyes':displayed.asset.skeleton==='gChildZeldaSkel'?
         (channel.segment===8?'Right eye':'Left eye'):'Eye '+segment):segment;
-    if(channel.blink)select.add(new Option('Auto · Blink','-1'));
+    if(channel.follow)select.add(new Option('Auto · '+channel.autoLabel,'-1'));
     for(const [index,frame] of channel.frames.entries()){
       const option=new Option(frame.label,String(index));
       option.title=frame.symbol;
@@ -502,7 +504,7 @@ function textureInspector(){
       row.hidden=books.linked && channel===eyes[1];
       title.textContent=books.linked && channel===eyes[0]?'Eyes':label;
       select.value=channel.auto?'-1':String(channel.index);
-      select.title=channel.layer+' · '+segment+' · '+(channel.auto?'Auto blink':channel.frames[channel.index].symbol);
+      select.title=channel.layer+' · '+segment+' · '+(channel.auto?'Auto · '+channel.autoLabel:channel.frames[channel.index].symbol);
     }
     fields.push(refresh);
     select.onchange=()=>{books.select(channel,Number(select.value));update();};

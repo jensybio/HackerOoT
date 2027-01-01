@@ -338,6 +338,29 @@ function installShading(material,unlit,info={},configure=null){
 
 // The GLB retains the ordinary first frame. Keep the sampler, color space and
 // UV transform of each material, even if GLTFLoader shared the original map.
+// Preview cues keyed by source symbol, independent of dropdown order or missing clips.
+// En_Zl4 uses 08 for the right eye and 09 for the left. Other clips stay neutral.
+const expressionCues=new Map([
+  ['gChuGirlNoddingOffAnim',{eyes:'Closed'}],
+  ['gChuGirlWakeUpAnim',{eyes:'Wake up'}],
+  ...[
+    ['00E5C8','Squint','Neutral'], ['010DF8',null,'Surprised'],
+    ['011698','Open','Surprised'], ['011B34',null,'Happy'],
+    ['013280',null,'Worried'], ['013A50','Look right','Worried'],
+    ['015F14','Look left','Worried'], ['016D08',null,'Surprised'],
+    ['01805C',null,'Worried'], ['018898',null,'Surprised'],
+    ['01A2FC',null,'Surprised'], ['01C494','Squint','Happy'],
+    ['00F0A4','Squint','Happy']
+  ].map(([id,eyes,mouth])=>['gChildZeldaAnim_'+id,{eyes,mouth}])
+]);
+
+function wakeEye(frame,count){
+  // Approximate EnBomBowlMan_BlinkAwake within the finite clip, including on seek.
+  if(frame<2)return frame===0?'Closed':'Half';
+  const start=Math.max(2,Math.min(32,count-6));
+  return ['Closed','Half','Open','Closed','Half','Open'][frame-start]??'Open';
+}
+
 export async function bindFlipbooks(data, materials, decode=async png=>{
   const image=new Image();
   image.src='data:image/png;base64,'+png;
@@ -403,20 +426,50 @@ export async function bindFlipbooks(data, materials, decode=async png=>{
     eye.auto=true;
     eye.set(open);
   }
-  const automatic=eyes.filter(c=>c.blink);
+  for(const c of channels){
+    c.follow=!!c.blink || (c.kind==='mouth' && c.frames[0].symbol==='gChildZeldaMouthNeutralTex');
+    c.auto=c.follow;
+    c.autoLabel=c.blink?'Blink':'Neutral';
+  }
+  let active, cue, wakeFrame=0, wakeCount=0;
+  function apply(c){
+    if(!c.follow)return;
+    const eye=c.kind==='eye';
+    let value=eye?cue?.eyes:cue?.mouth;
+    const chu=c.frames[0].symbol.startsWith('gChuGirlEye');
+    const prefix=chu?'gChuGirlEye':eye?'gChildZeldaEye':'gChildZeldaMouth';
+    const label=value;
+    if(value==='Wake up')value=wakeEye(wakeFrame,wakeCount);
+    if(value==='Look right'||value==='Look left')
+      value=(value==='Look right')===(c.segment===8)?'Out':'In';
+    const index=value?c.frames.findIndex(f=>f.symbol===prefix+value+'Tex'):-1;
+    c.autoLabel=index>=0?label:eye?'Blink':'Neutral';
+    const target=index>=0?index:(c.blink?.[phase]??0);
+    if(c.auto && c.index!==target)c.set(target);
+  }
   const wait=()=>50*(minimum+Math.floor(Math.random()*range));
   let phase=0, next=0;
   return {channels,warnings,linkable,linked:linkable,
+    associate(symbol,frame,count){
+      const changed=symbol!==active;
+      if(!changed && cue?.eyes!=='Wake up')return false;
+      active=symbol;
+      cue=expressionCues.get(symbol);
+      wakeFrame=frame;
+      wakeCount=count;
+      for(const c of channels)apply(c);
+      return changed;
+    },
     tick(now){
-      if(!automatic.length || now<next)return;
+      if(!eyes.length || now<next)return;
       if(next)phase=(phase+1)%order.length;
       next=now+(phase?hold*50:wait());
-      for(const eye of automatic)if(eye.auto)eye.set(eye.blink[phase]);
+      for(const eye of eyes)apply(eye);
     },
     select(channel,index){
       for(const c of this.linked && channel.kind==='eye'?eyes:[channel]){
-        c.auto=index===-1 && !!c.blink;
-        c.set(c.auto?c.blink[phase]:index);
+        c.auto=index===-1 && c.follow;
+        if(c.auto)apply(c);else c.set(index);
       }
     },
     link(value){
@@ -425,9 +478,9 @@ export async function bindFlipbooks(data, materials, decode=async png=>{
     },
     reset(){
       phase=next=0;
-      for(const c of channels){c.auto=!!c.blink;c.set(c.blink?.[0]??0);}
+      for(const c of channels){c.auto=c.follow;if(c.auto)apply(c);else c.set(0);}
       this.linked=linkable;
     },
-    dispose(){this.reset();for(const t of owned)t.dispose();}
+    dispose(){for(const c of channels)c.set(0);for(const t of owned)t.dispose();}
   };
 }
