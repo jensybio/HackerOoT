@@ -1,9 +1,10 @@
-import {createLibrary} from './library.js';
+import {createLibrary, reference} from './library.js';
 import {jointDetails} from './skeleton.js';
 import {Preview} from './preview.js';
 const $=id=>document.getElementById(id);
 AssetsWorkspace.initLayout($('workspace'));
-let preview=null, loaded=null, pending=null, loadingError=null, retry=false, lastStatus=null, metadataGeneration=undefined;
+let preview=null, displayed=null, loadingError=null, lastStatus=null;
+let target=reference, pending=false, sequence=0, timer;
 const controls=['solid','wire','textured','persp','ortho','view','frame','resetCam','grid','axes','navMode','panHandle','zoomHandle'];
 function message(text){$('viewMessage').textContent=text;$('viewMessage').hidden=!text;}
 function pressed(id,value){$(id).setAttribute('aria-pressed',String(value));}
@@ -51,7 +52,7 @@ function rows(asset,current) {
     const materialInfo=current.preview_materials;
     if(materialInfo){
       values.push(['Texture formats',materialInfo.texture_formats.join(', ')||'—']);
-      values.push(['Eyes',s.default_eye?'Default open texture':'Default texture unresolved']);
+      if(asset.skeleton==='gZorabanGirlSkel')values.push(['Eyes',s.default_eye?'Default open texture':'Default texture unresolved']);
       if(materialInfo.missing_textures.length)
         values.push(['Unresolved textures',materialInfo.missing_textures.join(', ')]);
     }
@@ -67,7 +68,7 @@ const treeRows=new Map();
 let hierarchyActive=false;
 
 let tab='models';
-const library=createLibrary(inspectSelection,openReference);
+const library=createLibrary(inspectSelection,openModel);
 
 function navigate(next){
   tab=next;
@@ -84,11 +85,13 @@ function inspectSelection() {
   const joint=hierarchyActive && preview?.rig.selected;
   const details=hierarchyActive?null:library.details();
   $('clearJoint').hidden=!joint;
-  $('inspectedName').textContent=joint?joint.name:details?.title||'Zoraban Girl';
+  const shown=displayed ?? (lastStatus?.key===reference?lastStatus:null);
+  $('inspectedName').textContent=joint?joint.name:details?.title||shown?.asset.name||'Zoraban Girl';
   if(joint)writeRows(jointDetails(joint));
   else if(details)writeRows(details.rows);
-  else if(lastStatus)rows(lastStatus.asset,lastStatus.current);
-  $('diagnostic').hidden=!!details || !(lastStatus?.error || loadingError || lastStatus?.current?.warning);
+  else if(shown)rows(shown.asset,shown.current);
+  else writeRows([['Preview','Not loaded']]);
+  diagnostic();
   document.querySelector('.inspector-scroll').scrollTop=0;
 }
 
@@ -277,11 +280,11 @@ function bindTransport(metadata){
   const available=playback.clips.length>0;
   $('transport').hidden=!available;
   $('noAnimation').hidden=available;
-  $('noAnimation').textContent='No animations in this model';
+  $('noAnimation').textContent='Rest pose · No compatible clip loaded';
   $('clip').replaceChildren(...playback.clips.map((clip,i)=>
     new Option((i===0 && metadata?.name) || clip.name || 'Clip '+(i+1),String(i))));
+  preview.onPose=available?updatePose:null;
   if(!available)return;
-  preview.onPose=updatePose;
   playback.speed=Number($('speed').value);
   $('speed').onchange=()=>{
     playback.setSpeed(Number($('speed').value));
@@ -312,38 +315,85 @@ function bindTransport(metadata){
   updatePose();
 }
 
-async function request(path,options){const response=await fetch(path,{cache:'no-store',...options});if(!response.ok&&response.status!==409)throw Error('HTTP '+response.status);return response.json();}
-function render(status){
-  lastStatus=status;const {asset,current,building,stale,error}=status;
-  const meta=current?.generation||null;
-  if(metadataGeneration!==meta){inspectSelection();metadataGeneration=meta;}
-  const warning=current?.warning;
-  $('rebuild').disabled=building;
-  $('cacheState').textContent=building?'Converting source…':error?'Build error':stale?'Source changed — rebuild':'Cache '+(current?(warning?'ready · warning':'ready'):'empty');
-  state(building?'Converting asset':error?'Conversion error':loadingError?'Preview unavailable':stale?'Source changed':current&&loaded!==current.generation?'Loading preview':loaded?'Ready':'Waiting for preview',error||loadingError?'error':(loaded&&!building&&!stale&&loaded===current?.generation?'ready':''));
-  const failure=error||loadingError;
-  library.status(status);
-  $('diagnostic').hidden=!library.inspectingPreview() || !(failure||warning);
+function diagnostic(){
+  const selected=library.selectedKey();
+  const status=selected===lastStatus?.key?lastStatus:
+    hierarchyActive || selected===displayed?.key?displayed:null;
+  const failure=status?.error || (status===lastStatus && loadingError);
+  const warning=status?.current?.warning;
+  $('diagnostic').hidden=!(failure||warning);
   $('diagnostic').classList.toggle('warning',!failure&&!!warning);
   $('diagnosticTitle').textContent=failure?'Conversion diagnostic':'Backend warning';
   $('errorText').textContent=failure||warning||'';
-  for(const id of controls)$(id).disabled=!preview||!loaded;
-  $('textured').disabled=!loaded||!preview?.hasMaterials;
+}
+
+function render(status){
+  const changed=lastStatus?.key!==status.key || lastStatus?.error!==status.error ||
+    lastStatus?.current?.generation!==status.current?.generation;
+  lastStatus=status;
+  const {asset,current,building,stale,error}=status;
+  library.status({...status,error:error||loadingError},displayed?.key,pending||building);
+  const failure=error||loadingError;
+  state(building?'Converting '+asset.name:failure?'Preview failed · '+asset.name:
+    pending?'Loading '+asset.name:stale?'Source changed':displayed?'Ready':'Waiting for preview',
+    failure?'error':displayed&&!building&&!pending&&!stale?'ready':'');
+  if(changed)inspectSelection();
+  diagnostic();
+  for(const id of controls)$(id).disabled=!preview||!displayed;
+  $('textured').disabled=!displayed||!preview?.hasMaterials;
   updateShading();
-  if(!loaded&&!pending&&!loadingError)message(building?'Importing Zoraban Girl…':error?'Conversion failed. See Inspector.':current?'Loading model…':'No cached model. Rebuild Asset.');
-  if(current&&preview&&current.generation!==loaded&&(!pending||pending!==current.generation)&&(!loadingError||retry)){
-    const generation=current.generation;pending=generation;retry=false;
-    if(!loaded)message('Loading Zoraban Girl…');
-    preview.load('/api/model.glb?generation='+generation,current.animation,preferences,current.preview_materials?.tiles).then(ok=>{
-      if(pending!==generation)return;
-      pending=null;if(ok){loaded=generation;rebuildHierarchy();bindTransport(current.animation);$('viewport').dataset.generation=generation;loadingError=null;message('');render(lastStatus);}
-    }).catch(e=>{if(pending!==generation)return;pending=null;loadingError='Model load failed: '+e.message;message(loadingError);render(lastStatus);});
+  if(!displayed)message(loadingError || (building?'Importing '+asset.name+'…':error?'Conversion failed. See Inspector.':
+    current?'Loading model…':'No cached model. Open a model to build it.'));
+}
+
+async function sync(command='status', key=target){
+  const id=++sequence;
+  clearTimeout(timer);
+  const query='model='+encodeURIComponent(key);
+  try{
+    const response=await fetch('/api/'+command+'?'+query,{cache:'no-store',method:command==='status'?'GET':'POST'});
+    const status=await response.json();
+    if(id!==sequence)return;
+    if(!response.ok)throw Error(status.error||'HTTP '+response.status);
+    target=key;
+    const {current,asset}=status;
+    pending=!!(preview && current && !status.building && !status.error && !status.stale &&
+      current.generation!==displayed?.current.generation && !loadingError);
+    render(status);
+    if(pending){
+      try{
+        const url='/api/model.glb?'+query+'&generation='+current.generation;
+        const ok=await preview.load(url,current.animation,preferences,current.preview_materials?.tiles);
+        if(ok){
+          displayed=status;
+          $('monitorName').textContent=asset.name;
+          $('viewport').dataset.generation=current.generation;
+          message('');
+          library.status(status,key,false);
+          rebuildHierarchy();
+          bindTransport(current.animation);
+        }
+      }catch(e){loadingError='Model load failed: '+e.message;}
+      pending=false;
+      render(status);
+    }else if(command==='open' && displayed?.key===key && !status.building && !status.error){
+      preview.frame();
+    }
+  }catch(e){
+    pending=false;
+    if(lastStatus)library.status(lastStatus,displayed?.key,false);
+    state(e.message,'error');
+    if(!displayed)message(e.message);
+  }finally{
+    if(id===sequence)timer=setTimeout(()=>sync(),lastStatus?.building?500:2500);
   }
 }
-function openReference(){if(loaded)preview?.frame();else if(lastStatus?.current){retry=true;render(lastStatus);}else if(!lastStatus?.building)$('rebuild').click();};
-$('rebuild').onclick=async()=>{
-  $('rebuild').disabled=true;loadingError=preview?null:loadingError;retry=true;
-  try{render(await request('/api/rebuild',{method:'POST'}));}catch(e){state(e.message,'error');$('rebuild').disabled=false;}
-};
-async function poll(){try{render(await request('/api/status'));}catch(e){state('Server unavailable','error');if(!loaded)message(e.message);}finally{setTimeout(poll,lastStatus?.building?500:2500);}}
-poll();
+
+function openModel(key,force=false){
+  if(pending||lastStatus?.building)return;
+  if(preview)loadingError=null;
+  pending=true;
+  if(lastStatus)library.status(lastStatus,displayed?.key,true);
+  sync(force?'rebuild':'open',key);
+}
+sync();

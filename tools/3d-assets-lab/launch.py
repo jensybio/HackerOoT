@@ -1,4 +1,4 @@
-"""Launch 3D Assets Lab 0.0.7.1 on a loopback-only browser workspace."""
+"""Launch 3D Assets Lab 0.0.7.2 on a loopback-only browser workspace."""
 import argparse
 import base64
 import hashlib
@@ -12,7 +12,7 @@ import sys
 from lab import ROOT, REPO
 from extractor.library import discover
 from preview_dependencies import install_three, FILES
-from viewer_backend import BuildCache
+from viewer_backend import BuildCache, ModelCaches, DEFAULT_KEY
 
 WEB = ROOT / "workspace"
 STATIC = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"),
@@ -31,6 +31,7 @@ class Server(ThreadingHTTPServer):
     def __init__(self, address, vendor, cache):
         super().__init__(address, Handler)
         self.vendor, self.cache = Path(vendor), cache
+        self.models = ModelCaches(cache, REPO)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -58,18 +59,25 @@ class Handler(BaseHTTPRequestHandler):
         url = urlsplit(self.path)
         if url.path == "/api/library":
             try:
-                return self.json(discover(REPO))
+                index = discover(REPO)
+                self.server.models.register(index)
+                return self.json(index)
             except (OSError, ValueError) as exc:
                 return self.json({"error": str(exc)}, 500)
+        key = parse_qs(url.query).get("model", [DEFAULT_KEY])[0]
         if url.path == "/api/status":
-            return self.json(self.server.cache.status())
+            try:
+                return self.json(self.server.models.status(key))
+            except KeyError:
+                return self.json({"error": "Unknown or unsupported model"}, 404)
         if url.path == "/api/model.glb":
             try:
                 generation = parse_qs(url.query)["generation"][0]
-                current = self.server.cache.status()["current"]
+                cache = self.server.models.get(key)
+                current = cache.current
                 if not current or generation != current["generation"]:
                     return self.json({"error": "Asset generation no longer current"}, 404)
-                return self.send_data(self.server.cache.model_path(generation).read_bytes(), "model/gltf-binary")
+                return self.send_data(cache.model_path(generation).read_bytes(), "model/gltf-binary")
             except (KeyError, OSError, ValueError):
                 return self.json({"error": "Model unavailable"}, 404)
         if url.path in STATIC:
@@ -84,12 +92,17 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.trusted() or self.headers.get("Origin") != f"http://127.0.0.1:{self.server.server_port}":
             return self.json({"error": "Loopback origin required"}, 403)
-        if self.path != "/api/rebuild":
+        url = urlsplit(self.path)
+        if url.path not in ("/api/open", "/api/rebuild"):
             return self.json({"error": "Not found"}, 404)
         if self.headers.get("Content-Length", "0") != "0":
             return self.json({"error": "Expected empty request"}, 400)
-        started = self.server.cache.request(force=True)
-        return self.json({"started": started, **self.server.cache.status()}, 202 if started else 409)
+        key = parse_qs(url.query).get("model", [DEFAULT_KEY])[0]
+        try:
+            data, code = self.server.models.request(key, force=url.path == "/api/rebuild")
+            return self.json(data, code)
+        except KeyError:
+            return self.json({"error": "Unknown or unsupported model"}, 404)
 
 
 def main():
@@ -106,7 +119,7 @@ def main():
             raise
         server = Server(("127.0.0.1", 0), vendor, cache)
     url = f"http://127.0.0.1:{server.server_port}/"
-    print(f"3D Assets Lab 0.0.7.1 — {url}", flush=True)
+    print(f"3D Assets Lab 0.0.7.2 — {url}", flush=True)
     cache.request()
     if not args.no_browser:
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]))

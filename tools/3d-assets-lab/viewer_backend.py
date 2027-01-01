@@ -1,4 +1,4 @@
-"""Reference asset cache and background build service, independent of HTTP/UI."""
+"""Per-model asset cache and background build service, independent of HTTP/UI."""
 import hashlib
 import json
 import re
@@ -11,6 +11,7 @@ from pathlib import Path
 
 from lab import ROOT, REPO, OUTPUT, python_path
 from extractor.source import DEFAULT_ASSET
+from extractor.targets import DEFAULT_KEY, targets
 from probe_worker import inspect_glb
 
 REFERENCE = {"id": "zoraban-girl", "name": "Zoraban Girl", "type": "Skeletal model",
@@ -20,18 +21,33 @@ CACHE = OUTPUT / "viewer-cache"
 ID = re.compile(r"[0-9a-f]{32}\Z")
 
 
-def fingerprint(repo=REPO, root=ROOT):
+def fingerprint(repo=REPO, root=ROOT, job=None):
     h = hashlib.sha256(b"3d-assets-lab-preview-materials-v1\0")
-    for base, folder in [(repo, DEFAULT_ASSET), (repo, OVERLAY)]:
+    folders = [DEFAULT_ASSET, OVERLAY]
+    if job:
+        h.update(json.dumps(job, sort_keys=True).encode())
+        folders = [job["source"]]
+        for base in ("assets/objects/", "extracted/ntsc-1.0/assets/objects/"):
+            folder = base + job["package"]
+            if folder not in folders and (repo / folder).is_dir():
+                folders.append(folder)
+        if job["overlay"]:
+            folder = "src/overlays/actors/" + job["overlay"]
+            if (repo / folder).is_dir():
+                folders.append(folder)
+    for folder in folders:
+        base = repo
         path = base / folder
-        if not path.is_dir():
-            raise FileNotFoundError(f"Missing reference source: {folder}")
+        if not path.is_dir() or not path.resolve().is_relative_to(repo.resolve()):
+            raise FileNotFoundError(f"Missing asset source: {folder}")
         for f in sorted(path.rglob("*")):
             if f.is_file() and f.suffix.lower() in {".c", ".h", ".png", ".inc"}:
+                if not f.resolve().is_relative_to(repo.resolve()):
+                    raise ValueError("Source outside checkout")
                 h.update(f.relative_to(base).as_posix().encode() + b"\0")
                 h.update(hashlib.sha256(f.read_bytes()).digest())
     for name in ("dependencies.json", "lab.py", "probe_worker.py", "adapters/fast64.py",
-                 "adapters/preview_materials.py", "extractor/source.py"):
+                 "adapters/preview_materials.py", "extractor/source.py", "extractor/targets.py"):
         h.update(name.encode() + b"\0" + hashlib.sha256((root / name).read_bytes()).digest())
     return h.hexdigest()
 
@@ -42,7 +58,7 @@ REQUIRED_STAGES = (
 )
 
 
-def completed_build(folder, exit_code, report, worker_exit):
+def completed_build(folder, exit_code, report, worker_exit, job=None):
     """Allow only an observed shutdown SIGSEGV after a fully verified export."""
     stages = report.get("stages", {})
     last = list(stages.items())[-1] if stages else ("startup", {})
@@ -73,23 +89,40 @@ def completed_build(folder, exit_code, report, worker_exit):
         fail(f"Final GLB could not be rechecked: {exc}")
     if actual != recorded:
         fail("Final GLB metrics differ from the worker report")
-    if (source.get("triangles") != 500 or source.get("bones") != 23
-            or actual["triangles"] != source["triangles"]
+    if report.get("target") != job:
+        fail("Worker returned the wrong model")
+    if not job and (source.get("triangles") != 500 or source.get("bones") != 23):
+        fail("Reference geometry/rig mismatch")
+    if (not source["bones"] or not source["triangles"] or actual["triangles"] != source["triangles"]
             or not actual["skins"] or not actual["skinned_primitives"] or not actual["skinned_nodes"]):
-        fail("Reference geometry or skin check failed")
+        fail("Geometry or skin check failed")
+    notices = [warning] if warning else []
     if not (actual["materials"] and actual["images"] and actual["textured_primitives"]):
-        fail("Preview did not export any textured primitives with embedded images")
+        if not job:
+            fail("Reference preview has no embedded textures")
+        notices.append("No embedded textures. Inspect geometry in Solid mode.")
+    if job and stages["preview_materials"]["result"].get("missing_textures"):
+        notices.append("Some texture references could not be resolved.")
     idle = stages["idle_animation"]["result"]
     clips = actual["clips"]
-    if (actual["animations"] != 1 or len(clips) != 1 or clips[0]["samples"] != idle["frames"]
-            or clips[0]["start"] != 0 or abs(clips[0]["end"] - (idle["frames"]-1)/idle["fps"]) > 1e-5):
-        fail(f"Idle joint animation timing mismatch: {clips}")
+    if job and idle and idle.get("warning"):
+        notices.append(idle["warning"])
+        idle = None
+    if idle:
+        if job and idle["symbol"] != job["clip"]["symbol"]:
+            fail("Animation belongs to another job")
+        if (actual["animations"] != 1 or len(clips) != 1 or clips[0]["samples"] != idle["frames"]
+                or clips[0]["start"] != 0 or abs(clips[0]["end"] - (idle["frames"]-1)/idle["fps"]) > 1e-5):
+            fail("Animation timing mismatch")
+    elif not job or actual["animations"]:
+        fail("Unexpected animation state")
+    warning = " ".join(notices) or None
     joint_sets = [set(names) for names in actual["joint_names_per_skin"]]
     bone_groups = source.get("bone_names_per_armature", {})
-    if (sum(map(len, bone_groups.values())) != 23
+    if (sum(map(len, bone_groups.values())) != source["bones"]
             or not all(any(set(names).issubset(joints) for joints in joint_sets)
                        for names in bone_groups.values())):
-        fail("Reference joints missing from exported skin")
+        fail("Imported joints missing from exported skin")
     return {"animation": idle, "source_metrics": source, "glb_metrics": actual,
             "timings": {name: stage.get("seconds") for name, stage in stages.items()},
             "export_mode": report["export_mode"], "worker_exit": worker_exit,
@@ -141,7 +174,12 @@ class BuildCache:
                 self.error = str(exc)
                 return False
             if not force and self.current and self.current["fingerprint"] == key:
-                return False
+                try:
+                    inspect_glb(self.model_path(self.current["generation"]))
+                    self.error = None
+                    return False
+                except (OSError, ValueError, KeyError, IndexError, TypeError, struct.error):
+                    self.current = None
             self.busy, self.error = True, None
             self.thread = threading.Thread(target=self._run, args=(key,), daemon=True)
             self.thread.start()
@@ -170,10 +208,14 @@ class BuildCache:
                 self.busy = False
 
     @staticmethod
-    def build(folder):
+    def build(folder, job=None):
         if not python_path().is_file():
             raise RuntimeError("Blender backend is not installed. Run lab.py setup first (see README).")
         command = [str(python_path()), str(ROOT / "lab.py"), "probe", "--output-dir", str(folder)]
+        if job:
+            target = folder / "target.json"
+            target.write_text(json.dumps(job))
+            command.extend(["--job", str(target)])
         log = folder / "build.log"
         with log.open("w") as stream:
             result = subprocess.run(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT, timeout=140)
@@ -182,4 +224,61 @@ class BuildCache:
             worker_exit = json.loads((folder / "worker_exit.json").read_text())
         except (OSError, ValueError) as exc:
             raise RuntimeError(f"Missing or incomplete worker report (exit {result.returncode}): {exc}\nLog: {log}") from exc
-        return completed_build(folder, result.returncode, report, worker_exit)
+        return completed_build(folder, result.returncode, report, worker_exit, job)
+
+
+class ModelCaches:
+    """One cache per indexed skeleton. Only one disposable bpy worker at a time."""
+    def __init__(self, reference, repo=REPO):
+        self.repo = repo
+        self.lock = threading.RLock()
+        self.caches = {DEFAULT_KEY: reference}
+        self.root = reference.path / "models" if reference else None
+        self.jobs = {}
+
+    def folder(self, key):
+        return self.root / hashlib.sha256(key.encode()).hexdigest()
+
+    def register(self, index):
+        jobs = targets(index)
+        with self.lock:
+            self.jobs = jobs
+            for model in index["models"]:
+                key = model["key"]
+                if self.root and key in jobs and (key in self.caches or (self.folder(key)/"current.json").exists()):
+                    state = self.get(key).status()
+                    model["cache"] = self.brief(state)
+
+    @staticmethod
+    def brief(state):
+        return dict(cached=bool(state["current"]), warning=(state["current"] or {}).get("warning"),
+                    building=state["building"], stale=state["stale"], error=state["error"])
+
+    def get(self, key):
+        with self.lock:
+            if key == DEFAULT_KEY:
+                return self.caches[key]
+            job = self.jobs[key]
+            cache = self.caches.get(key)
+            if not cache or (cache.job != job and not cache.busy):
+                cache = BuildCache(self.folder(key), key=lambda: fingerprint(self.repo, job=job),
+                                   builder=lambda folder: BuildCache.build(folder, job))
+                cache.job = job
+                self.caches[key] = cache
+            return cache
+
+    def status(self, key):
+        with self.lock:
+            cache = self.get(key)
+            state = cache.status()
+            state["key"] = key
+            state["asset"] = REFERENCE if key == DEFAULT_KEY else cache.job
+            return state
+
+    def request(self, key, force=False):
+        with self.lock:
+            cache = self.get(key)
+            if any(other.busy for other in self.caches.values() if other is not cache):
+                return {"busy": True, "error": "Another model is converting. Try again when ready."}, 409
+            started = cache.request(force=force)
+            return {"started": started, **self.status(key)}, 202 if started else 200

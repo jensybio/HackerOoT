@@ -20,6 +20,7 @@ def configure_oot(bpy, repo: Path):
     """Select OoT before touching any game-dependent RNA getters."""
     scene = bpy.context.scene
     scene.gameEditorMode = "OOT"
+    scene.fast64.oot.oot_version = "ntsc-1.0"
     scene.fast64.oot.oot_decomp_path = str(repo.resolve())
     if scene.gameEditorMode != "OOT":
         raise RuntimeError("Fast64 did not select OoT mode")
@@ -185,3 +186,61 @@ def import_reference_idle(bpy, repo, addon_name, objects):
     # NTSC En_Zoraban_Girl advances one sample per gameplay update.
     return {"name": "Idle", "symbol": symbol, "frames": 31,
             "fps": scene.render.fps, "playback_fps": 20}
+
+
+def import_skeleton(bpy, repo, addon_name, job):
+    """Use Fast64's normal decomp path resolution, including extracted assets."""
+    from types import SimpleNamespace
+    importer = importlib.import_module(f"{addon_name}.fast64_internal.z64.skeleton.importer.functions")
+    defaults = bpy.context.scene.fast64.oot.skeletonImportSettings
+    overlay = job["overlay"]
+    if overlay and not (repo / "src/overlays/actors" / overlay).is_dir():
+        overlay = None
+    # None explicitly disables Fast64's actor lookup. RNA strings alone
+    # cannot express this, so pass settings to the importer's Python API.
+    settings = SimpleNamespace(
+        mode="Generic", isCustom=False, customPath="", folder=job["package"], name=job["skeleton"],
+        actorOverlayName=overlay, autoDetectActorScale=bool(overlay), actorScale=defaults.actorScale,
+        flipbookUses2DArray=False, import_animations=False, applyRestPose=False,
+        removeDoubles=defaults.removeDoubles, importNormals=defaults.importNormals, drawLayer=defaults.drawLayer)
+    importer.ootImportSkeletonC(str(repo), settings)
+
+
+def check_clip(data, bones):
+    values, joints, threshold, frames = data
+    # One translation triplet followed by one rotation triplet per limb.
+    if len(joints) != bones + 1 or not 1 <= frames <= 32767 or not 0 <= threshold <= len(values):
+        raise ValueError(f"Incompatible clip: {len(joints)} triplets for {bones} bones, {frames} frames")
+    for triplet in joints:
+        if len(triplet) != 3 or any(index < 0 or index + (1 if index < threshold else frames) > len(values)
+                                   for index in triplet):
+            raise ValueError("Animation channel outside frame data")
+    return frames
+
+
+def import_single_clip(bpy, repo, addon_name, objects, job):
+    clip = job.get("clip")
+    if not clip:
+        return None
+    rig, = (obj for obj in objects if obj.type == "ARMATURE")
+    importer = importlib.import_module(f"{addon_name}.fast64_internal.z64.animation.importer.functions")
+    utility = importlib.import_module(f"{addon_name}.fast64_internal.z64.utility")
+    path, symbol = str(repo / clip["path"]), clip["symbol"]
+    try:
+        data = importer.ootGetAnimationData(path, importer.getImportData([path]), symbol, False)
+        frames = check_clip(data, len(rig.data.bones))
+        importer.ootImportNonLinkAnimationC(rig, path, symbol, utility.getOOTScale(rig.ootActorScale), False)
+        action = rig.animation_data.action
+        if not action or tuple(action.frame_range) != (0, frames - 1):
+            raise ValueError("Unexpected action frame range")
+    except Exception as exc:
+        # A bad optional animation must not prevent skeleton inspection.
+        import traceback
+        traceback.print_exc()
+        rig.animation_data_clear()
+        return {"warning": f"Skipped {symbol}: {exc}"}
+    scene = bpy.context.scene
+    scene.render.fps, scene.render.fps_base = 30, 1.0
+    scene.frame_start, scene.frame_end = 0, frames - 1
+    scene.frame_set(0)
+    return {"name": symbol, "symbol": symbol, "frames": frames, "fps": 30, "playback_fps": 20}

@@ -50,7 +50,7 @@ def setup():
     print("Dependency setup complete. Run lab.py probe.")
 
 
-def probe(profile, discover_only=False, timeout=120, output_dir=None):
+def probe(profile, discover_only=False, timeout=120, output_dir=None, job=None):
     if not python_path().is_file():
         raise SystemExit("Missing local Python environment. Run setup first.")
     OUTPUT.mkdir(exist_ok=True)
@@ -67,6 +67,8 @@ def probe(profile, discover_only=False, timeout=120, output_dir=None):
     command = [python_path(), ROOT / "probe_worker.py"]
     if output_dir is not None:
         command.extend(["--output-dir", Path(output_dir).resolve()])
+    if job:
+        command.extend(["--job", Path(job).resolve()])
     if profile:
         command.extend(["--profile", Path(profile).resolve()])
     if discover_only:
@@ -105,6 +107,7 @@ def main():
     inv.add_argument("--asset", default=DEFAULT_ASSET)
     p = sub.add_parser("probe")
     group = p.add_mutually_exclusive_group()
+    group.add_argument("--job", type=Path, help=argparse.SUPPRESS)
     group.add_argument("--profile", help="Explicit Fast64 import profile JSON")
     group.add_argument("--discover-only", action="store_true", help="Stop after importer discovery")
     p.add_argument("--output-dir", type=Path, help=argparse.SUPPRESS)
@@ -120,7 +123,7 @@ def main():
     else:
         if args.timeout <= 0:
             parser.error("--timeout must be positive")
-        return probe(args.profile, args.discover_only, args.timeout, args.output_dir)
+        return probe(args.profile, args.discover_only, args.timeout, args.output_dir, args.job)
     return 0
 
 

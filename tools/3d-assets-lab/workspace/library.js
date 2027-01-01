@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-const reference = 'object_zoraban_girl/gZorabanGirlSkel';
+export const reference = 'object_zoraban_girl/gZorabanGirlSkel';
 const fallback = {key:reference, package:'object_zoraban_girl', name:'Zoraban Girl',
   category:'NPCs', symbol:'gZorabanGirlSkel', kind:'Skeleton', related:['object_zoraban_girl']};
 
@@ -19,7 +19,7 @@ function persist(id) {
   try {
     const saved=localStorage.getItem(key);
     if(saved!==null)input.value=saved;
-    if(id==='category' && !input.value)input.value='All';
+    if((id==='category'||id==='modelType') && !input.value)input.value='All';
   }catch{}
   input.addEventListener('input',()=>{try{localStorage.setItem(key,input.value);}catch{}});
 }
@@ -40,35 +40,64 @@ function sourceRows(pkg) {
   ];
 }
 
-export function createLibrary(inspect, openReference) {
+export function createLibrary(inspect, openModel) {
   let index, packages=new Map(), active=fallback, selected, resource, mode='models';
-  let selectedButton, resourceButton, cache;
+  let selectedButton, resourceButton, busy=false, displayed=null;
+  const states=new Map(), marks=new Map();
   const expanded=new Set(), groups=new Set();
-  for(const id of ['modelSearch','objectSearch','category'])persist(id);
+  for(const id of ['modelSearch','objectSearch','category','modelType'])persist(id);
 
   function highlight(old, next) {
     old?.setAttribute('aria-pressed','false');
     next.setAttribute('aria-pressed','true');
     return next;
   }
-  function status(state) {
-    cache=state;
-    const mark=$('referenceCache');
-    if(!mark || !state)return;
-    const {current,building,stale,error}=state;
-    mark.replaceChildren(node('span',current&&!stale?'cached':'',building?'◌':current?'●':'○'));
-    const alert=error || current?.warning || (stale?'Source changed':'');
-    if(alert)mark.append(node('span','issue','⚠'));
-    mark.title=[building?'Converting':current?'Cached':'Not cached',alert].filter(Boolean).join(' · ');
+  const supported=model=>model.key===reference || model.previewable;
+  function paint(model){
+    const entry=marks.get(model.key);
+    if(!entry)return;
+    const {row,mark}=entry;
+    row.classList.toggle('on-monitor',displayed===model.key);
+    const state=states.get(model.key)??{};
+    const issue=state.error || state.warning || (state.stale?'Source changed':'') ||
+      packages.get(model.package)?.issues[0] || (model.blocked?.startsWith('Missing')?model.blocked:'');
+    const icon=!supported(model)?'—':state.building?'◌':state.cached?'●':'○';
+    const title=model.blocked || (state.building?'Converting':state.cached?'Cached':'Not cached');
+    mark.replaceChildren(node('span',state.cached&&!state.stale?'cached':'',icon));
+    if(issue)mark.append(node('span','issue','⚠'));
+    mark.title=[title,issue].filter(Boolean).join(' · ');
     mark.setAttribute('aria-label',mark.title);
   }
+  function footer(){
+    const state=states.get(active.key)??{};
+    $('openModel').disabled=$('rebuild').disabled=busy || !supported(active);
+    $('cacheState').textContent=active.blocked || (state.building?'Converting…':state.error?'Preview failed':
+      state.stale?'Source changed':state.cached?(state.warning?'Cached · warning':'Cached'):'Not cached');
+  }
+  function status(state, shown, locked){
+    const key=state.key??reference;
+    const previous=displayed;
+    displayed=shown;
+    busy=locked;
+    states.set(key,{cached:!!state.current,warning:state.current?.warning,
+                    error:state.error,building:state.building,stale:state.stale});
+    for(const id of new Set([previous,displayed,key])){
+      const entry=marks.get(id);
+      if(entry)paint(entry.model);
+    }
+    footer();
+  }
+  $('openModel').onclick=()=>openModel(active.key);
+  $('rebuild').onclick=()=>openModel(active.key,true);
   function drawModels() {
     const query=$('modelSearch').value.trim().toLowerCase(), category=$('category').value;
     const list=$('models'), fragment=document.createDocumentFragment();
+    marks.clear();
     let count=0;
     const models=index?.models ?? [];
     const entries=models.some(m=>m.key===reference)?models:[fallback,...models];
     for(const model of entries){
+      if($('modelType').value!=='All' && $('modelType').value!==model.kind)continue;
       if(category!=='All' && model.category!==category)continue;
       if(!matches(query,model.name,model.symbol,model.package,packages.get(model.package)?.id))continue;
       const isRef=model.key===reference;
@@ -77,22 +106,17 @@ export function createLibrary(inspect, openReference) {
         selectedButton=highlight(selectedButton,row);
         inspect();
       });
-      if(isRef){
-        row.id='asset';
-        row.ondblclick=openReference;
-        row.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();row.click();openReference();}};
-      }
+      if(isRef)row.id='asset';
+      const open=()=>{if(!busy && supported(model))openModel(model.key);};
+      row.ondblclick=open;
+      row.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();if(!e.repeat){row.click();open();}}};
       const title=node('span','asset-title',model.name);
       title.append(node('small','',model.package));
-      const mark=node('span','cache-mark',isRef?'○':'—');
+      const mark=node('span','cache-mark');
       if(isRef)mark.id='referenceCache';
-      else mark.title='Indexed only · preview unavailable';
-      const pkg=packages.get(model.package);
-      if(!isRef && pkg && (pkg.issues.length || !hasSource(pkg))){
-        mark.append(node('span','issue','⚠'));
-        mark.title=pkg.issues[0] || 'No local C source found';
-      }
-      row.title=model.symbol+' · '+(isRef?'Double-click or Enter to frame preview':'Inspect metadata only');
+      marks.set(model.key,{model,row,mark});
+      paint(model);
+      row.title=model.symbol+' · '+(model.blocked || 'Double-click or Enter to open');
       row.append(title,node('span','asset-type',model.category),mark);
       row.setAttribute('aria-pressed',String(model===active));
       if(model===active)selectedButton=row;
@@ -102,7 +126,7 @@ export function createLibrary(inspect, openReference) {
     $('modelCount').textContent=count+' models';
     if(!count)fragment.append(node('div','library-empty','No matching models'));
     list.replaceChildren(fragment);
-    status(cache);
+    footer();
   }
 
   function drawObjects(reveal=false) {
@@ -184,7 +208,7 @@ export function createLibrary(inspect, openReference) {
   }
 
   function details(){
-    if(mode==='models' && active.key===reference)return null;
+    if(mode==='models' && active.key===(displayed??reference))return null;
     if(mode==='objects'){
       if(!selected)return {title:'Objects',rows:[['Index','No package selected']]};
       if(resource)return {title:resource.name,rows:[
@@ -195,7 +219,8 @@ export function createLibrary(inspect, openReference) {
     }
     const pkg=packages.get(active.package);
     return {title:active.name,rows:[
-      ['Preview','Indexed only · monitor remains on Zoraban Girl'],
+      ['Preview',active.blocked || (states.get(active.key)?.cached?'Cached':'Double-click or Enter to open')],
+      ...[states.get(active.key)?.error].filter(Boolean).map(e=>['Error',e]),
       ['Category',active.category],[active.kind,active.symbol],
       ...active.related.slice(1).map(name=>['Associated package',name]),
       ...(pkg?sourceRows(pkg):[])
@@ -205,7 +230,7 @@ export function createLibrary(inspect, openReference) {
     const changed=mode!==next;
     mode=next;
     $('indexNote').hidden=mode==='hierarchy';
-    $('cacheState').parentElement.hidden=active.key!==reference;
+    footer();
     if(next==='objects' && changed){
       selected=packages.get(active.package);
       resource=null;
@@ -220,6 +245,7 @@ export function createLibrary(inspect, openReference) {
       const data=await response.json();
       if(!response.ok)throw Error(data.error||'HTTP '+response.status);
       index=data;
+      for(const model of index.models)if(model.cache)states.set(model.key,model.cache);
       packages=new Map(index.objects.map(p=>[p.name,p]));
       active=index.models.find(m=>m.key===active.key)??fallback;
 
@@ -243,10 +269,10 @@ export function createLibrary(inspect, openReference) {
     link.click();
     setTimeout(()=>URL.revokeObjectURL(link.href),1000);
   };
-  $('modelSearch').oninput=$('category').onchange=drawModels;
+  $('modelType').onchange=$('modelSearch').oninput=$('category').onchange=drawModels;
   $('objectSearch').oninput=$('related').onchange=()=>drawObjects();
   $('rescan').onclick=scan;
   drawModels();
   scan();
-  return {details,show,status, inspectingPreview:()=>mode==='hierarchy' || (mode==='models' && active.key===reference)};
+  return {details,show,status, selectedKey:()=>mode==='models'?active.key:null};
 }

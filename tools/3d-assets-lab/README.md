@@ -1,4 +1,4 @@
-# 3D Assets Lab 0.0.7.1 — Asset Discovery & Library Navigation
+# 3D Assets Lab 0.0.7.2 — Skeletal previews & per-model cache
 
 Experimental, source-first asset inspection for Hero of Blocks (HackerOoT).
 A local four-panel model viewer built on the verified 0.0.1 conversion pipeline.
@@ -30,11 +30,23 @@ JS modules, local inventory metadata, status and the current generated model.
 
 ## Library
 
-- **Models** opens first. Search by label, symbol, package or ID. Category and
-  search filters persist per browser origin. Selecting a candidate updates
-  Inspector only. The monitor, timeline and hierarchy stay on Zoraban Girl,
-  the only preview supported in this release. Double-click her row or press
-  Enter on it to frame her or retry loading. Rebuild affects her preview only.
+- **Models** opens first. Search by label, symbol, package or ID. All Types,
+  Skeletal and Static combine with categories. Filters persist per browser origin.
+  Select a candidate for metadata. Double-click, press Enter on the row or use
+  **Open** to request a preview. The left accent marks the displayed model.
+  **Rebuild** forces a fresh conversion of the selected model. A failed
+  conversion leaves the monitor, hierarchy and playback on the last good model.
+- Generic imports target NTSC 1.0 Normal and Flex skeletons with Standard
+  limbs and local C definitions. Eligibility is not a successful import.
+  Static display lists, Curve, Skin and LOD remain browsable metadata.
+  Known actor overlays help Fast64 find scales and texture arrays. Other
+  skeletons use the default scale and may have missing dynamic textures.
+- For one skeleton and one standard animation in the same package, the
+  adapter checks translation/rotation triplet counts, data bounds and action
+  length. A rejected clip produces a warning and rig-only preview. Ambiguous
+  or external clips are left for the animation library. Structural checks
+  cannot establish artistic fit. Playback defaults to 20 samples/s without
+  actor-specific multipliers, interpolation or scripted limb overrides.
 - **Objects** highlights packages related to the selected model. Use **Related
   only** to isolate them, or search for an ID, package or resource symbol.
   Expand a package and a resource group to inspect individual declarations.
@@ -93,7 +105,7 @@ Blender, run `python3 tools/3d-assets-lab/lab.py index` from the repo root.
   saved proportions, not the model or camera. Layout is saved per browser origin.
 - Inspector reports source and GLB metrics, embedded image counts, imported
   texture formats, default-eye status and unresolved texture references.
-- **Animation Timeline** opens Idle on frame 1 of 31, paused. The reference
+- **Animation Timeline** opens Zoraban Girl’s Idle on frame 1 of 31, paused. The reference
   adapter imports the actor's idle C file through the pinned Fast64 non-Link
   importer. GLB keys are spaced at 30 Hz. The NTSC actor advances 20 samples
   per second at 1×, so all 31 frames play in 1.55 seconds. The time display
@@ -111,10 +123,12 @@ Blender, run `python3 tools/3d-assets-lab/lab.py index` from the repo root.
 ### Cache and rebuild
 
 The cache is under `output/viewer-cache/`, with a separate worker output
-folder per generation. Fingerprinting includes the reference object's C/H/PNG/
+folder per generation. Other skeletons use models/<hash of package/symbol>/.
+One conversion runs at a time. Open checks the fingerprint before reuse.
+Rescan refreshes library status. Fingerprinting includes the object's C/H/PNG/
 INC files, actor overlay files, pinned dependencies and conversion code.
 Uncommitted edits to these inputs invalidate the cache; external includes
-outside those directories are not covered yet. Rebuild Asset always regenerates.
+outside those directories are not covered yet. Rebuild always regenerates.
 The previous successful preview is retained on build errors. A confirmed
 worker SIGSEGV after all conversion gates and the final report have completed may
 be published only if the final GLB independently matches the recorded geometry
@@ -122,7 +136,7 @@ and skin metrics. This remains a visible backend warning. Unexpected exits,
 incomplete reports and failed verification are rejected. Changes during
 conversion reject publication; older generations and diagnostic logs are
 retained locally for debugging (can be removed with the server stopped).
-Version 0.0.7.1 regenerates the cached preview on first launch after upgrading.
+Version 0.0.7.2 regenerates the cached preview on first launch after upgrading.
 Game source is read-only and generated previews stay in the local cache.
 
 ## Run from the Hero of Blocks checkout

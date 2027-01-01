@@ -219,6 +219,7 @@ def main():
     global OUTPUT, REPORT
     parser = argparse.ArgumentParser()
     parser.add_argument("--profile", type=Path)
+    parser.add_argument("--job", type=Path)
     parser.add_argument("--discover-only", action="store_true")
     parser.add_argument("--output-dir", type=Path)
     args = parser.parse_args()
@@ -226,11 +227,15 @@ def main():
         OUTPUT = args.output_dir.resolve()
         REPORT = OUTPUT / "probe.json"
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    report = {"version": "0.0.7.1", "export_mode": "preview-materials", "stages": {}, "asset_import": "not tested"}
+    report = {"version": "0.0.7.2", "export_mode": "preview-materials", "stages": {}, "asset_import": "not tested"}
     for stale in ("smoke.glb", "asset.glb", "smoke.partial.glb", "asset.partial.glb"):
         (OUTPUT / stale).unlink(missing_ok=True)
     save_report(report)
-    record(report, "asset_inventory", lambda: asset_inventory(REPO))
+    job = json.loads(args.job.read_text()) if args.job else None
+    report["target"] = job
+    if not record(report, "asset_inventory", lambda: asset_inventory(REPO, job["source"])
+                  if job else asset_inventory(REPO)):
+        return 1
 
     def load_bpy():
         global bpy
@@ -285,7 +290,9 @@ def main():
     def import_asset():
         before = {obj.name for obj in bpy.context.scene.objects}
         default_eye = None
-        if args.profile:
+        if job:
+            fast64.import_skeleton(bpy, REPO, addon_name, job)
+        elif args.profile:
             fast64.import_with_profile(bpy, json.loads(args.profile.read_text()))
         else:
             default_eye = fast64.import_reference_preview(bpy, REPO, addon_name)
@@ -297,7 +304,9 @@ def main():
         metrics["excluded_meshes_and_armatures"] = sorted({
             obj.name for obj in bpy.data.objects if obj.type in {"MESH", "ARMATURE"}
             and obj.name not in included})
-        if args.profile is None and (metrics["triangles"] != 500 or metrics["bones"] != 23):
+        if job and (metrics["armatures"] != 1 or not metrics["bones"] or not metrics["triangles"]):
+            raise ValueError("Expected one nonempty rig with geometry")
+        if not job and args.profile is None and (metrics["triangles"] != 500 or metrics["bones"] != 23):
             raise ValueError(f"Reference geometry/rig mismatch: {metrics}")
         return metrics
 
@@ -310,11 +319,13 @@ def main():
         report["asset_import"] = "imported; export in progress"
         ok = record(report, "preview_materials", lambda: preview_materials.translate(bpy, imported_objects, addon_name))
         if ok and not args.profile:
-            ok = record(report, "idle_animation", lambda: fast64.import_reference_idle(
+            ok = record(report, "idle_animation", lambda: fast64.import_single_clip(
+                bpy, REPO, addon_name, imported_objects, job) if job else fast64.import_reference_idle(
                 bpy, REPO, addon_name, imported_objects))
         if ok:
+            clip = report["stages"].get("idle_animation", {}).get("result") or {}
             ok = record(report, "asset_glb", lambda: export_glb(
-                bpy, OUTPUT / "asset.glb", imported_objects, metrics, textured=True, animated=not args.profile))
+                bpy, OUTPUT / "asset.glb", imported_objects, metrics, textured=True, animated="frames" in clip))
     report["asset_import"] = "preview exported; fidelity unverified" if ok else "failed"
     save_report(report)
     return 0 if ok else 1
