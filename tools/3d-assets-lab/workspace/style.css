@@ -35,13 +35,24 @@ button,select{font:inherit;color:inherit;min-width:0;border:1px solid var(--line
 .monitor .head-actions{flex-shrink:1}
 .monitor h2,#clearJoint{flex:none}
 
-#transport{padding:12px 16px;overflow:auto;display:flex;flex-direction:column;gap:12px;font-size:12px}
+#transport{padding:9px 12px;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px;font-size:12px}
 .clip-row,.transport-row,.transport-row label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .clip-row label,#frameCount{color:var(--muted)}
 #clip{max-width:60%;min-width:90px}
 #frameCount{margin-left:auto;font-variant-numeric:tabular-nums}
-#progress{width:100%;height:6px;flex:none;accent-color:var(--accent)}
 .transport-row label{gap:4px;cursor:pointer}
 .transport-row input{accent-color:var(--accent);margin:0}
 #loop{margin-left:6px}
 #play{min-width:64px}
+#timecode{font:12px ui-monospace,monospace;color:var(--accent);white-space:nowrap}
+.transport-row svg{display:block;width:14px;height:16px;fill:currentColor}
+.transport-row .seg{align-items:stretch}
+#scrubber{position:relative;flex:0 0 58px;border:1px solid var(--line);border-radius:4px;background:#141c20;cursor:ew-resize;touch-action:none;user-select:none;overflow:hidden}
+#track{position:absolute;inset:0 16px;pointer-events:none}
+#ruler span{position:absolute;top:3px;bottom:0;transform:translateX(-50%);color:var(--muted);font:10px/14px ui-monospace,monospace}
+#ruler span::after{content:"";position:absolute;top:21px;bottom:5px;width:1px;left:50%;background:#78928e45}
+#ruler span:not(:empty)::after{top:16px;background:#96b9af70}
+#lane{position:absolute;inset:29px 0 5px;background:#355f5366;border-block:1px solid #518b7a}
+#playhead{position:absolute;top:16px;bottom:0;background:var(--accent);width:2px;transform:translateX(-1px)}
+#playhead::before{content:"";position:absolute;left:-5px;width:12px;height:12px;background:var(--accent);clip-path:polygon(0 0,100% 0,100% 55%,50% 100%,0 55%)}
+#scrubber:active #playhead,#scrubber:active #playhead::before{background:#d1fff1}

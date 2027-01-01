@@ -1,4 +1,4 @@
-# 3D Assets Lab 0.0.5.1 — Texture Mapping & Mirroring
+# 3D Assets Lab 0.0.6 — Animation Inspector
 
 Experimental, source-first asset inspection for Hero of Blocks (HackerOoT).
 A local four-panel model viewer built on the verified 0.0.1 conversion pipeline.
@@ -64,8 +64,14 @@ JS modules, and the current generated model.
   texture formats, default-eye status and unresolved texture references.
 - **Animation Timeline** opens Idle on frame 1 of 31, paused. The reference
   adapter imports the actor's idle C file through the pinned Fast64 non-Link
-  importer. The GLB contains the active action sampled at 30 fps. This is the
-  preview rate, independent of the game's display update cadence.
+  importer. GLB keys are spaced at 30 Hz. The NTSC actor advances 20 samples
+  per second at 1×, so all 31 frames play in 1.55 seconds. The time display
+  shows the start of the selected frame and total clip duration at 1×.
+  Drag or click the ruler to pause and inspect a pose. Use Home/End or the
+  outer buttons for the first/last frame. Left/Right steps one frame
+  (Shift steps five). Space toggles playback when the timeline or viewport
+  has focus. Form controls keep their native keyboard behavior. The speed
+  selector changes playback from 0.25× to 2× without changing the pose keys.
   Play/Pause holds the current pose, Stop returns to frame 1, and Rest Pose
   toggles the bind pose. Loop defaults on and Autoplay defaults off. Both
   preferences persist per browser origin. Frame (F) refits the current pose.
@@ -85,7 +91,7 @@ and skin metrics. This remains a visible backend warning. Unexpected exits,
 incomplete reports and failed verification are rejected. Changes during
 conversion reject publication; older generations and diagnostic logs are
 retained locally for debugging (can be removed with the server stopped).
-Version 0.0.5.1 regenerates the cached preview on first launch after upgrading.
+Version 0.0.6 regenerates the cached preview on first launch after upgrading.
 Game source is read-only and generated previews stay in the local cache.
 
 ## Run from the Hero of Blocks checkout
@@ -153,6 +159,8 @@ asset directory. All generated output stays in the ignored output directory.
 ```sh
 cd tools/3d-assets-lab
 python3 -m unittest discover -s tests -v
+# Timing and pose tests (Node 22+ after initial Three.js setup):
+node tests/playback.mjs
 # Optional synthetic WebGL browser test (requires Playwright + Chromium):
 HOB_TEST_BROWSER=1 python3 -m unittest discover -s tests -p test_viewer.py -v
 ```

@@ -4,8 +4,11 @@ export class Playback {
   constructor(model, clips, metadata) {
     this.mixer = new AnimationMixer(model);
     this.clips = clips;
-    this.fps = metadata?.fps ?? 30;
-    this.frames = clips.map(clip => Math.round(clip.duration * this.fps) + 1);
+    // GLB sample spacing and actor playback rate are separate clocks.
+    this.sampleRate = metadata?.fps ?? 30;
+    this.fps = metadata?.playback_fps ?? this.sampleRate;
+    this.speed = 1;
+    this.frames = clips.map(clip => Math.round(clip.duration * this.sampleRate) + 1);
     this.loop = true;
     this.playing = false;
     this.index = -1;
@@ -34,8 +37,18 @@ export class Playback {
   sample(frame) {
     // Evaluate exact source samples, including the final key of a looping clip.
     this.frame = frame;
-    this.action.time = Math.min(frame / this.fps, this.action.getClip().duration);
+    this.action.time = Math.min(frame / this.sampleRate, this.action.getClip().duration);
     this.mixer.update(0);
+  }
+  seek(frame) {
+    if (!this.action) return;
+    this.pause();
+    this.elapsed = Math.max(0, Math.min(this.count - 1, Math.round(frame)));
+    this.sample(this.elapsed);
+  }
+  setSpeed(speed, now = performance.now()) {
+    if (this.playing) this.tick(now);
+    this.speed = speed;
   }
   play() {
     if (!this.action) this.select(0, false);
@@ -48,13 +61,11 @@ export class Playback {
   }
   stop() {
     if (!this.action) this.select(0, false);
-    this.pause();
-    this.elapsed = 0;
-    this.sample(0);
+    this.seek(0);
   }
   tick(now) {
     if (!this.playing) return false;
-    this.elapsed += Math.max(0, now - this.lastTime) * this.fps / 1000;
+    this.elapsed += Math.max(0, now - this.lastTime) * this.fps * this.speed / 1000;
     this.lastTime = now;
     if (this.elapsed >= this.count) {
       if (this.loop) this.elapsed %= this.count;

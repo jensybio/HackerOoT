@@ -11,7 +11,7 @@
 </head>
 <body>
   <header class="top">
-    <div class="brand"><svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/></svg><h1>3D Assets Lab</h1><span class="version">0.0.5.1</span></div>
+    <div class="brand"><svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/></svg><h1>3D Assets Lab</h1><span class="version">0.0.6</span></div>
     <div class="top-actions"><span class="engine"><i id="statusDot"></i><span id="engineState" role="status">Connecting…</span></span><button id="resetWorkspace">Reset Workspace</button></div>
   </header>
   <main id="workspace">
@@ -72,11 +72,29 @@
         <div class="clip-row">
           <label for="clip">Animation</label><select id="clip"></select>
           <span id="frameCount"></span>
+          <span id="timecode" title="Clip time / duration at 1×"></span>
         </div>
-        <progress id="progress" aria-label="Animation progress" max="1" value="0"></progress>
+        <div id="scrubber" role="slider" aria-label="Animation frame" tabindex="0"
+             aria-valuemin="1" aria-valuemax="1" aria-valuenow="1">
+          <div id="track">
+            <div id="ruler" aria-hidden="true"></div>
+            <div id="lane" aria-hidden="true"></div>
+            <div id="playhead" aria-hidden="true"></div>
+          </div>
+        </div>
         <div class="transport-row">
-          <button id="play" class="primary">Play</button>
-          <button id="stop">Stop</button>
+          <div class="seg" role="group" aria-label="Playback controls">
+            <button id="first" title="First frame (Home)" aria-label="First frame"><svg viewBox="0 0 16 16"><path d="M2 2h2v12H2zM14 2 5 8l9 6z"/></svg></button>
+            <button id="prev" title="Previous frame (←) · Shift for five" aria-label="Previous frame"><svg viewBox="0 0 16 16"><path d="M12 2 3 8l9 6z"/></svg></button>
+            <button id="play" class="primary" title="Play or pause (Space)">Play</button>
+            <button id="stop" title="Return to first frame">Stop</button>
+            <button id="next" title="Next frame (→) · Shift for five" aria-label="Next frame"><svg viewBox="0 0 16 16"><path d="M4 2l9 6-9 6z"/></svg></button>
+            <button id="last" title="Last frame (End)" aria-label="Last frame"><svg viewBox="0 0 16 16"><path d="M12 2h2v12h-2zM2 2l9 6-9 6z"/></svg></button>
+          </div>
+          <select id="speed" aria-label="Playback speed" title="Playback speed">
+            <option value="0.25">0.25×</option><option value="0.5">0.5×</option>
+            <option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option>
+          </select>
           <button id="rest" aria-pressed="false">Rest Pose</button>
           <label><input id="loop" type="checkbox" checked> Loop</label>
           <label><input id="autoplay" type="checkbox"> Autoplay</label>

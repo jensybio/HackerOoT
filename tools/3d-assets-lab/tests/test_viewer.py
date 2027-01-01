@@ -210,6 +210,7 @@ class ViewerTest(unittest.TestCase):
             axis = tile_axis(SimpleNamespace(mask=1, clamp=True, mirror=True,
                                              low=0, high=3, shift=0), 2, 1)
             return {**builder(folder, textured=True), "warning":"Synthetic shutdown warning",
+                    "animation":{"name":"Idle","frames":31,"fps":30,"playback_fps":20},
                     "preview_materials":{"tiles":{"Sample":[axis, axis]},
                                          "texture_formats":["RGBA"], "missing_textures":[]}}
         self.cache.builder=warned_builder
@@ -277,6 +278,32 @@ class ViewerTest(unittest.TestCase):
                 expect(page.locator("#inspectedName")).to_have_text("Upper joint")
                 expect(page.locator("#metadata")).to_contain_text("0, 1.4, 0")
                 count = page.locator("#frameCount")
+                expect(count).to_contain_text("Frame 1 / 31")
+                expect(count).to_contain_text("20 fps")
+                expect(page.locator("#timecode")).to_have_text("00:00.000 / 00:01.550")
+                slider = page.locator("#scrubber")
+                slider.click()
+                expect(count).to_contain_text("Frame 16 / 31")
+                slider.press("Shift+ArrowRight")
+                expect(count).to_contain_text("Frame 21 / 31")
+                slider.press("End")
+                expect(count).to_contain_text("Frame 31 / 31")
+                page.locator("#prev").click()
+                expect(count).to_contain_text("Frame 30 / 31")
+                page.locator("#speed").select_option("0.25")
+                expect(count).to_contain_text("5 fps")
+                page.locator("#speed").select_option("1")
+                slider.press("Home")
+                slider.press("Space")
+                expect(page.locator("#play")).to_have_text("Pause")
+                box = slider.bounding_box()
+                page.mouse.move(box["x"]+20, box["y"]+20)
+                page.mouse.down()
+                page.mouse.move(box["x"]+box["width"]-5, box["y"]+20, steps=4)
+                page.mouse.up()
+                expect(count).to_contain_text("Frame 31 / 31")
+                expect(page.locator("#play")).to_have_text("Play")
+                page.locator("#first").click()
                 expect(count).to_contain_text("Frame 1 / 31")
                 expect(page.locator("#autoplay")).not_to_be_checked()
                 expect(page.locator("#loop")).to_be_checked()

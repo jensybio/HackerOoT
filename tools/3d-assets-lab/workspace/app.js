@@ -166,15 +166,93 @@ for(const key of Object.keys(preferences)){
   };
 }
 
+const scrubber=$('scrubber');
+const track=$('track');
+function timecode(frame,fps){
+  const ms=Math.round(1000*frame/fps);
+  return String(Math.floor(ms/60000)).padStart(2,'0')+':'+
+    String(Math.floor(ms/1000)%60).padStart(2,'0')+'.'+String(ms%1000).padStart(3,'0');
+}
+
+function drawRuler(){
+  const playback=preview?.playback;
+  if(!playback?.clips.length)return;
+  const count=playback.frames[Number($('clip').value)];
+  const width=track.clientWidth;
+  if(!width || !count)return;
+  const last=count-1;
+  const spacing=width/Math.max(1,last);
+  const labelWidth=14+String(count).length*6;
+  const stride=spacing>=labelWidth?1:5*Math.ceil(labelWidth/(5*spacing));
+  const minor=spacing>=5?1:stride/5;
+  const ticks=document.createDocumentFragment();
+  for(let i=0;i<=last;i+=minor){
+    const tick=document.createElement('span');
+    tick.style.left=(100*i/Math.max(1,last))+'%';
+    if(i===0 || (i%stride===0 && (last-i)*spacing>=labelWidth) || i===last)
+      tick.textContent=i+1;
+    ticks.append(tick);
+  }
+  if(last%minor){
+    const end=document.createElement('span');
+    end.style.left='100%';
+    end.textContent=count;
+    ticks.append(end);
+  }
+  $('ruler').replaceChildren(ticks);
+  scrubber.setAttribute('aria-valuemax',count);
+}
+new ResizeObserver(drawRuler).observe(track);
+
+function seek(frame){
+  const playback=preview.playback;
+  if(!playback.action)playback.select(Number($('clip').value),false);
+  playback.seek(frame);
+  updatePose();
+}
+function scrub(event){
+  const rect=track.getBoundingClientRect();
+  const count=preview.playback.frames[Number($('clip').value)];
+  if(rect.width)seek((event.clientX-rect.left)/rect.width*(count-1));
+}
+scrubber.onpointerdown=e=>{
+  if(e.button!==0 || !e.isPrimary)return;
+  scrubber.focus({preventScroll:true});
+  scrubber.setPointerCapture(e.pointerId);
+  scrub(e);
+};
+scrubber.onpointermove=e=>{if(scrubber.hasPointerCapture(e.pointerId))scrub(e);};
+document.addEventListener('keydown',e=>{
+  if(e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing ||
+     !preview?.playback?.clips.length || e.target.isContentEditable ||
+     e.target.closest('input,select,textarea,.splitter,.nav-handle'))return;
+  if(e.code==='Space'){
+    if(e.target.closest('button'))return;
+    e.preventDefault();
+    if(!e.repeat)$('play').click();
+    return;
+  }
+  const jump=e.shiftKey?5:1;
+  const frame=preview.playback.frame;
+  const target={ArrowLeft:frame-jump,ArrowRight:frame+jump,Home:0,End:Infinity}[e.key];
+  if(typeof target==='number'){
+    e.preventDefault();
+    seek(target);
+  }
+});
+
 function updatePose(){
   const playback=preview.playback;
   const rest=playback.index<0;
   $('play').textContent=playback.playing?'Pause':'Play';
   pressed('rest',rest);
   $('frameCount').textContent=rest?'Rest Pose':
-    'Frame '+(playback.frame+1)+' / '+playback.count+' · '+playback.fps+' fps';
-  $('progress').max=playback.count || 1;
-  $('progress').value=rest?0:playback.frame+1;
+    'Frame '+(playback.frame+1)+' / '+playback.count+' · '+(playback.fps*playback.speed)+' fps';
+  $('timecode').textContent=rest?'':timecode(playback.frame,playback.fps)+' / '+timecode(playback.count,playback.fps);
+  $('playhead').hidden=rest;
+  $('playhead').style.left=(100*playback.frame/Math.max(1,playback.count-1))+'%';
+  scrubber.setAttribute('aria-valuenow',playback.frame+1);
+  scrubber.setAttribute('aria-valuetext',$('frameCount').textContent);
   if(hierarchyActive && preview.rig.selected){
     const details=jointDetails(preview.rig.selected);
     $('metadata').querySelectorAll('dd').forEach((cell,i)=>{
@@ -194,9 +272,20 @@ function bindTransport(metadata){
     new Option((i===0 && metadata?.name) || clip.name || 'Clip '+(i+1),String(i))));
   if(!available)return;
   preview.onPose=updatePose;
+  playback.speed=Number($('speed').value);
+  $('speed').onchange=()=>{
+    playback.setSpeed(Number($('speed').value));
+    updatePose();
+  };
+  $('first').onclick=()=>seek(0);
+  $('prev').onclick=e=>seek(playback.frame-(e.shiftKey?5:1));
+  $('next').onclick=e=>seek(playback.frame+(e.shiftKey?5:1));
+  $('last').onclick=()=>seek(Infinity);
+  drawRuler();
   const selected=()=>Number($('clip').value);
   $('clip').onchange=()=>{
     playback.select(selected(),preferences.autoplay);
+    drawRuler();
     updatePose();
   };
   $('play').onclick=()=>{

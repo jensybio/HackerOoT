@@ -182,4 +182,6 @@ def import_reference_idle(bpy, repo, addon_name, objects):
     scene.frame_start = 0
     scene.frame_end = 30
     scene.frame_set(0)
-    return {"name": "Idle", "symbol": symbol, "frames": 31, "fps": scene.render.fps}
+    # NTSC En_Zoraban_Girl advances one sample per gameplay update.
+    return {"name": "Idle", "symbol": symbol, "frames": 31,
+            "fps": scene.render.fps, "playback_fps": 20}
