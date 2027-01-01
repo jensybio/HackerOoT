@@ -218,29 +218,54 @@ def check_clip(data, bones):
     return frames
 
 
-def import_single_clip(bpy, repo, addon_name, objects, job):
-    clip = job.get("clip")
-    if not clip:
+def import_clips(bpy, repo, addon_name, objects, job):
+    """Keep only validated Fast64 actions, in preferred pose order."""
+    if not job["clips"]:
         return None
     rig, = (obj for obj in objects if obj.type == "ARMATURE")
     importer = importlib.import_module(f"{addon_name}.fast64_internal.z64.animation.importer.functions")
     utility = importlib.import_module(f"{addon_name}.fast64_internal.z64.utility")
-    path, symbol = str(repo / clip["path"]), clip["symbol"]
-    try:
-        data = importer.ootGetAnimationData(path, importer.getImportData([path]), symbol, False)
-        frames = check_clip(data, len(rig.data.bones))
-        importer.ootImportNonLinkAnimationC(rig, path, symbol, utility.getOOTScale(rig.ootActorScale), False)
-        action = rig.animation_data.action
-        if not action or tuple(action.frame_range) != (0, frames - 1):
-            raise ValueError("Unexpected action frame range")
-    except Exception as exc:
-        # A bad optional animation must not prevent skeleton inspection.
-        import traceback
-        traceback.print_exc()
-        rig.animation_data_clear()
-        return {"warning": f"Skipped {symbol}: {exc}"}
+    accepted, skipped = [], []
     scene = bpy.context.scene
     scene.render.fps, scene.render.fps_base = 30, 1.0
-    scene.frame_start, scene.frame_end = 0, frames - 1
+    scene.frame_start = 0
+    for clip in job["clips"]:
+        path, symbol = str(repo / clip["path"]), clip["symbol"]
+        print(f"[3D Assets Lab] Checking {symbol}", flush=True)
+        before = list(rig.animation_data.nla_tracks) if rig.animation_data else []
+        try:
+            data = importer.ootGetAnimationData(path, importer.getImportData([path]), symbol, False)
+            frames = check_clip(data, len(rig.data.bones))
+            importer.ootImportNonLinkAnimationC(rig, path, symbol, utility.getOOTScale(rig.ootActorScale), False)
+            action = rig.animation_data.action
+            if not action or tuple(action.frame_range) != (0, frames - 1):
+                raise ValueError("Unexpected action frame range")
+            action.name = symbol
+            track, = (t for t in rig.animation_data.nla_tracks if t not in before)
+            if track.strips[0].action != action:
+                raise ValueError("Missing stashed Fast64 action")
+            # Fast64 stashes the action before creating the first fcurve.
+            # Bind the populated slot explicitly on Blender 4.5.
+            strip = track.strips[0]
+            if not strip.action_slot:
+                strip.action_slot = action.slots[0]
+            track.mute = True
+            accepted.append(dict(symbol=symbol, name=action.name, frames=frames))
+        except Exception as exc:
+            skipped.append(f"Skipped {symbol}: {exc}")
+            if rig.animation_data:
+                tracks = rig.animation_data.nla_tracks
+                for added in [t for t in tracks if t not in before]:
+                    tracks.remove(added)
+        finally:
+            # ACTIONS collects each single-strip track. An active action as
+            # well would duplicate the last clip in Blender 4.5.
+            if rig.animation_data:
+                rig.animation_data.action = None
+    warning = "\n".join(skipped)
+    if not accepted:
+        rig.animation_data_clear()
+        return {"warning": warning}
+    scene.frame_end = max(c["frames"] for c in accepted) - 1
     scene.frame_set(0)
-    return {"name": symbol, "symbol": symbol, "frames": frames, "fps": 30, "playback_fps": 20}
+    return {**accepted[0], "clips": accepted, "fps": 30, "playback_fps": 20, "warning": warning}

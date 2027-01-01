@@ -83,7 +83,15 @@ export class Preview {
     const gltf=await this.loader.loadAsync(url);
     if(serial!==this.serial){this.disposeModel(gltf.scene);return false;}
     const model=gltf.scene;model.updateMatrixWorld(true);
-    const playback=new Playback(model,gltf.animations,metadata);
+    // Blender may sort actions alphabetically. Restore source priority
+    // before sampling a pose or binding the timeline dropdown.
+    const actions=new Map(gltf.animations.map(clip=>[clip.name,clip]));
+    const clips=metadata?.clips?.map(c=>actions.get(c.name)) ?? gltf.animations;
+    if(clips.some(c=>!c) || clips.length!==gltf.animations.length){
+      this.disposeModel(model);
+      throw Error('Animation library differs from the cached preview');
+    }
+    const playback=new Playback(model,clips,metadata);
     playback.loop=preferences.loop;
     if(gltf.animations.length){
       playback.select(0,preferences.autoplay);
@@ -129,7 +137,19 @@ export class Preview {
     this.grid=new THREE.GridHelper(size,20,0x718581,0x354447);
     this.grid.position.set(this.center.x,box.min.y,this.center.z);this.grid.visible=this.gridVisible;
     this.axes=new THREE.AxesHelper(this.radius*.6);this.axes.position.set(this.center.x,box.min.y,this.center.z);this.axes.visible=this.axesVisible;
-    this.scene.add(this.grid,this.axes);this.frame(new THREE.Vector3(1,.55,1.8));return true;
+    this.scene.add(this.grid,this.axes);
+    if(!previous)this.frame(new THREE.Vector3(1,.55,1.8));
+    else {
+      // Widen clipping and navigation limits without moving the camera,
+      // changing its projection scale, or shifting the orbit target.
+      const distance=this.camera.position.distanceTo(this.center);
+      this.camera.near=Math.min(this.camera.near,Math.max(.00001,this.radius/1000));
+      this.camera.far=Math.max(this.camera.far,this.radius*200+distance);
+      this.controls.minDistance=Math.min(this.controls.minDistance,this.radius*.05);
+      this.controls.maxDistance=Math.max(this.controls.maxDistance,this.radius*100+distance);
+      this.camera.updateProjectionMatrix();
+    }
+    return true;
   }
   frame(dir) {
     if(!this.model)return;

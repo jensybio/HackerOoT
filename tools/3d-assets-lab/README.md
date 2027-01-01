@@ -1,4 +1,4 @@
-# 3D Assets Lab 0.0.7.2 — Skeletal previews & per-model cache
+# 3D Assets Lab 0.0.7.3 — Local animation library and shared camera
 
 Experimental, source-first asset inspection for Hero of Blocks (HackerOoT).
 A local four-panel model viewer built on the verified 0.0.1 conversion pipeline.
@@ -41,11 +41,16 @@ JS modules, local inventory metadata, status and the current generated model.
   Static display lists, Curve, Skin and LOD remain browsable metadata.
   Known actor overlays help Fast64 find scales and texture arrays. Other
   skeletons use the default scale and may have missing dynamic textures.
-- For one skeleton and one standard animation in the same package, the
-  adapter checks translation/rotation triplet counts, data bounds and action
-  length. A rejected clip produces a warning and rig-only preview. Ambiguous
-  or external clips are left for the animation library. Structural checks
-  cannot establish artistic fit. Playback defaults to 20 samples/s without
+- Opening a standard skeleton checks all local standard C animations in
+  its package against the limb count, data bounds and action range. Valid
+  clips share one GLB. Switch immediately in the Animation dropdown. Failed
+  imports are listed in Inspector. If none pass, the rest pose is shown.
+  The first compatible clip wins in this order: catalog override, known
+  actor start or unambiguous literal SkelAnime_Init / InitFlex pair, Idle,
+  Stand, Wait, then source index order. Dynamic actor code is not evaluated.
+  Shared packages can have unrelated rigs with equal limb counts. Structural
+  compatibility does not guarantee artistic fit. External packages are deferred.
+  Playback defaults to 20 samples/s without
   actor-specific multipliers, interpolation or scripted limb overrides.
 - **Objects** highlights packages related to the selected model. Use **Related
   only** to isolate them, or search for an ID, package or resource symbol.
@@ -89,8 +94,11 @@ Blender, run `python3 tools/3d-assets-lab/lab.py index` from the repo root.
   Inspector reports the zero-based GLB skin index and local GLB transforms
   (XYZ Euler degrees), which may differ from native limb IDs and game units.
   Show asset clears the joint selection.
-- Orbit (left drag), pan (right drag), wheel zoom, Frame (F
-  with viewport focused), Reset Camera, orthographic/perspective and axis views.
+- Orbit (left drag), pan (right drag), wheel zoom, Frame (F outside
+  text and selection fields), Reset Camera, orthographic/perspective and axis views.
+  The first load frames the model. Switching models or rebuilding preserves
+  camera position, orbit target, zoom and projection in viewer coordinates.
+  Large changes in size may put a model outside the view. Press F to refit.
   Trackpad two-finger scroll orbits with both axes inverted; pinch zooms. The hand and
   magnifier handles in the monitor pan and zoom when held and dragged (arrow
   keys also work when focused). Auto input uses a wheel-delta heuristic:
@@ -136,7 +144,7 @@ and skin metrics. This remains a visible backend warning. Unexpected exits,
 incomplete reports and failed verification are rejected. Changes during
 conversion reject publication; older generations and diagnostic logs are
 retained locally for debugging (can be removed with the server stopped).
-Version 0.0.7.2 regenerates the cached preview on first launch after upgrading.
+Version 0.0.7.3 rebuilds each preview on its first open after upgrading.
 Game source is read-only and generated previews stay in the local cache.
 
 ## Run from the Hero of Blocks checkout
@@ -206,6 +214,7 @@ cd tools/3d-assets-lab
 python3 -m unittest discover -s tests -v
 # Timing and pose tests (Node 22+ after initial Three.js setup):
 node tests/playback.mjs
+node tests/preview.mjs
 # Optional synthetic WebGL browser test (requires Playwright + Chromium):
 HOB_TEST_BROWSER=1 python3 -m unittest discover -s tests -p test_viewer.py -v
 ```

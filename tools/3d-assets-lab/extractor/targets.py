@@ -24,7 +24,57 @@ def definition(item, package):
     return None
 
 
-def targets(index):
+# Only use known actor associations or literal skeleton/animation pairs.
+DEFAULTS = {DEFAULT_KEY: "gZorabanGirlSkelObject_bg_anim_009890Anim"}
+INITIAL = {"object_goma": "gGohmaIdleCrouchedAnim", "object_bg": "gChuGirlNoddingOffAnim"}
+
+
+def actor_defaults(repo):
+    result = {}
+    if not repo:
+        return result
+    repo = repo.resolve()
+    actors = repo / "src/overlays/actors"
+    for file in sorted(actors.glob("ovl_*/*.c")):
+        if not file.resolve().is_relative_to(repo):
+            continue
+        try:
+            code = file.read_text(errors="replace")
+        except OSError:
+            continue
+        code = re.sub(r"/\*.*?\*/|//[^\n]*", "", code, flags=re.S)
+        for skel, anim in re.findall(
+                r"\bSkelAnime_Init(?:Flex)?\s*\([^,;]+,[^,;]+,\s*&(\w+)\s*,\s*&(\w+)\s*,", code):
+            result.setdefault(skel, set()).add(anim)
+    return result
+
+
+def candidates(pkg, symbol, key, initial):
+    clips = []
+    for item in pkg["resources"]:
+        if item["group"] != "Animations" or not item["defined"] or item["type"] not in ("Animation", "AnimationHeader"):
+            continue
+        path = definition(item, pkg["name"])
+        if path:
+            clips.append(dict(path=path, symbol=item["name"]))
+    matches = initial.get(symbol, set()).intersection(c["symbol"] for c in clips)
+    preferred = INITIAL.get(pkg["name"]) or (next(iter(matches)) if len(matches) == 1 else None)
+
+    def priority(clip):
+        name = clip["symbol"]
+        if name == DEFAULTS.get(key):
+            return 0
+        if name == preferred:
+            return 1
+        for rank, word in enumerate(("idle", "stand", "wait"), 2):
+            if word in name.lower():
+                return rank
+        return 5
+    return sorted(clips, key=priority)
+
+
+def targets(index, repo=None):
+    initial = actor_defaults(repo)
     packages = {p["name"]: p for p in index["objects"]}
     jobs = {}
     for model in index["models"]:
@@ -42,12 +92,7 @@ def targets(index):
         else:
             job = dict(id=key, name=model["name"], type="Skeletal model", package=name,
                        skeleton=symbol, source=Path(source).parent.as_posix(), overlay=OVERLAYS.get(name))
-            counts = pkg["counts"]
-            if counts["Skeletons"] == 1 and counts.get("Animations") == 1:
-                anim = next(i for i in pkg["resources"] if i["group"] == "Animations")
-                path = definition(anim, name)
-                if path and anim["defined"] and anim["type"] in ("Animation", "AnimationHeader"):
-                    job["clip"] = {"path": path, "symbol": anim["name"]}
+            job["clips"] = candidates(pkg, symbol, key, initial)
             jobs[key] = job
             model["previewable"] = True
     return jobs

@@ -98,7 +98,7 @@ def inspect_glb(path: Path):
                 raise ValueError("Animation keyframe counts disagree")
             times.append(keys)
         if times:
-            clips.append({"samples": max(k["count"] for k in times),
+            clips.append({"name": animation.get("name"), "samples": max(k["count"] for k in times),
                           "start": min(k["min"][0] for k in times),
                           "end": max(k["max"][0] for k in times)})
     return {"clips": clips, "bytes": length, "meshes": len(meshes), "triangles": triangles,
@@ -155,7 +155,7 @@ def scene_metrics(bpy, objects):
             "actions": len(bpy.data.actions)}
 
 
-def export_glb(bpy, path: Path, objects, expected=None, *, textured=False, animated=False):
+def export_glb(bpy, path: Path, objects, expected=None, *, textured=False, animated=False, library=False):
     """Export the selected objects with either no materials or translated materials."""
     # Also clear slots explicitly: even an exporter set to NONE may inspect
     # material nodes for vertex color/UV choices. Never change the source files.
@@ -186,8 +186,9 @@ def export_glb(bpy, path: Path, objects, expected=None, *, textured=False, anima
         filepath=str(partial), export_format="GLB",
         export_materials="EXPORT" if textured else "NONE",
         export_animations=animated, export_skins=True,
-        export_animation_mode="ACTIVE_ACTIONS", export_nla_strips_merged_animation_name="Idle",
-        export_frame_range=True, export_frame_step=1, export_force_sampling=True,
+        export_animation_mode="ACTIONS" if library else "ACTIVE_ACTIONS",
+        export_anim_single_armature=False, export_merge_animation="ACTION", export_nla_strips_merged_animation_name="Idle",
+        export_frame_range=not library, export_frame_step=1, export_force_sampling=True,
         export_optimize_animation_size=False, export_rest_position_armature=True,
         use_selection=True, export_def_bones=False,
     )
@@ -227,7 +228,7 @@ def main():
         OUTPUT = args.output_dir.resolve()
         REPORT = OUTPUT / "probe.json"
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    report = {"version": "0.0.7.2", "export_mode": "preview-materials", "stages": {}, "asset_import": "not tested"}
+    report = {"version": "0.0.7.3", "export_mode": "preview-materials", "stages": {}, "asset_import": "not tested"}
     for stale in ("smoke.glb", "asset.glb", "smoke.partial.glb", "asset.partial.glb"):
         (OUTPUT / stale).unlink(missing_ok=True)
     save_report(report)
@@ -319,13 +320,14 @@ def main():
         report["asset_import"] = "imported; export in progress"
         ok = record(report, "preview_materials", lambda: preview_materials.translate(bpy, imported_objects, addon_name))
         if ok and not args.profile:
-            ok = record(report, "idle_animation", lambda: fast64.import_single_clip(
+            ok = record(report, "idle_animation", lambda: fast64.import_clips(
                 bpy, REPO, addon_name, imported_objects, job) if job else fast64.import_reference_idle(
                 bpy, REPO, addon_name, imported_objects))
         if ok:
             clip = report["stages"].get("idle_animation", {}).get("result") or {}
             ok = record(report, "asset_glb", lambda: export_glb(
-                bpy, OUTPUT / "asset.glb", imported_objects, metrics, textured=True, animated="frames" in clip))
+                bpy, OUTPUT / "asset.glb", imported_objects, metrics, textured=True, animated="frames" in clip,
+                library=bool(clip.get("clips"))))
     report["asset_import"] = "preview exported; fidelity unverified" if ok else "failed"
     save_report(report)
     return 0 if ok else 1

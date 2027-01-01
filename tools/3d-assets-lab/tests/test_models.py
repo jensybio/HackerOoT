@@ -9,7 +9,7 @@ from unittest.mock import patch, Mock
 from urllib.request import urlopen, Request
 from urllib.error import HTTPError
 
-from adapters.fast64 import configure_oot, check_clip, import_single_clip, import_skeleton
+from adapters.fast64 import configure_oot, check_clip, import_clips, import_skeleton
 from extractor.library import discover
 from extractor.targets import targets
 from launch import Server
@@ -35,11 +35,11 @@ class ModelsTest(unittest.TestCase):
         self.index = discover(self.root)
         self.pool.register(self.index)
 
-    def test_select_clip_only_for_unambiguous_pairs(self):
+    def test_same_package_candidates(self):
         jobs = targets(self.index)
-        self.assertEqual(jobs[self.key]["clip"]["symbol"], "Flap")
-        self.assertNotIn("clip", jobs["object_other/A"])
-        self.assertNotIn("clip", jobs["object_other/B"])
+        self.assertEqual(jobs[self.key]["clips"][0]["symbol"], "Flap")
+        for key in ["object_other/A", "object_other/B"]:
+            self.assertEqual([c["symbol"] for c in jobs[key]["clips"]], ["Run"])
         self.assertIsNot(self.pool.get("object_other/A"), self.pool.get("object_other/B"))
         with self.assertRaises(KeyError):
             self.pool.get("../../unexpected")
@@ -68,18 +68,43 @@ class ModelsTest(unittest.TestCase):
             check_clip((*data[:3], 3), 1)
         rig = Mock(type="ARMATURE")
         rig.data.bones = [1]
-        rig.animation_data.action.frame_range = (0,1)
+        rig.animation_data.nla_tracks = []
         bpy = Mock()
+        def add_action(obj, path, symbol, *args):
+            action = SimpleNamespace(frame_range=(0, 3 if symbol == "Broken" else 1))
+            obj.animation_data.action = action
+            strip = SimpleNamespace(action=action, action_slot=True)
+            obj.animation_data.nla_tracks.insert(0, SimpleNamespace(strips=[strip]))
         with patch("adapters.fast64.importlib.import_module") as module:
             importer = module.return_value
             importer.ootGetAnimationData.return_value = data
-            args = bpy,self.root,"fast64",[rig],self.pool.jobs[self.key]
-            self.assertEqual(import_single_clip(*args)["frames"], 2)
+            importer.ootImportNonLinkAnimationC.side_effect = add_action
+            job = self.pool.jobs[self.key]
+            job["clips"] = [dict(job["clips"][0], symbol=s) for s in ("Flap","Broken","Rest")]
+            args = bpy,self.root,"fast64",[rig],job
+            result = import_clips(*args)
+            self.assertEqual([c["symbol"] for c in result["clips"]], ["Flap","Rest"])
+            self.assertIn("Broken", result["warning"])
+            self.assertEqual(len(rig.animation_data.nla_tracks), 2)
+            self.assertIsNone(rig.animation_data.action)
             rig.data.bones.append(2)
-            result = import_single_clip(*args)
+            result = import_clips(*args)
             self.assertIn("Incompatible", result["warning"])
-            importer.ootImportNonLinkAnimationC.assert_called_once()
+            self.assertEqual(importer.ootImportNonLinkAnimationC.call_count, 3)
             rig.animation_data_clear.assert_called_once()
+
+    def test_actor_default_then_idle(self):
+        self.file.write_text(self.file.read_text()+" AnimationHeader Idle = {}; AnimationHeader Attack = {};")
+        overlay = self.root/"src/overlays/actors/ovl_En_Firefly"
+        overlay.mkdir(parents=True)
+        actor = overlay/"z_en_firefly.c"
+        actor.write_text("// SkelAnime_Init(p, r, &Fly, &Attack, 0);\nSkelAnime_InitFlex(p, r, &Fly, &Flap, 0);")
+        index = discover(self.root)
+        def names():
+            return [c["symbol"] for c in targets(index,self.root)[self.key]["clips"]]
+        self.assertEqual(names(), ["Flap","Idle","Attack"])
+        actor.write_text("")
+        self.assertEqual(names()[0], "Idle")
 
     def test_rig_only_validation(self):
         job = self.pool.jobs["object_other/A"]
@@ -98,6 +123,17 @@ class ModelsTest(unittest.TestCase):
             result = completed_build(self.root,0,report,exit_info,job)
             self.assertIsNone(result["animation"])
             self.assertIn("No embedded",result["warning"])
+            job["clips"] = [{"symbol": "Rest"}, {"symbol": "Jump"}]
+            imported = [dict(symbol=s, name=s, frames=n) for s,n in (("Rest",3),("Jump",8))]
+            stages["idle_animation"]["result"] = dict(clips=imported, fps=30, warning="Skipped broken")
+            actual.update(animations=2, clips=[dict(name=c["name"], samples=c["frames"], start=0,
+                                                  end=(c["frames"]-1)/30) for c in reversed(imported)])
+            result = completed_build(self.root,0,report,exit_info,job)
+            self.assertIn("Skipped broken", result["warning"])
+            actual["clips"][0]["samples"] = 3
+            with self.assertRaisesRegex(RuntimeError, "timing mismatch"):
+                completed_build(self.root,0,report,exit_info,job)
+            actual["clips"][0]["samples"] = 8
             actual["joint_names_per_skin"] = [["Hip"]]
             with self.assertRaisesRegex(RuntimeError,"joints missing"):
                 completed_build(self.root,0,report,exit_info,job)

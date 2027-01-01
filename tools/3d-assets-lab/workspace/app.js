@@ -11,7 +11,12 @@ function pressed(id,value){$(id).setAttribute('aria-pressed',String(value));}
 function state(text,kind){$('engineState').textContent=text;$('statusDot').className=kind||'';}
 try {
   preview=new Preview($('viewport'),()=>{$('view').value='free';},selectJoint);
-  $('viewport').addEventListener('keydown',e=>{if(e.key.toLowerCase()==='f'){e.preventDefault();preview.frame();}});
+  document.addEventListener('keydown',e=>{
+    if(!displayed || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing ||
+       e.key.toLowerCase()!=='f' || e.target.isContentEditable || e.target.closest('input,select,textarea'))return;
+    e.preventDefault();
+    if(!e.repeat)preview.frame();
+  });
 } catch(e){loadingError='WebGL initialization failed: '+e.message;message(loadingError);}
 const navKey='hob.3dassetslab.navigation.v1';
 try {
@@ -48,6 +53,7 @@ function rows(asset,current) {
     values.push(['Triangles',s.triangles],['Vertices (source mesh)',s.vertices],['Bones',s.bones],
       ['Materials (source)',s.materials.length],['GLB vertices',g.vertices],['GLB skins',g.skins],['GLB joints',g.joints_per_skin.join(', ')],
       ['Preview materials',g.materials??0],['Embedded images',g.images??0],
+      ['Animations',g.animations],['Animation import',t.idle_animation==null?'—':t.idle_animation.toFixed(3)+' s'],
       ['GLB size', (g.bytes/1024).toFixed(1)+' KiB'],['Import time',t.profile_import.toFixed(3)+' s'],['Export time',t.asset_glb.toFixed(3)+' s']);
     const materialInfo=current.preview_materials;
     if(materialInfo){
@@ -282,7 +288,7 @@ function bindTransport(metadata){
   $('noAnimation').hidden=available;
   $('noAnimation').textContent='Rest pose · No compatible clip loaded';
   $('clip').replaceChildren(...playback.clips.map((clip,i)=>
-    new Option((i===0 && metadata?.name) || clip.name || 'Clip '+(i+1),String(i))));
+    new Option(metadata?.clips?.[i]?.symbol || (i===0 && metadata?.name) || clip.name || 'Clip '+(i+1),String(i))));
   preview.onPose=available?updatePose:null;
   if(!available)return;
   playback.speed=Number($('speed').value);
@@ -376,8 +382,6 @@ async function sync(command='status', key=target){
       }catch(e){loadingError='Model load failed: '+e.message;}
       pending=false;
       render(status);
-    }else if(command==='open' && displayed?.key===key && !status.building && !status.error){
-      preview.frame();
     }
   }catch(e){
     pending=false;

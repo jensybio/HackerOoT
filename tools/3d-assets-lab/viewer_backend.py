@@ -107,12 +107,23 @@ def completed_build(folder, exit_code, report, worker_exit, job=None):
     clips = actual["clips"]
     if job and idle and idle.get("warning"):
         notices.append(idle["warning"])
-        idle = None
+        if not idle.get("clips"):
+            idle = None
     if idle:
-        if job and idle["symbol"] != job["clip"]["symbol"]:
-            fail("Animation belongs to another job")
-        if (actual["animations"] != 1 or len(clips) != 1 or clips[0]["samples"] != idle["frames"]
-                or clips[0]["start"] != 0 or abs(clips[0]["end"] - (idle["frames"]-1)/idle["fps"]) > 1e-5):
+        expected = idle["clips"] if job else [idle]
+        if job:
+            allowed = [c["symbol"] for c in job["clips"]]
+            symbols = [c["symbol"] for c in expected]
+            if not symbols or symbols != [name for name in allowed if name in symbols]:
+                fail("Animation belongs to another job or appears twice")
+            by_name = {c["name"]: c for c in clips}
+            if len(by_name) != len(expected) or set(by_name) != {c["name"] for c in expected}:
+                fail(f"Animation names differ: expected {[c['name'] for c in expected]}, got {list(by_name)}")
+            clips = [by_name[c["name"]] for c in expected]
+        if (actual["animations"] != len(expected) or len(clips) != len(expected)
+                or any(c["samples"] != src["frames"] or c["start"] != 0
+                       or abs(c["end"] - (src["frames"]-1)/idle["fps"]) > 1e-5
+                       for c, src in zip(clips, expected))):
             fail("Animation timing mismatch")
     elif not job or actual["animations"]:
         fail("Unexpected animation state")
@@ -216,9 +227,11 @@ class BuildCache:
             target = folder / "target.json"
             target.write_text(json.dumps(job))
             command.extend(["--job", str(target)])
+        limit = 120 + min(480, 10 * len(job["clips"])) if job else 120
+        command.extend(["--timeout", str(limit)])
         log = folder / "build.log"
         with log.open("w") as stream:
-            result = subprocess.run(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT, timeout=140)
+            result = subprocess.run(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT, timeout=limit + 20)
         try:
             report = json.loads((folder / "probe.json").read_text())
             worker_exit = json.loads((folder / "worker_exit.json").read_text())
@@ -240,7 +253,7 @@ class ModelCaches:
         return self.root / hashlib.sha256(key.encode()).hexdigest()
 
     def register(self, index):
-        jobs = targets(index)
+        jobs = targets(index, self.repo)
         with self.lock:
             self.jobs = jobs
             for model in index["models"]:
