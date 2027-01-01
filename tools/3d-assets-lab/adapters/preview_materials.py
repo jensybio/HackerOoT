@@ -2,9 +2,23 @@
 from importlib import import_module
 
 
+def tile_axis(axis, size, scale):
+    """Fast64 converts UVs to image units with a half-texel offset."""
+    return {
+        "size": int(size),
+        "scale": float(scale) * 2.0 ** -axis.shift,
+        "origin": float(axis.low),
+        "extent": max(0.0, float(axis.high - axis.low)),
+        "period": 2 ** int(axis.mask) if axis.mask else 0,
+        "mirror": bool(axis.mirror),
+        "clamp": bool(axis.clamp or not axis.mask),
+    }
+
+
 def translate(bpy, objects, addon_name):
     fast64_material = import_module(f"{addon_name}.fast64_internal.f3d.f3d_material")
     replacements = {}
+    tiles = {}
     missing = set()
     formats = set()
     for obj in objects:
@@ -16,10 +30,10 @@ def translate(bpy, objects, addon_name):
             has_colors = "Col" in obj.data.color_attributes
             key = (source.as_pointer(), has_colors)
             if key not in replacements:
-                replacements[key] = make_material(bpy, source, fast64_material, missing, formats, has_colors=has_colors)
+                replacements[key] = make_material(bpy, source, fast64_material, missing, formats, tiles, has_colors=has_colors)
             # Changing an existing slot preserves the face material indices.
             obj.data.materials[index] = replacements[key]
-    return {"materials": len(replacements), "texture_formats": sorted(formats),
+    return {"tiles": tiles, "materials": len(replacements), "texture_formats": sorted(formats),
             "missing_textures": sorted(missing)}
 
 
@@ -38,7 +52,7 @@ def multiply_color(nodes, links, left, right):
     return next(socket for socket in blend.outputs if socket.identifier == "Result_Color")
 
 
-def make_material(bpy, source, fast64_material, missing, formats, *, has_colors=False):
+def make_material(bpy, source, fast64_material, missing, formats, tiles, *, has_colors=False):
     preview = bpy.data.materials.new(f"Preview {source.name}")
     preview.use_nodes = True
     nodes = preview.node_tree.nodes
@@ -70,6 +84,12 @@ def make_material(bpy, source, fast64_material, missing, formats, *, has_colors=
             missing.add(tile.tex_reference if tile.use_tex_reference else source.name)
             continue
         formats.add(tile.tex_format)
+        # Match the unique Blender material name preserved by glTF. The same
+        # image can be referenced with different tile settings on each face.
+        tiles[preview.name] = [
+            tile_axis(axis, tile.tex.size[i], f3d.tex_scale[i])
+            for i, axis in enumerate((tile.S, tile.T))
+        ]
         image = nodes.new("ShaderNodeTexImage")
         image.image = tile.tex
         image.interpolation = "Closest" if f3d.rdp_settings.g_mdsft_text_filt == "G_TF_POINT" else "Linear"

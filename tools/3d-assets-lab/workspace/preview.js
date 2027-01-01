@@ -78,7 +78,7 @@ export class Preview {
     for(const image of images)image?.close?.();
     model.traverse(o=>{if(o.isSkinnedMesh)o.skeleton?.dispose();});
   }
-  async load(url, metadata, preferences) {
+  async load(url, metadata, preferences, tiles = {}) {
     const serial=++this.serial;
     const gltf=await this.loader.loadAsync(url);
     if(serial!==this.serial){this.disposeModel(gltf.scene);return false;}
@@ -103,10 +103,17 @@ export class Preview {
       if(!decodedTexture){this.disposeModel(model);throw Error('Embedded textures could not be decoded');}
     }
     this.hasMaterials=materials.length>0;
+    const configured=new Set();
     model.traverse(o=>{
       if(!o.isMesh)return;
       if(o.isSkinnedMesh && gltf.animations.length)o.frustumCulled=false;
       this.sourceMaterials.set(o,o.material);
+      for(const material of Array.isArray(o.material)?o.material:[o.material]){
+        if(!material.map || configured.has(material))continue;
+        configured.add(material);
+        const tile=tiles[material.name];
+        if(tile)applyTile(material,tile);
+      }
       if(!o.geometry.getAttribute('normal'))o.geometry.computeVertexNormals();
     });
     this.playback?.dispose();
@@ -183,4 +190,51 @@ export class Preview {
   }
   showGrid(value){this.gridVisible=value;if(this.grid)this.grid.visible=value;}
   showAxes(value){this.axesVisible=value;if(this.axes)this.axes.visible=value;}
+}
+
+// Fast64's UVs already include half a texel. glTF restores the top-left
+// origin. Fold AFTER interpolation so triangles can span multiple repeats.
+export function applyTile(material, axes) {
+  const pair = key => new THREE.Vector2(...axes.map(axis => axis[key]));
+  const limits = new THREE.Vector2(...axes.map(a => a.clamp ? a.extent : -1));
+  // Use native wrapping for image-sized periods to preserve filtering and
+  // derivatives across seams. Only fold subregions manually.
+  const wrap = a => a.period === a.size
+    ? (a.mirror ? THREE.MirroredRepeatWrapping : THREE.RepeatWrapping)
+    : THREE.ClampToEdgeWrapping;
+  const [wrapS, wrapT] = axes.map(wrap);
+  if (material.map.wrapS !== wrapS || material.map.wrapT !== wrapT) {
+    // GLTFLoader can share the original map across different materials.
+    material.map = material.map.clone();
+    Object.assign(material.map, {wrapS, wrapT, needsUpdate: true});
+  }
+  const periods = new THREE.Vector2(...axes.map(a =>
+    a.period === a.size ? 0 : (a.mirror ? -a.period : a.period)));
+  material.customProgramCacheKey = () => 'lab-tile-v1';
+  material.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, {
+      labSize: {value: pair('size')}, labScale: {value: pair('scale')},
+      labOrigin: {value: pair('origin')}, labLimit: {value: limits},
+      labPeriod: {value: periods},
+    });
+    shader.fragmentShader = `
+      uniform vec2 labSize, labScale, labOrigin, labLimit, labPeriod;
+      float labAxis(float coord, float limit, float period) {
+        if (limit >= 0.0) coord = clamp(coord, 0.0, limit);
+        float center = coord + 0.5;
+        if (period < 0.0) {
+          float span = -period;
+          return span - abs(mod(center, 2.0 * span) - span);
+        }
+        return period > 0.0 ? mod(center, period) : center;
+      }
+      vec2 labUV(vec2 uv) {
+        vec2 st = (uv * labSize - 0.5) * labScale - labOrigin;
+        return vec2(labAxis(st.x, labLimit.x, labPeriod.x),
+                    labAxis(st.y, labLimit.y, labPeriod.y)) / labSize;
+      }
+    ` + shader.fragmentShader.replace('#include <map_fragment>',
+      THREE.ShaderChunk.map_fragment.replace('vMapUv', 'labUV(vMapUv)'));
+  };
+  material.needsUpdate = true;
 }

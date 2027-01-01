@@ -13,6 +13,8 @@ from unittest.mock import patch
 import urllib.error
 import urllib.request
 
+from types import SimpleNamespace
+from adapters.preview_materials import tile_axis
 from launch import Server
 from viewer_backend import BuildCache, REQUIRED_STAGES, completed_build
 from preview_dependencies import DEPS, THREE, install_three
@@ -46,7 +48,7 @@ def synthetic_glb(path, textured=False, rigged=False):
         primitive["material"] = 0
         d["images"] = [{"bufferView":3,"mimeType":"image/png"}]
         d["textures"] = [{"source":0}]
-        d["materials"] = [{"doubleSided":True,"pbrMetallicRoughness":{
+        d["materials"] = [{"name":"Sample", "doubleSided":True,"pbrMetallicRoughness":{
             "baseColorTexture":{"index":0},"metallicFactor":0,
         }}]
     if rigged:
@@ -94,6 +96,17 @@ def builder(folder, textured=False):
 
 
 class ViewerTest(unittest.TestCase):
+    def test_tile_axes(self):
+        clothes = SimpleNamespace(mask=5, clamp=True, mirror=True, low=0, high=63, shift=0)
+        self.assertEqual(tile_axis(clothes, 32, 1), dict(size=32, scale=1, origin=0,
+                         extent=63, period=32, mirror=True, clamp=True))
+        hair = SimpleNamespace(mask=3, clamp=False, mirror=True, low=4, high=399, shift=-2)
+        self.assertEqual(tile_axis(hair, 8, .5), dict(size=8, scale=2, origin=4,
+                         extent=395, period=8, mirror=True, clamp=False))
+        hair.mask = 0
+        self.assertTrue(tile_axis(hair, 8, 1)["clamp"])
+
+
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory()
         self.path=Path(self.temp.name)
@@ -194,7 +207,11 @@ class ViewerTest(unittest.TestCase):
     def test_browser(self):
         from playwright.sync_api import sync_playwright, expect
         def warned_builder(folder):
-            return {**builder(folder, textured=True), "warning":"Synthetic shutdown warning"}
+            axis = tile_axis(SimpleNamespace(mask=1, clamp=True, mirror=True,
+                                             low=0, high=3, shift=0), 2, 1)
+            return {**builder(folder, textured=True), "warning":"Synthetic shutdown warning",
+                    "preview_materials":{"tiles":{"Sample":[axis, axis]},
+                                         "texture_formats":["RGBA"], "missing_textures":[]}}
         self.cache.builder=warned_builder
         self.ready()
         vendor=install_three()
@@ -210,10 +227,40 @@ class ViewerTest(unittest.TestCase):
                 errors=[];page.on("pageerror",lambda e: errors.append(str(e)))
                 texture_errors=[]
                 page.on("console",lambda msg: texture_errors.append(msg.text)
-                        if "blob:" in msg.text or "Content Security Policy" in msg.text else None)
+                        if "Shader Error" in msg.text or "blob:" in msg.text or "Content Security Policy" in msg.text else None)
                 page.goto(origin)
                 expect(page.locator("#engineState")).to_have_text("Ready",timeout=20000)
                 self.assertEqual(page.locator("#viewport canvas:not(#jointOverlay)").count(),1)
+                # Read GPU pixels across two repeats plus a clamped third.
+                pixels = page.evaluate("""async () => {
+                  const T = await import('three');
+                  const {applyTile} = await import('/preview.js');
+                  const renderer = new T.WebGLRenderer();
+                  const scene = new T.Scene();
+                  const camera = new T.OrthographicCamera(-1,1,1,-1,0,2);
+                  camera.position.z = 1;
+                  const map = new T.DataTexture(new Uint8Array([
+                    255,0,0,255, 0,255,0,255, 0,0,255,255, 255,255,255,255
+                  ]),2,2);
+                  map.needsUpdate = true;
+                  const mat = new T.MeshBasicMaterial({map});
+                  const axis = {size:2,scale:1,origin:0,extent:3,period:2,mirror:true,clamp:true};
+                  applyTile(mat,[axis,{...axis,mirror:false,clamp:false}]);
+                  const geo = new T.PlaneGeometry(2,2);
+                  const uv = geo.attributes.uv;
+                  for(let i=0;i<4;i++) uv.setXY(i,3*uv.getX(i),2*uv.getY(i));
+                  scene.add(new T.Mesh(geo,mat));
+                  const target = new T.WebGLRenderTarget(6,4);
+                  renderer.setRenderTarget(target);
+                  renderer.render(scene,camera);
+                  const buf = new Uint8Array(96);
+                  renderer.readRenderTargetPixels(target,0,0,6,4,buf);
+                  target.dispose(); geo.dispose(); mat.map.dispose(); mat.dispose(); renderer.dispose();
+                  return Array.from(buf);
+                }""")
+                red, green = [255,0,0,255], [0,255,0,255]
+                blue, white = [0,0,255,255], [255,255,255,255]
+                self.assertEqual(pixels, (red + green*2 + red*3 + blue + white*2 + blue*3)*2)
                 expect(page.locator("#metadata")).to_contain_text("Triangles")
                 expect(page.locator("#diagnosticTitle")).to_have_text("Backend warning")
                 expect(page.locator("#errorText")).to_have_text("Synthetic shutdown warning")

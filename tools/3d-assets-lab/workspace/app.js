@@ -234,7 +234,7 @@ function render(status){
   if(current&&preview&&current.generation!==loaded&&(!pending||pending!==current.generation)&&(!loadingError||retry)){
     const generation=current.generation;pending=generation;retry=false;
     if(!loaded)message('Loading Zoraban Girl…');
-    preview.load('/api/model.glb?generation='+generation,current.animation,preferences).then(ok=>{
+    preview.load('/api/model.glb?generation='+generation,current.animation,preferences,current.preview_materials?.tiles).then(ok=>{
       if(pending!==generation)return;
       pending=null;if(ok){loaded=generation;rebuildHierarchy();bindTransport(current.animation);$('viewport').dataset.generation=generation;loadingError=null;message('');render(lastStatus);}
     }).catch(e=>{if(pending!==generation)return;pending=null;loadingError='Model load failed: '+e.message;message(loadingError);render(lastStatus);});

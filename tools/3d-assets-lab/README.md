@@ -1,4 +1,4 @@
-# 3D Assets Lab 0.0.5 — Animation Playback
+# 3D Assets Lab 0.0.5.1 — Texture Mapping & Mirroring
 
 Experimental, source-first asset inspection for Hero of Blocks (HackerOoT).
 A local four-panel model viewer built on the verified 0.0.1 conversion pipeline.
@@ -34,8 +34,11 @@ JS modules, and the current generated model.
   Solid and Wireframe are available for geometry inspection. Textured uses
   Fast64-decoded images and mesh UVs, with one base texture per material,
   basic tint and vertex color, and approximate filtering and lighting.
-  Full N64 combiner behavior, tile transforms, mixed-axis wrap and texture
-  animation are outside this pass.
+  The viewer reads per-material S/T tile settings from the build report
+  alongside the GLB. It applies texture scale, shift and tile origin, clamps
+  to the tile bounds and folds mirrored repeats per pixel. The standalone
+  GLB retains simplified materials. N64 filtering, multi-texture combiners
+  and texture animation remain approximate or unsupported.
 - **Hierarchy** shares the library panel. Select a joint to enable the overlay.
   Use the monitor header to switch between Skeleton off, Skeleton overlay and
   Skeleton only. Click a marker to reveal its tree branch. Repeat clicks cycle
@@ -82,7 +85,7 @@ and skin metrics. This remains a visible backend warning. Unexpected exits,
 incomplete reports and failed verification are rejected. Changes during
 conversion reject publication; older generations and diagnostic logs are
 retained locally for debugging (can be removed with the server stopped).
-Version 0.0.5 regenerates the cached preview on first launch after upgrading.
+Version 0.0.5.1 regenerates the cached preview on first launch after upgrading.
 Game source is read-only and generated previews stay in the local cache.
 
 ## Run from the Hero of Blocks checkout
