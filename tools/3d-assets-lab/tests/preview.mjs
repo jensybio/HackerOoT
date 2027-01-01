@@ -156,3 +156,78 @@ for(const settings of [{},{combine:'gloss',mapping:'linear'},{combine:'ramp',map
 }
 assert.equal(keys.size,4);
 console.log('Tile, generated UV, color combiner and Unlit checks passed');
+
+const bindBooks=new Function('THREE',source('workspace/preview.js')+';return bindFlipbooks;')(THREE);
+{
+  const open={width:32,height:32}, closed={width:32,height:32};
+  const shared=new THREE.Texture(open);
+  shared.flipY=false;
+  shared.wrapS=THREE.MirroredRepeatWrapping;
+  shared.colorSpace=THREE.SRGBColorSpace;
+  const mats=['right','left','mouth','unrelated'].map(name=>new THREE.MeshStandardMaterial({name,map:shared}));
+  const channels=mats.slice(0,3).map((mat,i)=>({
+    materials:[mat.name],kind:i===2?'mouth':'eye',segment:i+8,
+    frames:[{symbol:'open'},{symbol:i===2?'happy':'shut'},{symbol:'bad'}]
+  }));
+  let decoded=0;
+  const books=await bindBooks({channels,images:{shut:'s',happy:'h'}},mats,async png=>{
+    decoded++;
+    if(!png)throw Error('Missing');
+    return closed;
+  });
+  assert.equal(books.warnings.length,3);
+  assert.equal(decoded,3);
+  assert.ok(books.linked);
+  books.select(books.channels[0],1);
+  assert.equal(mats[0].map.image,closed);
+  assert.equal(mats[1].map.image,closed);
+  assert.equal(shared.image,open);
+  assert.equal(mats[0].map.wrapS,shared.wrapS);
+  assert.equal(mats[0].map.flipY,false);
+  assert.equal(mats[0].map.colorSpace,shared.colorSpace);
+  assert.equal(mats[2].map,shared);
+  assert.equal(mats[3].map,shared);
+  books.link(false);
+  books.select(books.channels[1],0);
+  assert.equal(mats[0].map.image,closed);
+  assert.equal(mats[1].map.image,open);
+  books.link(true);
+  assert.equal(mats[1].map.image,closed);
+  books.select(books.channels[2],1);
+  assert.equal(mats[2].map.image,closed);
+  books.reset();
+  assert.ok(mats.every(m=>m.map===shared));
+  // Drive the Inspector handlers without requiring a GPU or browser.
+  const element=()=>({children:[],append(...items){this.children.push(...items);},
+    replaceChildren(){this.children=[];},add(item){this.append(item);}});
+  const ui={dynamicTextures:element(),textureControls:element()};
+  const inspect=new Function('preview','displayed','$','document','Option',
+    read('workspace/app.js').slice(read('workspace/app.js').indexOf('function textureInspector('))+
+    ';return textureInspector;')({flipbooks:books},{asset:{skeleton:'gChildZeldaSkel'}},
+      id=>ui[id],{createElement:element},function(label,value){Object.assign(this,{label,value});});
+  inspect(true);
+  const [right,left,mouth,footer]=ui.textureControls.children;
+  assert.ok(left.hidden);
+  const checkbox=footer.children[0].children[0];
+  checkbox.checked=false;
+  checkbox.onchange();
+  assert.ok(!left.hidden);
+  assert.equal(left.children[0].textContent,'Left eye');
+  left.children[1].value='1';
+  left.children[1].onchange();
+  assert.equal(mats[1].map.image,closed);
+  assert.equal(mats[0].map.image,open);
+  footer.children[1].onclick();
+  assert.ok(left.hidden && checkbox.checked);
+  assert.equal(mouth.children[1].value,'0');
+  assert.equal(right.children[1].value,'0');
+  inspect(false);
+  assert.ok(ui.dynamicTextures.hidden);
+  books.select(books.channels[0],1);
+  let disposed=0;
+  mats[0].map.addEventListener('dispose',()=>disposed++);
+  books.dispose();
+  assert.equal(disposed,1);
+  assert.ok(mats.every(m=>m.map===shared));
+}
+console.log('Flipbook decoding, independent maps, linked eyes, reset and disposal passed');

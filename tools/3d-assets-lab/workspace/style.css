@@ -96,3 +96,11 @@ button,select{font:inherit;color:inherit;min-width:0;border:1px solid var(--line
 #cacheState{flex:1;min-width:80px}
 #models .asset-row.on-monitor{box-shadow:inset 3px 0 var(--accent)}
 #models .cache-mark{min-width:20px;text-align:right}
+#dynamicTextures{padding:9px 0;border-bottom:1px solid var(--line)}
+#dynamicTextures summary{cursor:pointer;font-weight:600;color:var(--accent)}
+#textureControls{display:grid;gap:6px;margin-top:8px}
+#textureControls label{display:grid;grid-template-columns:minmax(76px,35%) 1fr;align-items:center;color:var(--muted);gap:6px;font-size:12px}
+#textureControls footer{display:flex;justify-content:space-between;align-items:center;gap:5px;flex-wrap:wrap}
+#textureControls footer label{display:flex}
+#textureControls button{font-size:11px;padding:3px 8px}
+#textureControls small{color:var(--muted);overflow-wrap:anywhere}

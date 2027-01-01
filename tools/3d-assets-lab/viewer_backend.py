@@ -34,6 +34,10 @@ def fingerprint(repo=REPO, root=ROOT, job=None):
                 folder = base + package
                 if folder not in folders and (repo / folder).is_dir():
                     folders.append(folder)
+        if job["package"] == "object_zl1":
+            xml = "assets/xml/objects/object_zl1.xml"
+            if (repo / xml).is_file():
+                h.update(hashlib.sha256(checked(repo, xml).read_bytes()).digest())
         if job.get("display_list"):
             h.update(hashlib.sha256((root / "extractor/shared_textures.py").read_bytes()).digest())
             dependencies = {f for tex in job.get("shared_textures", []) for f in tex["files"]}
@@ -61,7 +65,7 @@ def fingerprint(repo=REPO, root=ROOT, job=None):
                 h.update(f.relative_to(base).as_posix().encode() + b"\0")
                 h.update(hashlib.sha256(f.read_bytes()).digest())
     for name in ("dependencies.json", "lab.py", "probe_worker.py", "adapters/fast64.py",
-                 "adapters/preview_materials.py", "extractor/source.py", "extractor/targets.py"):
+                 "adapters/preview_materials.py", "adapters/flipbooks.py", "extractor/source.py", "extractor/targets.py"):
         h.update(name.encode() + b"\0" + hashlib.sha256((root / name).read_bytes()).digest())
     return h.hexdigest()
 

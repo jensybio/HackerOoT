@@ -135,9 +135,9 @@ export class Preview {
       });
       if(!decodedTexture){this.disposeModel(model);throw Error('Embedded textures could not be decoded');}
     }
-    this.hasMaterials=materials.length>0;
+    const data=gltf.parser.json.extras?.labFlipbooks;
     const configured=new Set();
-    this.unlit={value:false};
+    const unlit={value:false};
     model.traverse(o=>{
       if(!o.isMesh)return;
       if(o.isSkinnedMesh && gltf.animations.length)o.frustumCulled=false;
@@ -146,11 +146,19 @@ export class Preview {
         if(configured.has(material))continue;
         configured.add(material);
         const tile=tiles[material.name];
-        if(tile && material.map)applyTile(material,tile,settings[material.name],this.unlit);
-        else installShading(material,this.unlit);
+        if(tile && material.map)applyTile(material,tile,settings[material.name],unlit);
+        else installShading(material,unlit);
       }
       if(!o.geometry.getAttribute('normal'))o.geometry.computeVertexNormals();
     });
+    const books=await bindFlipbooks(data,configured);
+    if(serial!==this.serial){
+      books.dispose();playback.dispose();this.disposeModel(model);return false;
+    }
+    this.hasMaterials=materials.length>0;
+    this.unlit=unlit;
+    this.flipbooks?.dispose();
+    this.flipbooks=books;
     this.playback?.dispose();
     this.playback=playback;
     if(previous){this.stage.remove(previous);this.disposeModel(previous);}
@@ -324,4 +332,61 @@ function installShading(material,unlit,info={},configure=null){
       finish+'\n#include <opaque_fragment>');
   };
   material.needsUpdate=true;
+}
+
+// The GLB retains the ordinary first frame. Keep the sampler, color space and
+// UV transform of each material, even if GLTFLoader shared the original map.
+export async function bindFlipbooks(data, materials, decode=async png=>{
+  const image=new Image();
+  image.src='data:image/png;base64,'+png;
+  await image.decode();
+  return image;
+}){
+  const decoded=new Map(), channels=[], warnings=[], owned=new Set();
+  for(const entry of data?.channels??[]){
+    const targets=[...materials].filter(m=>m.map && entry.materials.includes(m.name));
+    if(!targets.length){warnings.push('No material for segment '+entry.segment);continue;}
+    const frames=[entry.frames[0]], images=[];
+    for(const frame of entry.frames.slice(1)){
+      try{
+        const id=frame.symbol;
+        if(!decoded.has(id))decoded.set(id,decode(data.images[id]));
+        const image=await decoded.get(id);
+        if(targets.some(m=>image.width!==m.map.image.width || image.height!==m.map.image.height))
+          throw Error('Size mismatch');
+        images.push(image);
+        frames.push(frame);
+      }catch{warnings.push('Cannot decode '+frame.symbol);}
+    }
+    if(!images.length)continue;
+    const maps=targets.map(m=>{
+      const original=m.map;
+      return [original,...images.map(image=>{
+        const texture=original.clone();
+        texture.source=new THREE.Source(image);
+        texture.needsUpdate=true;
+        owned.add(texture);
+        return texture;
+      })];
+    });
+    channels.push({...entry,frames,index:0,set(index){
+      if(!Number.isInteger(index)||!frames[index])return;
+      targets.forEach((m,i)=>{m.map=maps[i][index];});
+      this.index=index;
+    }});
+  }
+  const eyes=channels.filter(c=>c.kind==='eye');
+  const linkable=eyes.length===2 && eyes[0].frames.length===eyes[1].frames.length &&
+    eyes[0].frames.every((f,i)=>f.symbol===eyes[1].frames[i].symbol);
+  return {channels,warnings,linkable,linked:linkable,
+    select(channel,index){
+      for(const c of this.linked && channel.kind==='eye'?eyes:[channel])c.set(index);
+    },
+    link(value){
+      this.linked=value && linkable;
+      if(this.linked)this.select(eyes[0],eyes[0].index);
+    },
+    reset(){for(const c of channels)c.set(0);this.linked=linkable;},
+    dispose(){this.reset();for(const t of owned)t.dispose();}
+  };
 }

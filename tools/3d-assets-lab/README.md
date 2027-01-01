@@ -1,4 +1,4 @@
-# 3D Assets Lab 0.0.7.5.1.3 — N64 Material Preview
+# 3D Assets Lab 0.0.7.5.2 — Dynamic Textures
 
 Experimental, source-first asset inspection for Hero of Blocks (HackerOoT).
 A local four-panel model viewer built on the verified 0.0.1 conversion pipeline.
@@ -122,6 +122,16 @@ Blender, run `python3 tools/3d-assets-lab/lab.py index` from the repo root.
   untinted image. Inspector shows counts per translated material. Studio light
   approximates SHADE. Other combinations keep the basic preview path. N64 filtering, multi-texture combiners
   and texture animation remain approximate or unsupported.
+- **Inspector → Dynamic Textures** appears for a loaded model with decoded
+  alternatives. Select the displayed model in Models and use Textured or
+  Unlit. Change a texture while paused or playing. Turn off **Link eyes**
+  to select eyes independently. Relinking copies the first eye to both.
+  **Reset textures** restores the original maps. Selections survive clip
+  changes and clear on model load. They never write to game files.
+  Eye segments are numbered where laterality is uncertain. Hover over the
+  selector for the C symbol. Zoraban Girl and Bombchu Bowling Girl each
+  have one shared channel. Both Child Zelda packages and Adult Zelda have
+  separate eye segments and a mouth. No blink timer or sequence runs yet.
 - **Hierarchy** shares the library panel. Select a joint to enable the overlay.
   Use the monitor header to switch between Skeleton off, Skeleton overlay and
   Skeleton only. Click a marker to reveal its tree branch. Repeat clicks cycle
@@ -153,7 +163,7 @@ Blender, run `python3 tools/3d-assets-lab/lab.py index` from the repo root.
   heading or use its maximize button; Escape restores. Reset Workspace resets
   saved proportions, not the model or camera. Layout is saved per browser origin.
 - Inspector reports source and GLB metrics, embedded image counts, imported
-  texture formats, default-eye status and unresolved texture references.
+  texture formats, dynamic channel count and unresolved texture references.
 - **Animation Timeline** opens Zoraban Girl’s Idle on frame 1 of 31, paused. The reference
   adapter imports the actor's idle C file through the pinned Fast64 non-Link
   importer. GLB keys are spaced at 30 Hz. The NTSC actor advances 20 samples
@@ -221,8 +231,12 @@ material counts before export.
 
 The worker replaces Fast64 shader graphs with simple preview materials in the
 disposable Blender process, retaining face material assignments, UVs and skins.
-The reference adapter can resolve the initial entry of the actor eye table in
-memory so that Fast64 decodes it with the display-list palette. Unresolved
+The adapter retains Fast64 flipbooks on the first sampled tile per material.
+For En_Zl1 the actor uses indirect pointers. The adapter supplements the
+segment bindings using the matching CI8 dimensions and palette offsets in
+object_zl1.xml, including compatible alternatives outside the actor tables.
+GLB extras (labFlipbooks) carry material bindings and additional PNGs.
+Ordinary glTF viewers display the first frame. Unresolved
 texture references are reported in the Inspector. The exporter embeds images
 and checks the reference's 500 triangles and 23 source joints before publishing.
 

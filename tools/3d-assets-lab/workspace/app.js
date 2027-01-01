@@ -92,7 +92,8 @@ function rows(asset,current) {
           ['Color ramps',count(m=>m.combine==='ramp')],['LOD blends',count(m=>m.combine==='gloss')]);
       }
       values.push(['Texture formats',materialInfo.texture_formats.join(', ')||'—']);
-      if(asset.skeleton==='gZorabanGirlSkel')values.push(['Eyes',s.default_eye?'Default open texture':'Default texture unresolved']);
+      if(materialInfo.flipbook_count)values.push(['Dynamic channels',materialInfo.flipbook_count]);
+      if(materialInfo.flipbook_warnings?.length)values.push(['Texture warnings',materialInfo.flipbook_warnings.join(', ')]);
       if(materialInfo.missing_textures.length)
         values.push(['Unresolved textures',materialInfo.missing_textures.join(', ')]);
     }
@@ -124,6 +125,7 @@ function inspectSelection() {
   library.show(tab);
   const joint=hierarchyActive && preview?.rig.selected;
   const details=hierarchyActive?null:library.details();
+  textureInspector(displayed && !joint && !details);
   $('clearJoint').hidden=!joint;
   const shown=displayed ?? (lastStatus?.key===reference?lastStatus:null);
   $('inspectedName').textContent=joint?joint.name:details?.title||shown?.asset.name||'Zoraban Girl';
@@ -445,3 +447,59 @@ function openModel(key,force=false){
   sync(force?'rebuild':'open',key);
 }
 sync();
+
+function textureInspector(visible){
+  const books=preview?.flipbooks;
+  const panel=$('dynamicTextures'), controls=$('textureControls');
+  controls.replaceChildren();
+  panel.hidden=!visible || !books || !(books.channels.length || books.warnings.length);
+  if(panel.hidden)return;
+  const eyes=books.channels.filter(c=>c.kind==='eye');
+  const fields=[];
+  for(const channel of books.channels){
+    const row=document.createElement('label'), title=document.createElement('span');
+    const select=document.createElement('select');
+    const segment='0x'+channel.segment.toString(16).toUpperCase().padStart(2,'0');
+    const label=channel.kind==='mouth'?'Mouth':channel.kind==='eye'?
+      (eyes.length===1?'Eyes':displayed.asset.skeleton==='gChildZeldaSkel'?
+        (channel.segment===8?'Right eye':'Left eye'):'Eye '+segment):segment;
+    for(const [index,frame] of channel.frames.entries()){
+      const option=new Option(frame.label,String(index));
+      option.title=frame.symbol;
+      select.add(option);
+    }
+    function refresh(){
+      row.hidden=books.linked && channel===eyes[1];
+      title.textContent=books.linked && channel===eyes[0]?'Eyes':label;
+      select.value=String(channel.index);
+      select.title=channel.layer+' · '+segment+' · '+channel.frames[channel.index].symbol;
+    }
+    fields.push(refresh);
+    select.onchange=()=>{books.select(channel,Number(select.value));update();};
+    row.append(title,select);
+    controls.append(row);
+  }
+  const footer=document.createElement('footer'), linked=document.createElement('input');
+  if(books.linkable){
+    const label=document.createElement('label');
+    linked.type='checkbox';
+    linked.onchange=()=>{books.link(linked.checked);update();};
+    label.append(linked,'Link eyes');
+    footer.append(label);
+  }
+  const reset=document.createElement('button');
+  reset.textContent='Reset textures';
+  reset.onclick=()=>{books.reset();update();};
+  footer.append(reset);
+  if(books.channels.length)controls.append(footer);
+  for(const warning of books.warnings){
+    const note=document.createElement('small');
+    note.textContent=warning;
+    controls.append(note);
+  }
+  function update(){
+    linked.checked=books.linked;
+    for(const refresh of fields)refresh();
+  }
+  update();
+}

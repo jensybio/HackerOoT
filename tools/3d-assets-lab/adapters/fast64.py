@@ -168,7 +168,7 @@ def import_with_profile(bpy, profile: dict):
 
 
 def import_reference_preview(bpy, repo, addon_name):
-    """Resolve the reference actor's initial eye texture in the import input only."""
+    """Keep the segment for Fast64, falling back to the first image for partial sources."""
     import re
     from unittest.mock import patch
 
@@ -187,12 +187,18 @@ def import_reference_preview(bpy, repo, addon_name):
     module = importlib.import_module(f"{addon_name}.fast64_internal.z64.skeleton.importer.functions")
     read_model = module.getImportData
     symbol = table[1]
+    array = re.search(r"\bsEyeTextures\s*\[\s*\]\s*=\s*\{([^}]*)\}", source)
+    symbols = re.findall(r"\b\w+\b", array[1]) if array else []
     used = False
 
     def initial_eye_input(paths):
         nonlocal used
         data = read_model(paths)
         if not re.search(r"\b" + re.escape(symbol) + r"\s*\[[^\]]*\]\s*=\s*\{", data):
+            return data
+        if len(symbols) > 1 and all(re.search(r"\b" + re.escape(name) + r"\s*\[[^\]]*\]\s*=\s*\{", data)
+                                    for name in symbols):
+            used = True
             return data
         data, count = re.subn(
             r"(gsDPSetTextureImage\s*\([^,]+,[^,]+,[^,]+,\s*)0x08000000(?=\s*\))",

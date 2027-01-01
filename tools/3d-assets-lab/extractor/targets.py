@@ -8,6 +8,7 @@ from .shared_textures import attach_textures
 DEFAULT_KEY = "object_zoraban_girl/gZorabanGirlSkel"
 STANDARD = {"Normal / Standard", "Flex / Standard", "SkeletonHeader", "FlexSkeletonHeader"}
 OVERLAYS = {
+    "object_zl1": "ovl_En_Zl1", "object_zl4": "ovl_En_Zl4",
     "object_ts": "ovl_En_Takara_Man", "object_firefly": "ovl_En_Firefly",
     "object_bg": "ovl_En_Bom_Bowl_Man", "object_cow": "ovl_En_Cow",
     "object_zl2": "ovl_En_Zl2", "object_rd": "ovl_En_Rd",

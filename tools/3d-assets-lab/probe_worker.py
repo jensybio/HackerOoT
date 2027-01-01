@@ -8,7 +8,7 @@ import traceback
 
 from lab import REPO, FAST64, OUTPUT, LOCK, run
 from extractor.source import asset_inventory
-from adapters import fast64, preview_materials
+from adapters import fast64, flipbooks, preview_materials
 
 REPORT = OUTPUT / "probe.json"
 
@@ -155,7 +155,7 @@ def scene_metrics(bpy, objects):
             "actions": len(bpy.data.actions)}
 
 
-def export_glb(bpy, path: Path, objects, expected=None, *, textured=False, animated=False, library=False):
+def export_glb(bpy, path: Path, objects, expected=None, *, textured=False, animated=False, library=False, variants=None):
     """Export the selected objects with either no materials or translated materials."""
     # Also clear slots explicitly: even an exporter set to NONE may inspect
     # material nodes for vertex color/UV choices. Never change the source files.
@@ -194,6 +194,8 @@ def export_glb(bpy, path: Path, objects, expected=None, *, textured=False, anima
     )
     if "FINISHED" not in result:
         raise RuntimeError(f"GLB exporter returned {result}")
+    if variants is not None:
+        variants.embed(partial)
     metrics = inspect_glb(partial)
     if metrics["triangles"] == 0 or (not textured and metrics["materials"]):
         raise ValueError("Unexpected geometry or material count in GLB")
@@ -228,7 +230,7 @@ def main():
         OUTPUT = args.output_dir.resolve()
         REPORT = OUTPUT / "probe.json"
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    report = {"version": "0.0.7.5.1.3", "export_mode": "preview-materials", "stages": {}, "asset_import": "not tested"}
+    report = {"version": "0.0.7.5.2", "export_mode": "preview-materials", "stages": {}, "asset_import": "not tested"}
     for stale in ("smoke.glb", "asset.glb", "smoke.partial.glb", "asset.partial.glb"):
         (OUTPUT / stale).unlink(missing_ok=True)
     save_report(report)
@@ -288,6 +290,7 @@ def main():
 
     static = bool(job and job.get("display_list"))
     imported_objects = []
+    variants = flipbooks.Library({})
 
     def import_asset():
         before = {obj.name for obj in bpy.context.scene.objects}
@@ -299,7 +302,8 @@ def main():
             fast64.import_with_profile(bpy, json.loads(args.profile.read_text()))
         else:
             overlay = job["overlay"] if job else fast64.REFERENCE_OVERLAY
-            with fast64.observe_scale(addon_name, overlay) as scale_info:
+            with fast64.observe_scale(addon_name, overlay) as scale_info, flipbooks.observe(addon_name) as names:
+                variants.names = names
                 if job:
                     fast64.import_skeleton(bpy, REPO, addon_name, job)
                 else:
@@ -330,7 +334,8 @@ def main():
         print(f"[3D Assets Lab] Imported: {metrics['triangles']} triangles, {metrics['vertices']} vertices, "
               f"{metrics['bones']} bones, {len(metrics['materials'])} materials", flush=True)
         report["asset_import"] = "imported; export in progress"
-        ok = record(report, "preview_materials", lambda: preview_materials.translate(bpy, imported_objects, addon_name))
+        ok = record(report, "preview_materials", lambda: preview_materials.translate(
+            bpy, imported_objects, addon_name, variants))
         if ok and static:
             ok = record(report, "idle_animation", lambda: None)
         elif ok and not args.profile:
@@ -341,7 +346,7 @@ def main():
             clip = report["stages"].get("idle_animation", {}).get("result") or {}
             ok = record(report, "asset_glb", lambda: export_glb(
                 bpy, OUTPUT / "asset.glb", imported_objects, metrics, textured=True, animated="frames" in clip,
-                library=bool(clip.get("clips"))))
+                library=bool(clip.get("clips")), variants=variants))
     report["asset_import"] = "preview exported; fidelity unverified" if ok else "failed"
     save_report(report)
     return 0 if ok else 1
