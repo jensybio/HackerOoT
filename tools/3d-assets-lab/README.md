@@ -1,4 +1,4 @@
-# 3D Assets Lab 0.0.7.5.2 — Dynamic Textures
+# 3D Assets Lab 0.0.7.5.3 — Expressions & Workspace
 
 Experimental, source-first asset inspection for Hero of Blocks (HackerOoT).
 A local four-panel model viewer built on the verified 0.0.1 conversion pipeline.
@@ -62,7 +62,12 @@ JS modules, local inventory metadata, status and the current generated model.
   outside this resolver's scope.
 - Opening a standard skeleton checks all local standard C animations in
   its package against the limb count, data bounds and action range. Valid
-  clips share one GLB. Switch immediately in the Animation dropdown. Failed
+  clips share one GLB. The animation arrows cycle through the dropdown in
+  display order, wrapping at both ends. Switching preserves play/pause.
+  Unambiguous literal AnimationInfo and AnimationHeader pointer tables in
+  the assigned actor use zero-based C indices. Unnumbered clips retain
+  their symbols. Child Zelda (zl4) slots 0 and 33 share one clip. Both
+  entries select the same pose without simulating the transition. Failed
   imports are listed in Inspector. If none pass, the rest pose is shown.
   The first compatible clip wins in this order: catalog override, known
   actor start or unambiguous literal SkelAnime_Init / InitFlex pair, Idle,
@@ -122,16 +127,17 @@ Blender, run `python3 tools/3d-assets-lab/lab.py index` from the repo root.
   untinted image. Inspector shows counts per translated material. Studio light
   approximates SHADE. Other combinations keep the basic preview path. N64 filtering, multi-texture combiners
   and texture animation remain approximate or unsupported.
-- **Inspector → Dynamic Textures** appears for a loaded model with decoded
-  alternatives. Select the displayed model in Models and use Textured or
-  Unlit. Change a texture while paused or playing. Turn off **Link eyes**
-  to select eyes independently. Relinking copies the first eye to both.
-  **Reset textures** restores the original maps. Selections survive clip
-  changes and clear on model load. They never write to game files.
-  Eye segments are numbered where laterality is uncertain. Hover over the
-  selector for the C symbol. Zoraban Girl and Bombchu Bowling Girl each
-  have one shared channel. Both Child Zelda packages and Adult Zelda have
-  separate eye segments and a mouth. No blink timer or sequence runs yet.
+- **Animation Timeline → Dynamic Textures** controls the displayed model.
+  Switch views freely while playing. Textured and Unlit show the result.
+  Auto · Blink uses an independent clock even while body playback is paused.
+  Five neutral profiles cover Zoraban Girl, Bombchu Bowling Girl, both
+  Child Zelda models and Adult Zelda. Timings approximate neutral actor
+  behaviour. Dialogue and per-clip expression changes are not simulated.
+  Pick a fixed image to override blinking. Disable Link eyes to control
+  each eye independently, including leaving just one eye on Auto. Relinking
+  copies the first eye. Mouth choices are independent. Reset textures restores
+  the defaults. Manual choices last until reset or model load. Hover for
+  segment details. No game files are modified.
 - **Hierarchy** shares the library panel. Select a joint to enable the overlay.
   Use the monitor header to switch between Skeleton off, Skeleton overlay and
   Skeleton only. Click a marker to reveal its tree branch. Repeat clicks cycle
@@ -152,7 +158,10 @@ Blender, run `python3 tools/3d-assets-lab/lab.py index` from the repo root.
   current pose if a model goes out of view. Scale changes affect display only.
   Trackpad two-finger scroll orbits with both axes inverted; pinch zooms. The hand and
   magnifier handles in the monitor pan and zoom when held and dragged (arrow
-  keys also work when focused). Auto input uses a wheel-delta heuristic:
+  keys also work when focused). On supported browsers, mouse dragging
+  requests Pointer Lock for continuous movement with the cursor hidden.
+  Release the mouse or press Escape to exit. If denied, ordinary bounded
+  dragging still works. Auto input uses a wheel-delta heuristic:
   line/page events and common discrete wheel steps zoom, other pixel
   deltas orbit. Since browsers do not identify the device reliably, select
   Trackpad or Mouse wheel in the toolbar if Auto is incorrect. Pinch zoom

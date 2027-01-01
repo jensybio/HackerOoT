@@ -1,4 +1,4 @@
-"""Launch 3D Assets Lab 0.0.7.5.2 on a loopback-only browser workspace."""
+"""Launch 3D Assets Lab 0.0.7.5.3 on a loopback-only browser workspace."""
 import argparse
 import base64
 import hashlib
@@ -119,7 +119,7 @@ def main():
             raise
         server = Server(("127.0.0.1", 0), vendor, cache)
     url = f"http://127.0.0.1:{server.server_port}/"
-    print(f"3D Assets Lab 0.0.7.5.2 — {url}", flush=True)
+    print(f"3D Assets Lab 0.0.7.5.3 — {url}", flush=True)
     cache.request()
     if not args.no_browser:
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]))

@@ -63,6 +63,7 @@ function rows(asset,current) {
     const clip=anim?.clips?.[Number($('clip').value)] ?? anim;
     if(clip?.frames){
       const bank=clip.bank;
+      if(clip.actor_indices)values.push(['Actor index',$('clip').selectedOptions[0]?.textContent]);
       values.push(['Animation',bank?.label || clip.name],['Symbol',clip.symbol],
         ['Clip source',bank?.package || asset.package || asset.source.split('/').pop()]);
       if(bank)values.push(['Package index',bank.package_index+' / '+bank.package_count]);
@@ -125,7 +126,7 @@ function inspectSelection() {
   library.show(tab);
   const joint=hierarchyActive && preview?.rig.selected;
   const details=hierarchyActive?null:library.details();
-  textureInspector(displayed && !joint && !details);
+
   $('clearJoint').hidden=!joint;
   const shown=displayed ?? (lastStatus?.key===reference?lastStatus:null);
   $('inspectedName').textContent=joint?joint.name:details?.title||shown?.asset.name||'Zoraban Girl';
@@ -317,21 +318,50 @@ function updatePose(){
   }
 }
 
+function clipOptions(clips,metadata){
+  const options=clips.flatMap((clip,i)=>{
+    const source=metadata?.clips?.[i], bank=source?.bank;
+    const name=bank?.label || source?.symbol || (i===0 && metadata?.name) || clip.name;
+    return (source?.actor_indices ?? [bank?.library_index]).map(number=>{
+      const option=new Option(number==null?name:String(number),String(i));
+      option.title=source?.symbol || name;
+      return {index:number??Infinity,option};
+    });
+  });
+  return options.sort((a,b)=>a.index-b.index);
+}
+
+function showTextures(active){
+  $('timelineContent').hidden=active;
+  $('dynamicTextures').hidden=!active;
+  pressed('timelineView',!active);
+  pressed('textureView',active);
+  if(!active)drawRuler();
+}
+$('timelineView').onclick=()=>showTextures(false);
+$('textureView').onclick=()=>showTextures(true);
+
 function bindTransport(metadata){
   const playback=preview.playback;
   const available=playback.clips.length>0;
   $('transport').hidden=!available;
   $('noAnimation').hidden=available;
   $('noAnimation').textContent=displayed.asset.display_list?'Static model · No animation':'Rest pose · No compatible clip loaded';
-  const options=playback.clips.map((clip,i)=>{
-    const source=metadata?.clips?.[i], bank=source?.bank;
-    const name=bank?.label || source?.symbol || (i===0 && metadata?.name) || clip.name || 'Clip '+(i+1);
-    const prefix=bank?.library_index?String(bank.library_index).padStart(2,'0')+' · ':'';
-    return {index:bank?.library_index ?? Infinity,option:new Option(prefix+name,String(i))};
-  });
-  options.sort((a,b)=>a.index-b.index);
-  $('clip').replaceChildren(...options.map(item=>item.option));
-  if(available)$('clip').value=String(playback.index);
+  const options=clipOptions(playback.clips,metadata);
+  const picker=$('clip');
+  picker.replaceChildren(...options.map(item=>item.option));
+  if(available)picker.selectedIndex=options.findIndex(item=>item.option.value===String(playback.index));
+  $('prevClip').disabled=$('nextClip').disabled=options.length<2;
+  for(const [id,delta] of [['prevClip',-1],['nextClip',1]]){
+    $(id).onclick=()=>{
+      if(options.length<2)return;
+      picker.selectedIndex=(picker.selectedIndex+delta+options.length)%options.length;
+      picker.onchange();
+    };
+  }
+  textureInspector();
+  $('textureView').disabled=!(preview.flipbooks.channels.length || preview.flipbooks.warnings.length);
+  showTextures(!$('textureView').disabled && $('timelineContent').hidden);
   preview.onPose=available?updatePose:null;
   if(!available)return;
   playback.speed=Number($('speed').value);
@@ -346,8 +376,8 @@ function bindTransport(metadata){
   drawRuler();
   const selected=()=>Number($('clip').value);
   $('clip').onchange=()=>{
-    playback.select(selected(),preferences.autoplay);
-    if((hierarchyActive && !preview.rig.selected) || library.selectedKey()===displayed?.key)
+    playback.select(selected(),playback.playing);
+    if(hierarchyActive ? !preview.rig.selected : !library.details())
       rows(displayed.asset,displayed.current);
     drawRuler();
     updatePose();
@@ -448,12 +478,11 @@ function openModel(key,force=false){
 }
 sync();
 
-function textureInspector(visible){
+function textureInspector(){
   const books=preview?.flipbooks;
-  const panel=$('dynamicTextures'), controls=$('textureControls');
+  const controls=$('textureControls');
   controls.replaceChildren();
-  panel.hidden=!visible || !books || !(books.channels.length || books.warnings.length);
-  if(panel.hidden)return;
+  if(!books)return;
   const eyes=books.channels.filter(c=>c.kind==='eye');
   const fields=[];
   for(const channel of books.channels){
@@ -463,6 +492,7 @@ function textureInspector(visible){
     const label=channel.kind==='mouth'?'Mouth':channel.kind==='eye'?
       (eyes.length===1?'Eyes':displayed.asset.skeleton==='gChildZeldaSkel'?
         (channel.segment===8?'Right eye':'Left eye'):'Eye '+segment):segment;
+    if(channel.blink)select.add(new Option('Auto · Blink','-1'));
     for(const [index,frame] of channel.frames.entries()){
       const option=new Option(frame.label,String(index));
       option.title=frame.symbol;
@@ -471,8 +501,8 @@ function textureInspector(visible){
     function refresh(){
       row.hidden=books.linked && channel===eyes[1];
       title.textContent=books.linked && channel===eyes[0]?'Eyes':label;
-      select.value=String(channel.index);
-      select.title=channel.layer+' · '+segment+' · '+channel.frames[channel.index].symbol;
+      select.value=channel.auto?'-1':String(channel.index);
+      select.title=channel.layer+' · '+segment+' · '+(channel.auto?'Auto blink':channel.frames[channel.index].symbol);
     }
     fields.push(refresh);
     select.onchange=()=>{books.select(channel,Number(select.value));update();};

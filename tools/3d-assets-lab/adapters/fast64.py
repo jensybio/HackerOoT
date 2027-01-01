@@ -323,6 +323,8 @@ def import_clips(bpy, repo, addon_name, objects, job):
                 strip.action_slot = action.slots[0]
             track.mute = True
             accepted.append(dict(symbol=symbol, name=action.name, frames=frames))
+            if "actor_indices" in clip:
+                accepted[-1]["actor_indices"] = clip["actor_indices"]
         except Exception as exc:
             skipped.append(f"Skipped {symbol}: {exc}")
             if rig.animation_data:

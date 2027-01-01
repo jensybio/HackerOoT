@@ -33,7 +33,9 @@ export class Preview {
     this.resizeObserver = new ResizeObserver(()=>this.resize()); this.resizeObserver.observe(node);
     this.resize();
     this.renderer.setAnimationLoop(()=>{
-      if(this.playback?.tick(performance.now()))this.onPose?.();
+      const now=performance.now();
+      if(this.playback?.tick(now))this.onPose?.();
+      this.flipbooks?.tick(now);
       this.controls.update();
       this.updateOrientation();
       this.renderer.render(this.scene,this.camera);
@@ -378,15 +380,54 @@ export async function bindFlipbooks(data, materials, decode=async png=>{
   const eyes=channels.filter(c=>c.kind==='eye');
   const linkable=eyes.length===2 && eyes[0].frames.length===eyes[1].frames.length &&
     eyes[0].frames.every((f,i)=>f.symbol===eyes[1].frames[i].symbol);
+  // One clock keeps independent eye channels in sync. No guessed frame
+  // numbers for unknown tables or partial decodes.
+  // Neutral preview timing in 20 Hz actor updates. Sequence-specific
+  // overrides (waking, dialogue, etc.) deliberately stay out of this clock.
+  const symbol=eyes[0]?.frames[0].symbol??'';
+  const [minimum,range,hold,order]=[
+    [/^gZorabanGirl/,30,50,2,[0,1,2,1]],
+    [/^gChildZelda1Eye/,30,10,1,[0,1,2,1]],
+    [/^gChildZeldaEye/,30,30,1,[0,2,1]],
+    [/^gZelda2Eye/,60,60,1,[0,2,1]],
+    [/^gChuGirlEye/,20,60,1,[0,1,2]],
+    [/.*/,40,60,1,[0,1,2,1]]
+  ].find(([pattern])=>pattern.test(symbol)).slice(1);
+  for(const eye of eyes){
+    const find=regex=>eye.frames.findIndex(frame=>regex.test(frame.symbol));
+    const open=find(/EyeOpen(?:LookingUpRight)?Tex$|_eye_open_up_ci8_ci8$/);
+    const half=find(/Eye(?:Half2?|Blink)Tex$|_eye_half_up_ci8_ci8$/);
+    const shut=find(/Eye(?:Closed|Shut)Tex$|_eye_closed_ci8_ci8$/);
+    if(Math.min(open,half,shut)<0)continue;
+    eye.blink=order.map(i=>[open,half,shut][i]);
+    eye.auto=true;
+    eye.set(open);
+  }
+  const automatic=eyes.filter(c=>c.blink);
+  const wait=()=>50*(minimum+Math.floor(Math.random()*range));
+  let phase=0, next=0;
   return {channels,warnings,linkable,linked:linkable,
+    tick(now){
+      if(!automatic.length || now<next)return;
+      if(next)phase=(phase+1)%order.length;
+      next=now+(phase?hold*50:wait());
+      for(const eye of automatic)if(eye.auto)eye.set(eye.blink[phase]);
+    },
     select(channel,index){
-      for(const c of this.linked && channel.kind==='eye'?eyes:[channel])c.set(index);
+      for(const c of this.linked && channel.kind==='eye'?eyes:[channel]){
+        c.auto=index===-1 && !!c.blink;
+        c.set(c.auto?c.blink[phase]:index);
+      }
     },
     link(value){
       this.linked=value && linkable;
-      if(this.linked)this.select(eyes[0],eyes[0].index);
+      if(this.linked)this.select(eyes[0],eyes[0].auto?-1:eyes[0].index);
     },
-    reset(){for(const c of channels)c.set(0);this.linked=linkable;},
+    reset(){
+      phase=next=0;
+      for(const c of channels){c.auto=!!c.blink;c.set(c.blink?.[0]??0);}
+      this.linked=linkable;
+    },
     dispose(){this.reset();for(const t of owned)t.dispose();}
   };
 }

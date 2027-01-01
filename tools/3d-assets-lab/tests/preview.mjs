@@ -221,8 +221,6 @@ const bindBooks=new Function('THREE',source('workspace/preview.js')+';return bin
   assert.ok(left.hidden && checkbox.checked);
   assert.equal(mouth.children[1].value,'0');
   assert.equal(right.children[1].value,'0');
-  inspect(false);
-  assert.ok(ui.dynamicTextures.hidden);
   books.select(books.channels[0],1);
   let disposed=0;
   mats[0].map.addEventListener('dispose',()=>disposed++);
@@ -231,3 +229,90 @@ const bindBooks=new Function('THREE',source('workspace/preview.js')+';return bin
   assert.ok(mats.every(m=>m.map===shared));
 }
 console.log('Flipbook decoding, independent maps, linked eyes, reset and disposal passed');
+
+{
+  const eyeSymbols=['gChildZeldaEyeOpenTex','gChildZeldaEyeBlinkTex','gChildZeldaEyeShutTex'];
+  const mats=['right','left'].map(name=>new THREE.MeshStandardMaterial({name,map:new THREE.Texture({width:32,height:32})}));
+  const channels=mats.map((m,i)=>({kind:'eye',segment:8+i,materials:[m.name],
+    frames:eyeSymbols.map(symbol=>({symbol}))}));
+  const books=await bindBooks({channels,images:{}},mats,async()=>({width:32,height:32}));
+  const [a,b]=books.channels;
+  books.tick(0);books.tick(3000);
+  assert.equal(a.index,2);assert.equal(b.index,2);
+  books.link(false);
+  books.select(a,0);
+  books.tick(3050);
+  assert.equal(a.index,0);assert.equal(b.index,1);
+  books.select(a,-1);
+  assert.equal(a.index,1);
+  books.tick(3100);
+  assert.equal(a.index,0);
+  books.reset();
+  assert.ok(a.auto && b.auto && books.linked);
+}
+{
+  const app=read('workspace/app.js');
+  const picker=new Function('Option',app.slice(app.indexOf('function clipOptions'),app.indexOf('function showTextures'))+
+    ';return clipOptions;')(function(text,value){Object.assign(this,{text,value});});
+  const clips=[{symbol:'laugh',actor_indices:[28]},{symbol:'stand',actor_indices:[0,33]},{symbol:'extra'}];
+  assert.deepEqual(picker(clips,{clips}).map(({option:o})=>[o.text,o.value]),
+    [['0','1'],['28','0'],['33','1'],['extra','2']]);
+}
+console.log('Auto blink, manual overrides and animation slots passed');
+{
+  const events=()=>({listeners:{},addEventListener(key,fn){this.listeners[key]=fn;}});
+  const doc=events(), win=events();
+  doc.exitPointerLock=()=>{doc.pointerLockElement=null;};
+  const button=()=>Object.assign(events(),{
+    classList:{add(){},remove(){}},focus(){},setPointerCapture(){},hasPointerCapture(){return false;}
+  });
+  const pan=button(),zoom=button();
+  const Navigation=new Function('document','window',source('workspace/navigation.js')+';return Navigation;')(doc,win);
+  const nav=new Navigation(Object.assign(events(),{clientHeight:100,querySelector:id=>id==='#panHandle'?pan:zoom}),
+    Object.assign(events(),{enabled:true}));
+  const deltas=[];
+  nav.pan=(x,y)=>deltas.push([x,y]);
+  nav.zoom=y=>deltas.push(y);
+  const down={button:0,pointerId:1,pointerType:'mouse',clientX:50,clientY:100,preventDefault(){}};
+  pan.requestPointerLock=()=>{doc.pointerLockElement=pan;};
+  pan.listeners.pointerdown(down);
+  doc.listeners.pointerlockchange();
+  pan.listeners.lostpointercapture({type:'lostpointercapture',pointerId:1});
+  doc.listeners.mousemove({movementX:10,movementY:-110});
+  doc.listeners.mouseup({button:0});
+  assert.equal(doc.pointerLockElement,null);
+  zoom.requestPointerLock=()=>Promise.reject(Error('Denied'));
+  zoom.listeners.pointerdown(down);
+  zoom.listeners.pointermove({...down,clientY:90});
+  win.listeners.blur();
+  assert.equal(nav.drag,null);
+  assert.deepEqual(deltas,[[10,-110],-40]);
+}
+console.log('Pointer lock and bounded fallback passed');
+{
+  const app=read('workspace/app.js');
+  const ui=new Proxy({clip:{
+    replaceChildren(...args){this.options=args;},
+    get value(){return this.options[this.selectedIndex].value;}
+  }},{get(o,k){return o[k]??={};}});
+  const clips=[{symbol:'laugh',actor_indices:[28]},{symbol:'stand',actor_indices:[0,33]}];
+  const playback={clips,index:0,playing:true,select(i,playing){this.index=i;this.playing=playing;}};
+  new Function('preview','Option','$',`
+    const displayed={asset:{}},pressed=()=>{},drawRuler=()=>{},textureInspector=()=>{},
+      updatePose=()=>{},hierarchyActive=false,library={details:()=>true};
+  `+app.slice(app.indexOf("function clipOptions"),app.indexOf("function diagnostic"))+
+    ';bindTransport({clips:preview.playback.clips});')({playback,flipbooks:{channels:[1]}},
+      function(name,value){this.value=value;this.name=name;},id=>ui[id]);
+  for(const id of ['nextClip','nextClip','prevClip'])ui[id].onclick();
+  assert.equal(ui.clip.selectedIndex,2);
+  assert.equal(playback.index,1);
+  assert.equal(playback.playing,true);
+  ui.textureView.onclick();
+  assert.equal(ui.timelineContent.hidden,true);
+  playback.playing=false;
+  ui.timelineView.onclick();
+  ui.prevClip.onclick();
+  assert.equal(playback.playing,false);
+  assert.equal(playback.index,0);
+}
+console.log('Clip wrap, tabs and playback state passed');

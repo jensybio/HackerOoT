@@ -30,8 +30,25 @@ export class Navigation {
       this.gestureScale=null;
       if(this.drag)this.end({pointerId:this.drag.id});
     });
+    // Lock can arrive after a short click, and releases pointer capture.
+    const handles=new Set();
+    document.addEventListener('pointerlockchange',()=>{
+      const locked=document.pointerLockElement;
+      if(handles.has(locked)){
+        if(this.drag?.button===locked)this.drag.locked=true;
+        else document.exitPointerLock();
+      }else if(this.drag?.locked)this.end({pointerId:this.drag.id});
+    });
+    document.addEventListener('mousemove',e=>{
+      const d=this.drag;
+      if(d && document.pointerLockElement===d.button)this.delta(d,e.movementX,e.movementY);
+    });
+    document.addEventListener('mouseup',e=>{
+      if(this.drag && e.button===0)this.end({pointerId:this.drag.id});
+    });
     for(const [id,kind] of [['panHandle','pan'],['zoomHandle','zoom']]){
       const button=node.querySelector('#'+id);
+      handles.add(button);
       button.addEventListener('pointerdown',e=>this.start(e,button,kind));
       button.addEventListener('pointermove',e=>this.move(e));
       for(const type of ['pointerup','pointercancel','lostpointercapture'])
@@ -91,19 +108,29 @@ export class Navigation {
     button.setPointerCapture(e.pointerId);
     this.drag={id:e.pointerId,x:e.clientX,y:e.clientY,button,kind};
     button.classList.add('dragging');
+    if(e.pointerType==='mouse' && button.requestPointerLock){
+      // Keep ordinary captured dragging when the browser denies the request.
+      try{button.requestPointerLock()?.catch(()=>{});}catch{}
+    }
   }
   move(e){
     const d=this.drag;
     if(!d||e.pointerId!==d.id)return;
+    if(document.pointerLockElement===d.button)return;
     const dx=e.clientX-d.x,dy=e.clientY-d.y;
     d.x=e.clientX;d.y=e.clientY;
+    this.delta(d,dx,dy);
+  }
+  delta(d,dx,dy){
     if(d.kind==='pan')this.pan(dx,dy);
     else this.zoom(dy*4);
   }
   end(e){
     const d=this.drag;
     if(!d||e.pointerId!==d.id)return;
+    if(e.type==='lostpointercapture' && document.pointerLockElement===d.button)return;
     this.drag=null;
+    if(document.pointerLockElement===d.button)document.exitPointerLock();
     d.button.classList.remove('dragging');
     if(d.button.hasPointerCapture(d.id))d.button.releasePointerCapture(d.id);
   }

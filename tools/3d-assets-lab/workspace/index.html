@@ -11,7 +11,7 @@
 </head>
 <body>
   <header class="top">
-    <div class="brand"><svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/></svg><h1>3D Assets Lab</h1><span class="version">0.0.7.5.2</span></div>
+    <div class="brand"><svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/></svg><h1>3D Assets Lab</h1><span class="version">0.0.7.5.3</span></div>
     <div class="top-actions"><span class="engine"><i id="statusDot"></i><span id="engineState" role="status">Connecting…</span></span><button id="resetWorkspace">Reset Workspace</button></div>
   </header>
   <main id="workspace">
@@ -82,20 +82,27 @@
     <section class="inspector panel" data-pane="inspector">
       <div class="panelhead" data-maximize="inspector"><h2>Inspector</h2><button class="maximize icon-button" data-panel="inspector" aria-pressed="false" aria-label="Maximize inspector"><svg viewBox="0 0 24 24"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg></button></div>
       <div class="inspector-scroll"><div class="identity"><h3 id="inspectedName">Zoraban Girl</h3><button id="clearJoint" hidden>Show asset</button></div>
-        <details id="dynamicTextures" hidden open>
-          <summary>Dynamic Textures</summary>
-          <div id="textureControls"></div>
-        </details>
         <dl id="metadata" class="metadata"><dt>Source</dt><dd>Awaiting asset…</dd></dl>
         <div id="diagnostic" class="diagnostic" hidden><h3 id="diagnosticTitle">Conversion diagnostic</h3><pre id="errorText"></pre></div>
       </div>
     </section>
     <section class="timeline panel" data-pane="timeline">
       <div class="panelhead" data-maximize="timeline"><h2>Animation Timeline</h2><button class="maximize icon-button" data-panel="timeline" aria-pressed="false" aria-label="Maximize timeline"><svg viewBox="0 0 24 24"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg></button></div>
+      <div class="timeline-body">
+        <nav class="timeline-nav" aria-label="Animation views">
+          <button id="timelineView" aria-pressed="true" aria-controls="timelineContent">Timeline</button>
+          <button id="textureView" aria-pressed="false" aria-controls="dynamicTextures" disabled>Dynamic Textures</button>
+        </nav>
+        <div id="dynamicTextures" hidden><div id="textureControls"></div></div>
+        <div id="timelineContent">
       <div class="timeline-empty" id="noAnimation">Waiting for model…</div>
       <div id="transport" hidden>
         <div class="clip-row">
-          <label for="clip">Animation</label><select id="clip"></select>
+          <label for="clip">Animation</label><div class="seg clip-picker">
+            <button id="prevClip" title="Previous animation" aria-label="Previous animation">‹</button>
+            <select id="clip"></select>
+            <button id="nextClip" title="Next animation" aria-label="Next animation">›</button>
+          </div>
           <span id="frameCount"></span>
           <span id="timecode" title="Clip time / duration at 1×"></span>
         </div>
@@ -123,6 +130,8 @@
           <button id="rest" aria-pressed="false">Rest Pose</button>
           <label><input id="loop" type="checkbox" checked> Loop</label>
           <label><input id="autoplay" type="checkbox"> Autoplay</label>
+        </div>
+      </div>
         </div>
       </div>
     </section>

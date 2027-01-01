@@ -75,3 +75,51 @@ def attach_banks(jobs, index, repo):
         # Import priority controls the first pose. Display order is independent.
         job["clips"].sort(key=lambda clip: clip["symbol"] != spec["idle"])
         job["bank_warnings"] = warnings
+    for job in jobs.values():
+        attach_actor_numbers(job, repo)
+
+
+def actor_numbers(code, symbols):
+    """Use literal table positions only. Repeated entries are distinct game slots."""
+    code = COMMENT.sub("", code)
+    tables = set()
+    for match in re.finditer(r"\b(AnimationInfo\s+|AnimationHeader\s*\*\s*)(\w+)\s*"
+                             r"\[[^\]]*\]\s*=\s*\{(.*?)\}\s*;", code, re.S):
+        body = match[3].strip().rstrip(",")
+        if match[1].startswith("AnimationInfo"):
+            # Reject designated initializers, macros or conditional rows rather
+            # than letting an unparsed element shift every subsequent index.
+            row = r"\{\s*(?:&\s*(\w+)|NULL)\s*,[^{}#]*\}"
+            if not re.fullmatch(row + r"(?:\s*,\s*" + row + r")*", body):
+                continue
+            names = tuple(re.findall(row, body))
+        else:
+            items = [re.fullmatch(r"\s*(?:&\s*(\w+)|NULL)\s*", item) for item in body.split(",")]
+            if not all(items):
+                continue
+            names = tuple(item[1] for item in items)
+        if symbols.intersection(names):
+            tables.add(names)
+    if len(tables) != 1:
+        return {}
+    result = {}
+    for number, name in enumerate(tables.pop()):
+        if name in symbols:
+            result.setdefault(name, []).append(number)
+    return result
+
+
+def attach_actor_numbers(job, repo):
+    overlay = job.get("overlay")
+    if not overlay or not job.get("clips") or job.get("banks"):
+        return
+    path = repo / "src/overlays/actors" / overlay / ("z_" + overlay[4:].lower() + ".c")
+    if not path.resolve().is_relative_to(repo.resolve()):
+        return
+    try:
+        numbers = actor_numbers(path.read_text(), {clip["symbol"] for clip in job["clips"]})
+    except (OSError, UnicodeError):
+        return
+    for clip in job["clips"]:
+        if clip["symbol"] in numbers:
+            clip["actor_indices"] = numbers[clip["symbol"]]
