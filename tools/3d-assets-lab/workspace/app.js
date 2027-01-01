@@ -404,10 +404,11 @@ function diagnostic(){
     hierarchyActive || selected===displayed?.key?displayed:null;
   const failure=status?.error || (status===lastStatus && loadingError);
   const warning=status?.current?.warning;
-  $('diagnostic').hidden=!(failure||warning);
-  $('diagnostic').classList.toggle('warning',!failure&&!!warning);
-  $('diagnosticTitle').textContent=failure?'Conversion diagnostic':'Backend warning';
-  $('errorText').textContent=failure||warning||'';
+  const backend=status?.current?.backend_warning;
+  $('diagnostic').hidden=!(failure||warning||backend);
+  $('diagnostic').classList.toggle('warning',!failure&&!!(warning||backend));
+  $('diagnosticTitle').textContent=failure?'Conversion diagnostic':warning?'Asset warning':'Backend warning';
+  $('errorText').textContent=failure||[warning,backend && (warning?'Backend warning · ':'')+backend].filter(Boolean).join('\n\n');
 }
 
 function render(status){

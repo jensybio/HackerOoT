@@ -32,6 +32,34 @@ def child_arrays(base):
     return result
 
 
+# Reviewed draw bindings for indirect pointers and local arrays that Fast64
+# cannot reliably discover. Frame zero is also the embedded GLB base image.
+def eyes(prefix, *extra):
+    return [prefix + "Eye" + pose + "Tex" for pose in ("Open", "Half", "Closed", *extra)]
+
+
+def paired_eyes(prefix, *extra):
+    return {segment: eyes(prefix, *extra) for segment in (8, 9)}
+
+
+FACES = {
+    ("ovl_En_Ma1", "gMalonChildSkel"): {
+        8: eyes("gMalonChild"),
+        9: ["gMalonChildNeutralMouthTex", "gMalonChildSmilingMouthTex", "gMalonChildTalkingMouthTex"]},
+    ("ovl_En_Ma2", "gMalonAdultSkel"): {
+        8: eyes("gMalonAdult"),
+        9: ["gMalonAdultMouthNeutralTex", "gMalonAdultMouthSadTex", "gMalonAdultMouthHappyTex"]},
+    # EnRu1_Draw writes 09 twice. The mouth replaces the eye pointer before drawing.
+    ("ovl_En_Ru1", "gRutoChildSkel"): {
+        8: eyes("gRutoChild", "RollLeft", "Half2", "HalfWithBlush"),
+        9: ["gRutoChildMouthClosedTex", "gRutoChildMouthFrownTex", "gRutoChildMouthOpenTex"]},
+    ("ovl_En_Ru2", "gAdultRutoSkel"): paired_eyes("gAdultRuto"),
+    ("ovl_Demo_Im", "gImpaSkel"): paired_eyes("gImpa"),
+    ("ovl_En_Nb", "gNabooruSkel"): paired_eyes("gNabooru", "Wide"),
+    ("ovl_En_Zo", "gZoraSkel"): {8: eyes("gZora")},
+}
+
+
 @contextmanager
 def observe(addon):
     """Keep the original C symbols. Blender can rename images when loading PNGs."""
@@ -41,7 +69,13 @@ def observe(addon):
     names = {}
 
     def capture(base, overlay, skeleton, context, link, index):
-        read(base, overlay, skeleton, context, link, index)
+        face = FACES.get((overlay, skeleton))
+        if face:
+            for segment, symbols in face.items():
+                context.flipbooks[segment, "Opaque"] = arrays.TextureFlipbook(
+                    f"lab_{skeleton}_{segment}", "Array", list(symbols))
+        else:
+            read(base, overlay, skeleton, context, link, index)
         if overlay == "ovl_En_Zl1" and skeleton == "gChildZelda1Skel":
             for segment, symbols in child_arrays(base).items():
                 key = (segment, "Opaque")
@@ -54,6 +88,8 @@ def observe(addon):
 
 
 def label(symbol):
+    if symbol.startswith("gMalonChild") and symbol.endswith("MouthTex"):
+        return symbol[len("gMalonChild"):-len("MouthTex")]
     name = re.sub(r"^.*?(?:Eye|Mouth)|^.*_eye_", "", symbol)
     name = re.sub(r"(Tex|_ci8_ci8)$", "", name)
     return re.sub(r"(?<=[a-z])(?=[A-Z])", " ", name.replace("_", " ")).title() or symbol

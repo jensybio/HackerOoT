@@ -157,7 +157,13 @@ class ViewerTest(unittest.TestCase):
         with patch("viewer_backend.inspect_glb",return_value=actual) as read:
             info=completed_build(self.path,139,report,shutdown)
             read.assert_called_once_with(self.path/"asset.glb")
-            self.assertIn("SIGSEGV",info["warning"])
+            self.assertIn("SIGSEGV",info["backend_warning"])
+            self.assertIsNone(info["warning"])
+            mixed = copy.deepcopy(report)
+            mixed["stages"]["preview_materials"]["result"]["flipbook_warnings"] = ["Invalid eye"]
+            both = completed_build(self.path,139,mixed,shutdown)
+            self.assertEqual(both["warning"],"Invalid eye")
+            self.assertEqual(both["backend_warning"],info["backend_warning"])
             self.assertEqual(info["worker_exit"],shutdown)
             ok={"raw_returncode":0,"exit_code":0,"timed_out":False}
             self.assertIsNone(completed_build(self.path,0,report,ok)["warning"])
@@ -208,7 +214,7 @@ class ViewerTest(unittest.TestCase):
         def warned_builder(folder):
             axis = tile_axis(SimpleNamespace(mask=1, clamp=True, mirror=True,
                                              low=0, high=3, shift=0), 2, 1)
-            return {**builder(folder, textured=True), "warning":"Synthetic shutdown warning",
+            return {**builder(folder, textured=True), "backend_warning":"Synthetic shutdown warning",
                     "animation":{"name":"Idle","frames":31,"fps":30,"playback_fps":20},
                     "preview_materials":{"tiles":{"Sample":[axis, axis]},
                                          "texture_formats":["RGBA"], "missing_textures":[]}}

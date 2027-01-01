@@ -76,6 +76,19 @@ REQUIRED_STAGES = (
 )
 
 
+SHUTDOWN_WARNING = ("Blender worker received SIGSEGV after completing all conversion gates. "
+                    "The finalized GLB was independently rechecked; shutdown cleanup remains unresolved.")
+
+
+def split_warnings(info):
+    """Read both pre-0.0.7.7 combined warnings and current diagnostics."""
+    warning = info.get("warning") or ""
+    if warning.startswith(SHUTDOWN_WARNING):
+        info["backend_warning"] = SHUTDOWN_WARNING
+        info["warning"] = warning[len(SHUTDOWN_WARNING):].strip() or None
+    return info
+
+
 def completed_build(folder, exit_code, report, worker_exit, job=None):
     """Allow only an observed shutdown SIGSEGV after a fully verified export."""
     stages = report.get("stages", {})
@@ -92,10 +105,9 @@ def completed_build(folder, exit_code, report, worker_exit, job=None):
     if (worker_exit.get("exit_code") != exit_code or worker_exit.get("timed_out") is not False):
         fail("Worker exit metadata is missing or inconsistent")
     raw = worker_exit.get("raw_returncode")
-    warning = None
+    backend_warning = None
     if exit_code == 128 + signal.SIGSEGV and raw == -signal.SIGSEGV:
-        warning = ("Blender worker received SIGSEGV after completing all conversion gates. "
-                   "The finalized GLB was independently rechecked; shutdown cleanup remains unresolved.")
+        backend_warning = SHUTDOWN_WARNING
     elif exit_code != 0 or raw != 0:
         fail(f"Unexpected worker exit status {raw}")
 
@@ -120,7 +132,7 @@ def completed_build(folder, exit_code, report, worker_exit, job=None):
             fail("Unexpected rig or animation in static preview")
     elif not (source["bones"] and actual["skins"] and actual["skinned_primitives"] and actual["skinned_nodes"]):
         fail("Geometry or skin check failed")
-    notices = [warning] if warning else []
+    notices = list(stages["preview_materials"]["result"].get("flipbook_warnings", []))
     if job:
         notices.extend(job.get("bank_warnings", []))
     if not (actual["materials"] and actual["images"] and actual["textured_primitives"]):
@@ -168,7 +180,7 @@ def completed_build(folder, exit_code, report, worker_exit, job=None):
             "timings": {name: stage.get("seconds") for name, stage in stages.items()},
             "export_mode": report["export_mode"], "worker_exit": worker_exit,
             "preview_materials": stages["preview_materials"]["result"],
-            "warning": warning}
+            "warning": warning, "backend_warning": backend_warning}
 
 
 class BuildCache:
@@ -186,7 +198,7 @@ class BuildCache:
             info = json.loads((self.path / "current.json").read_text())
             if ID.fullmatch(info["generation"]) and self.model_path(info["generation"]).is_file():
                 inspect_glb(self.model_path(info["generation"]))
-                self.current = info
+                self.current = split_warnings(info)
         except (OSError, ValueError, KeyError, IndexError, TypeError, struct.error):
             pass
 

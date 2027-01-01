@@ -413,6 +413,8 @@ export async function bindFlipbooks(data, materials, decode=async png=>{
     [/^gChildZelda1Eye/,30,10,1,[0,1,2,1]],
     [/^gChildZeldaEye/,30,30,1,[0,2,1]],
     [/^gZelda2Eye/,60,60,1,[0,2,1]],
+    [/^g(?:MalonChild|MalonAdult|Zora)Eye/,30,30,1,[0,1,2]],
+    [/^g(?:RutoChild|AdultRuto|Impa|Nabooru)Eye/,60,60,1,[0,2,1]],
     [/^gChuGirlEye/,20,60,1,[0,1,2]],
     [/.*/,40,60,1,[0,1,2,1]]
   ].find(([pattern])=>pattern.test(symbol)).slice(1);

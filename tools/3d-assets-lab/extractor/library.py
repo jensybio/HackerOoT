@@ -28,7 +28,7 @@ RELATED = {
     "object_link_boy": ["gameplay_keep"], "object_link_child": ["gameplay_keep"],
 }
 CATEGORIES = {
-    "NPCs": "zoraban_girl ts bg zl1 zl2 zl4 zo cow dog horse horse_normal horse_zelda horse_ganon",
+    "NPCs": "zoraban_girl ma1 ma2 ru1 ru2 nb im ts bg zl1 zl2 zl4 zo cow dog horse horse_normal horse_zelda horse_ganon",
     "Playable Characters": "link_boy link_child",
     "Enemies": "firefly rd okuta crow dodongo dodojr st dekubaba dekunuts tp yukabyun",
     "Bosses": "goma kingdodongo ganon ganon2 fd va bxa morpha",

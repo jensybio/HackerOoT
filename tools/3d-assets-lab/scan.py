@@ -9,7 +9,7 @@ import time
 from lab import OUTPUT, REPO, python_path
 from extractor.library import discover
 from extractor.targets import targets
-from viewer_backend import BuildCache, ModelCaches
+from viewer_backend import BuildCache, ModelCaches, split_warnings
 
 
 def select_models(index, args):
@@ -24,7 +24,9 @@ def select_models(index, args):
 
 
 def summary(rows):
-    return dict(status=dict(Counter(r["status"] for r in rows)),
+    rows = list(rows)
+    return dict(backend_warnings=sum(bool(r.get("backend_warning")) for r in rows),
+                status=dict(Counter(r["status"] for r in rows)),
                 failures=dict(Counter(r["stage"] for r in rows if r["status"] == "failed")))
 
 
@@ -47,6 +49,8 @@ def inspect_model(cache, job):
         raise RuntimeError(state["error"] or "No current preview")
     metrics = info["glb_metrics"]
     return dict(status="warning" if info.get("warning") else "passed", warning=info.get("warning"),
+                backend_warning=info.get("backend_warning"),
+                flipbooks=info.get("preview_materials", {}).get("flipbook_count"),
                 fingerprint=info["fingerprint"], generation=info["generation"], cached=not built,
                 seconds=round(time.monotonic()-started, 3), timings=info["timings"],
                 candidates=len(job["clips"]), bones=info["source_metrics"]["bones"],
@@ -60,6 +64,10 @@ def scan(models, caches, path, limit, retry=False):
         if previous.get("version") != 1:
             raise ValueError("Unknown scan report version")
         records = previous["models"]
+        for record in records.values():
+            split_warnings(record)
+            if record["status"] == "warning" and not record.get("warning") and record.get("backend_warning"):
+                record["status"] = "passed"
     queue = []
     for m in models:
         key = m["key"]

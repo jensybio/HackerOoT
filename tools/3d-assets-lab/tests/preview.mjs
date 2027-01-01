@@ -324,6 +324,19 @@ console.log('Clip wrap, tabs and playback state passed');
       frames:names.map(name=>({symbol:prefix+(i===2?'Mouth':'Eye')+name+'Tex'}))}));
     return bindBooks({channels,images:{}},mats,async()=>({width:32,height:32}));
   };
+  for(const name of ['MalonChild','MalonAdult','Zora','RutoChild','AdultRuto','Impa','Nabooru']){
+    const forward=['MalonChild','MalonAdult','Zora'].includes(name);
+    const books=await face('g'+name,['Open','Half','Closed','Wide']);
+    const eye=books.channels[0];
+    books.tick(0);books.tick(6000);
+    assert.equal(eye.index,forward?1:2);
+    books.select(eye,3);
+    books.tick(6050);
+    assert.equal(eye.index,3);
+    books.reset();
+    assert.equal(eye.index,0);
+    assert.ok(eye.auto);
+  }
   const z=await face('gChildZelda',['Open','Blink','Shut','Squint','Out','In'],['Neutral','Happy','Worried']);
   const indices=()=>z.channels.map(c=>c.index);
   z.associate('gChildZeldaAnim_01C494',0,30);

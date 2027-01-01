@@ -7,12 +7,52 @@ import unittest
 from unittest.mock import patch
 
 from adapters import flipbooks
-from extractor.targets import OVERLAYS
+from extractor.targets import OVERLAYS, actor_sources, npc_overlay
+from extractor.library import category
 from probe_worker import inspect_glb
 from test_viewer import synthetic_glb
 
 
 class Flipbooks(unittest.TestCase):
+    def test_npc_profiles(self):
+        for suffix, skeleton, lengths in [
+                ("ma1", "gMalonChildSkel", [3, 3]), ("ma2", "gMalonAdultSkel", [3, 3]),
+                ("ru1", "gRutoChildSkel", [6, 3]), ("ru2", "gAdultRutoSkel", [3, 3]),
+                ("im", "gImpaSkel", [3, 3]), ("nb", "gNabooruSkel", [4, 4]),
+                ("zo", "gZoraSkel", [3])]:
+            package = "object_" + suffix
+            self.assertEqual(category(package), "NPCs")
+            context = NS(flipbooks={})
+            arrays = NS(TextureFlipbook=lambda name, mode, symbols: NS(textureNames=symbols))
+            importer = NS(ootReadTextureArrays=None)
+            with patch.object(flipbooks.importlib, "import_module", side_effect=[importer, arrays]):
+                with flipbooks.observe("fast64") as names:
+                    importer.ootReadTextureArrays(".", OVERLAYS[package], skeleton, context, False, None)
+            self.assertEqual([len(names[i, "Opaque"]) for i in range(8, 8+len(lengths))], lengths)
+            self.assertTrue(names[8, "Opaque"][0].endswith("EyeOpenTex"))
+            if suffix in ("ma1", "ma2", "ru1"):
+                self.assertTrue(all("Mouth" in name for name in names[9, "Opaque"]))
+            elif suffix != "zo":
+                self.assertEqual(names[8, "Opaque"], names[9, "Opaque"])
+        self.assertEqual(flipbooks.label("gMalonChildSmilingMouthTex"), "Smiling")
+
+    def test_unique_actor_and_skeleton_required(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            actor = root / "src/overlays/actors/ovl_En_Test"
+            actor.mkdir(parents=True)
+            source = """ActorProfile Example = { ACTOR_TEST, /**/ ACTORCAT_NPC, FLAGS, OBJECT_TEST, };
+                SkelAnime_InitFlex(play, anim, &gTestSkel, &gTestIdle, NULL);
+                gSPSegment(POLY_OPA_DISP++, 0x08, texture);"""
+            (actor / "first.c").write_text(source)
+            defaults, owners = actor_sources(root)
+            self.assertEqual(defaults["gTestSkel"], {"gTestIdle"})
+            package = {"enum": "OBJECT_TEST"}
+            self.assertEqual(npc_overlay(owners, package, "gTestSkel"), actor.name)
+            self.assertIsNone(npc_overlay(owners, package, "gOtherSkel"))
+            (actor / "second.c").write_text(source)
+            self.assertIsNone(npc_overlay(actor_sources(root)[1], package, "gTestSkel"))
+
     def test_child_overlay_and_scoped_reader(self):
         for suffix in ("1", "4"):
             self.assertEqual(OVERLAYS["object_zl" + suffix], "ovl_En_Zl" + suffix)

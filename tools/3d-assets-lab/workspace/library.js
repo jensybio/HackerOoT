@@ -71,10 +71,10 @@ export function createLibrary(inspect, openModel) {
     const {row,mark}=entry;
     row.classList.toggle('on-monitor',displayed===model.key);
     const state=states.get(model.key)??{};
-    const issue=state.error || state.warning || (state.stale?'Source changed':'') ||
+    const issue=state.error || state.warning ||
       packages.get(model.package)?.issues[0] || (model.blocked?.startsWith('Missing')?model.blocked:'');
-    const icon=!supported(model)?'—':state.building?'◌':state.cached?'●':'○';
-    const title=model.blocked || (state.building?'Converting':state.cached?'Cached':'Not cached');
+    const icon=!supported(model)?'—':state.building?'◌':state.stale?'◐':state.cached?'●':'○';
+    const title=model.blocked || (state.building?'Converting':state.stale?'Source changed · reopen to refresh':state.cached?'Cached':'Not cached');
     mark.replaceChildren(node('span',state.cached&&!state.stale?'cached':'',icon));
     if(issue)mark.append(node('span','issue','⚠'));
     mark.title=[title,issue].filter(Boolean).join(' · ');

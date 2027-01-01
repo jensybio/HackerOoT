@@ -1,4 +1,4 @@
-# 3D Assets Lab 0.0.7.6 — Compatibility Scanner
+# 3D Assets Lab 0.0.7.7 — NPC Expression Support
 
 Experimental, source-first asset inspection for Hero of Blocks (HackerOoT).
 A local four-panel model viewer built on the verified 0.0.1 conversion pipeline.
@@ -124,7 +124,10 @@ JS modules, local inventory metadata, status and the current generated model.
   **Rescan** refreshes metadata without conversion. **Save report** downloads
   the current index as asset-index.json, including missing-source diagnostics.
 - The cache column uses ● for a stored preview, ○ for empty, ◌ during
-  conversion and — for index-only rows. ⚠ shows a separate issue or warning.
+  conversion, ◐ for stale and — for index-only rows. ⚠ indicates an asset
+  issue or conversion failure. A verified post-export shutdown warning stays
+  in Inspector and is counted separately as backend_warnings by scan.py.
+  This release changes the importer fingerprint. Reopen models as needed.
   A stale cache needs a rebuild. No editing or game file writes are supported.
   Reserve * for unsaved changes and the pencil action for opening an editor.
 
@@ -162,8 +165,14 @@ Blender, run `python3 tools/3d-assets-lab/lab.py index` from the repo root.
 - **Animation Timeline → Dynamic Textures** controls the displayed model.
   Switch views freely while playing. Textured and Unlit show the result.
   Auto · Blink uses an independent clock even while body playback is paused.
-  Five neutral profiles cover Zoraban Girl, Bombchu Bowling Girl, both
-  Child Zelda models and Adult Zelda. Timings approximate neutral actor
+  Child and Adult Malon, Child and Adult Ruto, Impa, Nabooru and Zora
+  support eye selection and blinking alongside the five existing profiles.
+  Both Malons and Child Ruto have mouth selectors. Nabooru includes Wide
+  eyes. Her open mouth is separate geometry. These seven use reviewed
+  segment bindings with Fast64. For other skeletal NPCs the importer also
+  tries a unique ActorProfile matching the object enum, skeleton reference
+  and a face segment (08 or 09). Explicit mappings take priority.
+  Timings approximate neutral actor
   behaviour. Auto follows selected En_Zl4 expressions (e.g. 28 Squint + Happy,
   11 and 13 opposite gazes) and En_Bom_Bowl_Man sleep and wake cues.
   Wake uses clip frames for seeking and fits two rapid blinks into the

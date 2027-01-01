@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import unittest
 
 from scan import scan, select_models
-from viewer_backend import BuildCache, inspect_glb
+from viewer_backend import BuildCache, inspect_glb, SHUTDOWN_WARNING, split_warnings
 from test_viewer import builder
 
 
@@ -53,6 +53,12 @@ class ScanTest(unittest.TestCase):
             scan(models, caches, path, 3)
             self.assertTrue(read()["b"]["cached"])
             self.assertEqual(calls, list("abcac"))
+
+    def test_previous_combined_warnings(self):
+        for message in ("", "Some texture references could not be resolved."):
+            info = split_warnings({"warning": (SHUTDOWN_WARNING + " " + message).strip()})
+            self.assertEqual(info["backend_warning"], SHUTDOWN_WARNING)
+            self.assertEqual(info["warning"], message or None)
 
     def test_filters(self):
         models = [dict(key="pkg/Skel", name="A", category="Other", kind="Skeleton"),

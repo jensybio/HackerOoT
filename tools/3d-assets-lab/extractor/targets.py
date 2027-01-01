@@ -8,6 +8,9 @@ from .shared_textures import attach_textures
 DEFAULT_KEY = "object_zoraban_girl/gZorabanGirlSkel"
 STANDARD = {"Normal / Standard", "Flex / Standard", "SkeletonHeader", "FlexSkeletonHeader"}
 OVERLAYS = {
+    "object_ma1": "ovl_En_Ma1", "object_ma2": "ovl_En_Ma2",
+    "object_ru1": "ovl_En_Ru1", "object_ru2": "ovl_En_Ru2",
+    "object_im": "ovl_Demo_Im", "object_nb": "ovl_En_Nb", "object_zo": "ovl_En_Zo",
     "object_zl1": "ovl_En_Zl1", "object_zl4": "ovl_En_Zl4",
     "object_ts": "ovl_En_Takara_Man", "object_firefly": "ovl_En_Firefly",
     "object_bg": "ovl_En_Bom_Bowl_Man", "object_cow": "ovl_En_Cow",
@@ -42,10 +45,17 @@ DEFAULTS = {DEFAULT_KEY: "gZorabanGirlSkelObject_bg_anim_009890Anim"}
 INITIAL = {"object_goma": "gGohmaIdleCrouchedAnim", "object_bg": "gChuGirlNoddingOffAnim"}
 
 
-def actor_defaults(repo):
-    result = {}
+# Only infer an NPC binding when a single profile owns the object and
+# the same source explicitly references the skeleton and a texture segment.
+PROFILE = re.compile(
+    r"\bActorProfile\s+\w+\s*=\s*\{\s*\w+\s*,\s*(\w+)\s*,[^,{}]+,\s*(OBJECT_\w+)\s*,"
+)
+
+
+def actor_sources(repo):
+    result, owners = {}, {}
     if not repo:
-        return result
+        return result, owners
     repo = repo.resolve()
     actors = repo / "src/overlays/actors"
     for file in sorted(actors.glob("ovl_*/*.c")):
@@ -56,10 +66,24 @@ def actor_defaults(repo):
         except OSError:
             continue
         code = re.sub(r"/\*.*?\*/|//[^\n]*", "", code, flags=re.S)
+        for category, enum in PROFILE.findall(code):
+            owners.setdefault(enum, []).append((category, file.parent.name, code))
         for skel, anim in re.findall(
                 r"\bSkelAnime_Init(?:Flex)?\s*\([^,;]+,[^,;]+,\s*&(\w+)\s*,\s*&(\w+)\s*,", code):
             result.setdefault(skel, set()).add(anim)
-    return result
+    return result, owners
+
+
+def npc_overlay(owners, package, symbol):
+    matches = owners.get(package.get("enum"), [])
+    if len(matches) != 1:
+        return None
+    category, overlay, code = matches[0]
+    if (category == "ACTORCAT_NPC" and re.fullmatch(r"ovl_\w+", overlay)
+            and re.search(r"&\s*" + re.escape(symbol) + r"\b", code)
+            and re.search(r"\bgSPSegment\s*\([^,]+,\s*0x0[89]\s*,", code)):
+        return overlay
+    return None
 
 
 def candidates(pkg, symbol, key, initial):
@@ -87,7 +111,7 @@ def candidates(pkg, symbol, key, initial):
 
 
 def targets(index, repo=None):
-    initial = actor_defaults(repo)
+    initial, owners = actor_sources(repo)
     packages = {p["name"]: p for p in index["objects"]}
     jobs = {}
     for model in index["models"]:
@@ -119,7 +143,7 @@ def targets(index, repo=None):
             model["blocked"] = "Missing local skeleton definition"
         else:
             job = dict(id=key, name=model["name"], type="Skeletal model", package=name,
-                       skeleton=symbol, source=Path(source).parent.as_posix(), overlay=OVERLAYS.get(name))
+                       skeleton=symbol, source=Path(source).parent.as_posix(), overlay=OVERLAYS.get(name) or npc_overlay(owners, pkg, symbol))
             job["clips"] = candidates(pkg, symbol, key, initial)
             jobs[key] = job
             model["previewable"] = True
