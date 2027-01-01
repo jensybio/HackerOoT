@@ -5,7 +5,7 @@ const $=id=>document.getElementById(id);
 AssetsWorkspace.initLayout($('workspace'));
 let preview=null, displayed=null, loadingError=null, lastStatus=null;
 let target=reference, pending=false, sequence=0, timer;
-const controls=['solid','wire','textured','persp','ortho','view','frame','resetCam','grid','axes','scaleMode','navMode','panHandle','zoomHandle'];
+const controls=['solid','wire','textured','unlit','persp','ortho','view','frame','resetCam','grid','axes','scaleMode','navMode','panHandle','zoomHandle'];
 function message(text){$('viewMessage').textContent=text;$('viewMessage').hidden=!text;}
 function pressed(id,value){$(id).setAttribute('aria-pressed',String(value));}
 function state(text,kind){$('engineState').textContent=text;$('statusDot').className=kind||'';}
@@ -33,10 +33,10 @@ setNavigationMode();
 function projection(ortho){preview?.project(ortho);pressed('ortho',ortho);pressed('persp',!ortho);}
 function updateShading(){
   const mode=preview?.activeShading ?? 'solid';
-  for(const id of ['solid','wire','textured'])pressed(id,mode===id);
-  $('viewInfo').textContent=preview?.rig.mode==='only'?'Skeleton only':{solid:'Solid',wire:'Wireframe',textured:'Approximate materials'}[mode];
+  for(const id of ['solid','wire','textured','unlit'])pressed(id,mode===id);
+  $('viewInfo').textContent=preview?.rig.mode==='only'?'Skeleton only':{solid:'Solid',wire:'Wireframe',textured:'Approximate materials',unlit:'Unlit · Studio lights off'}[mode];
 }
-for(const id of ['solid','wire','textured'])$(id).onclick=()=>{
+for(const id of ['solid','wire','textured','unlit'])$(id).onclick=()=>{
   if(preview?.rig.mode==='only')changeMode('overlay');
   preview?.shading(id);
   updateShading();
@@ -84,6 +84,13 @@ function rows(asset,current) {
       ['GLB size', (g.bytes/1024).toFixed(1)+' KiB'],['Import time',t.profile_import.toFixed(3)+' s'],['Export time',t.asset_glb.toFixed(3)+' s']);
     const materialInfo=current.preview_materials;
     if(materialInfo){
+      const settings=Object.values(materialInfo.settings??{});
+      if(settings.length){
+        const count=fn=>settings.filter(fn).length;
+        values.push(['Environment maps',count(m=>m.mapping==='sphere')],
+          ['Linear environment maps',count(m=>m.mapping==='linear')],
+          ['Color ramps',count(m=>m.combine==='ramp')],['LOD blends',count(m=>m.combine==='gloss')]);
+      }
       values.push(['Texture formats',materialInfo.texture_formats.join(', ')||'—']);
       if(asset.skeleton==='gZorabanGirlSkel')values.push(['Eyes',s.default_eye?'Default open texture':'Default texture unresolved']);
       if(materialInfo.missing_textures.length)
@@ -382,7 +389,7 @@ function render(status){
   if(changed)inspectSelection();
   diagnostic();
   for(const id of controls)$(id).disabled=!preview||!displayed;
-  $('textured').disabled=!displayed||!preview?.hasMaterials;
+  $('unlit').disabled=$('textured').disabled=!displayed||!preview?.hasMaterials;
   updateShading();
   if(!displayed)message(loadingError || (building?'Importing '+asset.name+'…':error?'Conversion failed. See Inspector.':
     current?'Loading model…':'No cached model. Open a model to build it.'));
@@ -405,7 +412,8 @@ async function sync(command='status', key=target){
     if(pending){
       try{
         const url='/api/model.glb?'+query+'&generation='+current.generation;
-        const ok=await preview.load(url,current.animation,preferences,current.preview_materials?.tiles);
+        const ok=await preview.load(url,current.animation,preferences,current.preview_materials?.tiles,
+          current.preview_materials?.settings);
         if(ok){
           displayed=status;
           $('monitorName').textContent=asset.name;

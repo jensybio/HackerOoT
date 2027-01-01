@@ -1,4 +1,4 @@
-# 3D Assets Lab 0.0.7.5.1.2 — External File Resolution
+# 3D Assets Lab 0.0.7.5.1.3 — N64 Material Preview
 
 Experimental, source-first asset inspection for Hero of Blocks (HackerOoT).
 A local four-panel model viewer built on the verified 0.0.1 conversion pipeline.
@@ -108,13 +108,19 @@ Blender, run `python3 tools/3d-assets-lab/lab.py index` from the repo root.
 - Zoraban Girl is the configured reference asset. First launch builds
   it automatically in a background process if the cache is absent or stale.
 - **Textured** opens automatically when a newly converted model has materials.
-  Solid and Wireframe are available for geometry inspection. Textured uses
+  **Unlit** bypasses studio lighting but preserves texture mapping, tint,
+  alpha testing and view-dependent highlights. Solid and Wireframe are available for geometry inspection. Textured uses
   Fast64-decoded images and mesh UVs, with one base texture per material,
   basic tint and vertex color, and approximate filtering and lighting.
   The viewer reads per-material S/T tile settings from the build report
   alongside the GLB. It applies texture scale, shift and tile origin, clamps
   to the tile bounds and folds mirrored repeats per pixel. The standalone
-  GLB retains simplified materials. N64 filtering, multi-texture combiners
+  GLB retains simplified materials. The monitor derives generated coordinates
+  from view-space vertex normals (regular and linear). Two single-intensity
+  RGB patterns use the original primitive and environment colors, including
+  primitive LOD fraction for gloss. For these patterns the GLB stores the
+  untinted image. Inspector shows counts per translated material. Studio light
+  approximates SHADE. Other combinations keep the basic preview path. N64 filtering, multi-texture combiners
   and texture animation remain approximate or unsupported.
 - **Hierarchy** shares the library panel. Select a joint to enable the overlay.
   Use the monitor header to switch between Skeleton off, Skeleton overlay and

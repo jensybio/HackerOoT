@@ -15,10 +15,34 @@ def tile_axis(axis, size, scale):
     }
 
 
+def material_settings(f3d, slot, fmt):
+    """Preserve generated coordinates and the single-intensity RGB combiners we can reproduce."""
+    rdp = f3d.rdp_settings
+    info = {}
+    if rdp.g_lighting and rdp.g_tex_gen:
+        info["mapping"] = "linear" if rdp.g_tex_gen_linear else "sphere"
+    if slot or fmt not in ("I4", "I8") or not f3d.set_prim or not f3d.set_env:
+        return info
+    first, second = ([getattr(c, k) for k in "ABCD"] for c in (f3d.combiner1, f3d.combiner2))
+    ramp = ["PRIMITIVE", "ENVIRONMENT", "TEXEL0", "ENVIRONMENT"]
+    gloss = ["TEXEL0", "PRIMITIVE", "PRIM_LOD_FRAC", "TEXEL0"]
+    # Get Item lists can inherit the two-cycle setup from the caller.
+    if first == ramp and second == ["COMBINED", "0", "SHADE", "0"]:
+        info["combine"] = "ramp"
+    elif first == gloss and second == ["PRIMITIVE", "ENVIRONMENT", "COMBINED", "ENVIRONMENT"]:
+        info["combine"] = "gloss"
+    else:
+        return info
+    info.update(primitive=list(f3d.prim_color[:3]), environment=list(f3d.env_color[:3]),
+                lod=float(f3d.prim_lod_frac), cycles=[first, second])
+    return info
+
+
 def translate(bpy, objects, addon_name):
     fast64_material = import_module(f"{addon_name}.fast64_internal.f3d.f3d_material")
     replacements = {}
     tiles = {}
+    settings = {}
     missing = set()
     formats = set()
     for obj in objects:
@@ -30,10 +54,10 @@ def translate(bpy, objects, addon_name):
             has_colors = "Col" in obj.data.color_attributes
             key = (source.as_pointer(), has_colors)
             if key not in replacements:
-                replacements[key] = make_material(bpy, source, fast64_material, missing, formats, tiles, has_colors=has_colors)
+                replacements[key] = make_material(bpy, source, fast64_material, missing, formats, tiles, settings, has_colors=has_colors)
             # Changing an existing slot preserves the face material indices.
             obj.data.materials[index] = replacements[key]
-    return {"tiles": tiles, "materials": len(replacements), "texture_formats": sorted(formats),
+    return {"tiles": tiles, "settings": settings, "materials": len(replacements), "texture_formats": sorted(formats),
             "missing_textures": sorted(missing)}
 
 
@@ -52,7 +76,7 @@ def multiply_color(nodes, links, left, right):
     return next(socket for socket in blend.outputs if socket.identifier == "Result_Color")
 
 
-def make_material(bpy, source, fast64_material, missing, formats, tiles, *, has_colors=False):
+def make_material(bpy, source, fast64_material, missing, formats, tiles, settings, *, has_colors=False):
     preview = bpy.data.materials.new(f"Preview {source.name}")
     preview.use_nodes = True
     nodes = preview.node_tree.nodes
@@ -84,6 +108,14 @@ def make_material(bpy, source, fast64_material, missing, formats, tiles, *, has_
             missing.add(tile.tex_reference if tile.use_tex_reference else source.name)
             continue
         formats.add(tile.tex_format)
+        info = material_settings(f3d, slot, tile.tex_format)
+        if info:
+            settings[preview.name] = info
+        if "combine" in info:
+            # Keep intensity untouched in the GLB. The monitor applies both
+            # colors after sampling, and supplies SHADE from the studio lights.
+            color.default_value = tint = (1, 1, 1, 1)
+            has_colors = False
         # Match the unique Blender material name preserved by glTF. The same
         # image can be referenced with different tile settings on each face.
         tiles[preview.name] = [

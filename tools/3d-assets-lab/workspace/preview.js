@@ -103,7 +103,7 @@ export class Preview {
     for(const image of images)image?.close?.();
     model.traverse(o=>{if(o.isSkinnedMesh)o.skeleton?.dispose();});
   }
-  async load(url, metadata, preferences, tiles = {}) {
+  async load(url, metadata, preferences, tiles = {}, settings = {}) {
     const serial=++this.serial;
     const gltf=await this.loader.loadAsync(url);
     if(serial!==this.serial){this.disposeModel(gltf.scene);return false;}
@@ -137,15 +137,17 @@ export class Preview {
     }
     this.hasMaterials=materials.length>0;
     const configured=new Set();
+    this.unlit={value:false};
     model.traverse(o=>{
       if(!o.isMesh)return;
       if(o.isSkinnedMesh && gltf.animations.length)o.frustumCulled=false;
       this.sourceMaterials.set(o,o.material);
       for(const material of Array.isArray(o.material)?o.material:[o.material]){
-        if(!material.map || configured.has(material))continue;
+        if(configured.has(material))continue;
         configured.add(material);
         const tile=tiles[material.name];
-        if(tile)applyTile(material,tile);
+        if(tile && material.map)applyTile(material,tile,settings[material.name],this.unlit);
+        else installShading(material,this.unlit);
       }
       if(!o.geometry.getAttribute('normal'))o.geometry.computeVertexNormals();
     });
@@ -211,15 +213,16 @@ export class Preview {
   }
   reset() {this.project(false);this.frame(new THREE.Vector3(1,.55,1.8));}
   get activeShading(){
-    if(!this.hasMaterials&&this.shadingMode==='textured')return 'solid';
+    if(!this.hasMaterials&&['textured','unlit'].includes(this.shadingMode))return 'solid';
     return this.shadingMode ?? (this.hasMaterials?'textured':'solid');
   }
   shading(mode){this.shadingMode=mode;this.applyShading();}
   applyShading(){
     const mode=this.activeShading;
+    if(this.unlit)this.unlit.value=mode==='unlit';
     this.model?.traverse(o=>{
       if(!o.isMesh)return;
-      if(mode==='textured'){
+      if(mode==='textured'||mode==='unlit'){
         o.material=this.sourceMaterials.get(o);
       }else{
         const material=mode==='wire'?this.wireMaterial:this.clayMaterial;
@@ -234,7 +237,7 @@ export class Preview {
 
 // Fast64's UVs already include half a texel. glTF restores the top-left
 // origin. Fold AFTER interpolation so triangles can span multiple repeats.
-export function applyTile(material, axes) {
+export function applyTile(material, axes, info={}, unlit={value:false}) {
   const pair = key => new THREE.Vector2(...axes.map(axis => axis[key]));
   const limits = new THREE.Vector2(...axes.map(a => a.clamp ? a.extent : -1));
   // Use native wrapping for image-sized periods to preserve filtering and
@@ -250,14 +253,24 @@ export function applyTile(material, axes) {
   }
   const periods = new THREE.Vector2(...axes.map(a =>
     a.period === a.size ? 0 : (a.mirror ? -a.period : a.period)));
-  material.customProgramCacheKey = () => 'lab-tile-v1';
-  material.onBeforeCompile = shader => {
+  installShading(material,unlit,info,shader=>{
+    const generated=info.mapping==='sphere'||info.mapping==='linear';
+    if(generated){
+      // Project after skinning and the normal matrix. The RSP generates
+      // coordinates per vertex, before interpolation and tile addressing.
+      const projection=info.mapping==='linear'?'acos(n) / 3.14159265':'0.5 * (n + 1.0)';
+      shader.vertexShader='varying vec2 labProjected;\n'+shader.vertexShader.replace(
+        '#include <defaultnormal_vertex>', `#include <defaultnormal_vertex>
+        vec2 n = clamp(normalize(transformedNormal).xy, -1.0, 1.0);
+        labProjected = ${projection};`);
+    }
     Object.assign(shader.uniforms, {
       labSize: {value: pair('size')}, labScale: {value: pair('scale')},
       labOrigin: {value: pair('origin')}, labLimit: {value: limits},
       labPeriod: {value: periods},
     });
     shader.fragmentShader = `
+      ${generated?'varying vec2 labProjected;':''}
       uniform vec2 labSize, labScale, labOrigin, labLimit, labPeriod;
       float labAxis(float coord, float limit, float period) {
         if (limit >= 0.0) coord = clamp(coord, 0.0, limit);
@@ -269,12 +282,46 @@ export function applyTile(material, axes) {
         return period > 0.0 ? mod(center, period) : center;
       }
       vec2 labUV(vec2 uv) {
-        vec2 st = (uv * labSize - 0.5) * labScale - labOrigin;
+        vec2 st = ${generated?'labProjected * 1024.0':'(uv * labSize - 0.5)'} * labScale - labOrigin;
         return vec2(labAxis(st.x, labLimit.x, labPeriod.x),
                     labAxis(st.y, labLimit.y, labPeriod.y)) / labSize;
       }
     ` + shader.fragmentShader.replace('#include <map_fragment>',
       THREE.ShaderChunk.map_fragment.replace('vMapUv', 'labUV(vMapUv)'));
+  });
+}
+
+// Share one switch across the active model. Keep alpha tests, texture
+// addressing and generated highlights identical when studio lights are off.
+function installShading(material,unlit,info={},configure=null){
+  material.customProgramCacheKey=()=>['lab-v2',!!configure,info.mapping,info.combine].join(':');
+  material.onBeforeCompile=shader=>{
+    configure?.(shader);
+    shader.uniforms.labUnlit=unlit;
+    let declarations='uniform bool labUnlit;\n';
+    let finish='if(labUnlit) outgoingLight = diffuseColor.rgb;';
+    if(info.combine==='ramp'||info.combine==='gloss'){
+      // Fast64 colors and sampled sRGB images arrive in linear space.
+      // Combine in the original encoded domain, convert back for Three.
+      shader.uniforms.labPrim={value:new THREE.Vector3(...info.primitive)};
+      shader.uniforms.labEnv={value:new THREE.Vector3(...info.environment)};
+      shader.uniforms.labLod={value:info.lod};
+      declarations+='uniform vec3 labPrim, labEnv; uniform float labLod;\n';
+      const blend=info.combine==='gloss'?
+        'vec3 factor = (texel - prim) * labLod + texel;':'vec3 factor = texel;';
+      // Replace the intensity sample before studio lighting. A gloss cycle
+      // without SHADE uses its own highlight instead of diffuse shading.
+      shader.fragmentShader=shader.fragmentShader.replace('diffuseColor *= sampledDiffuseColor;', `
+        vec3 texel = sRGBTransferOETF(sampledDiffuseColor).rrr;
+        vec3 prim = sRGBTransferOETF(vec4(labPrim,1.0)).rgb;
+        vec3 env = sRGBTransferOETF(vec4(labEnv,1.0)).rgb;
+        ${blend}
+        vec3 rgb = clamp((prim - env) * factor + env, 0.0, 1.0);
+        diffuseColor *= sRGBTransferEOTF(vec4(rgb,sampledDiffuseColor.a));`);
+      if(info.combine==='gloss')finish='outgoingLight = diffuseColor.rgb;';
+    }
+    shader.fragmentShader=declarations+shader.fragmentShader.replace('#include <opaque_fragment>',
+      finish+'\n#include <opaque_fragment>');
   };
-  material.needsUpdate = true;
+  material.needsUpdate=true;
 }

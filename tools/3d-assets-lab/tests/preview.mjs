@@ -125,3 +125,34 @@ for(const ortho of [false,true]){
   assert.deepEqual(snapshot(),camera);
 }
 console.log('Grid, scale, rig alignment, shared camera and animation checks passed');
+
+// Exercise the actual Three shader chunks and the shared Unlit switch.
+const applyTile=new Function('THREE',source('workspace/preview.js')+';return applyTile;')(THREE);
+const axis={size:32,scale:2500/65536,origin:0,extent:31,clamp:true,period:32};
+const keys=new Set();
+for(const settings of [{},{combine:'gloss',mapping:'linear'},{combine:'ramp',mapping:'sphere'},{combine:'ramp'}]){
+  const m=new THREE.MeshStandardMaterial({map:new THREE.Texture()});
+  const toggle={value:false};
+  applyTile(m,[axis,axis],{...settings,primitive:[1,1,1],environment:[0,.1,.2],lod:128/255},toggle);
+  const shader={...THREE.ShaderLib.standard,uniforms:{}};
+  m.onBeforeCompile(shader);
+  keys.add(m.customProgramCacheKey());
+  assert.equal(shader.uniforms.labUnlit,toggle);
+  assert.equal(shader.vertexShader.includes('acos(n)'),settings.mapping==='linear');
+  assert.equal(shader.fragmentShader.includes('labProjected * 1024.0'),!!settings.mapping);
+  if(settings.mapping)assert.ok(shader.fragmentShader.indexOf('varying vec2 labProjected;') <
+    shader.fragmentShader.indexOf('vec2 labUV('));
+  assert.equal(shader.fragmentShader.includes('sRGBTransferOETF(sampledDiffuseColor)'),!!settings.combine);
+  assert.equal(shader.fragmentShader.includes('* labLod + texel'),settings.combine==='gloss');
+  const model=new THREE.Mesh(new THREE.BoxGeometry(),m);
+  const preview=Object.assign(Object.create(Preview.prototype),{model,hasMaterials:true,unlit:toggle,
+    sourceMaterials:new WeakMap([[model,m]]),clayMaterial:new THREE.MeshStandardMaterial()});
+  preview.shading('solid');
+  preview.shading('unlit');
+  assert.equal(model.material,m);
+  assert.equal(toggle.value,true);
+  preview.shading('textured');
+  assert.equal(toggle.value,false);
+}
+assert.equal(keys.size,4);
+console.log('Tile, generated UV, color combiner and Unlit checks passed');
