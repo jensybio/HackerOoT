@@ -1,4 +1,4 @@
-# 3D Assets Lab 0.0.7.3.2 — Actor scale
+# 3D Assets Lab 0.0.7.4 — External animation packages
 
 Experimental, source-first asset inspection for Hero of Blocks (HackerOoT).
 A local four-panel model viewer built on the verified 0.0.1 conversion pipeline.
@@ -49,9 +49,19 @@ JS modules, local inventory metadata, status and the current generated model.
   actor start or unambiguous literal SkelAnime_Init / InitFlex pair, Idle,
   Stand, Wait, then source index order. Dynamic actor code is not evaluated.
   Shared packages can have unrelated rigs with equal limb counts. Structural
-  compatibility does not guarantee artistic fit. External packages are deferred.
+  compatibility does not guarantee artistic fit. Only explicitly configured external banks are included.
   Playback defaults to 20 samples/s without
   actor-specific multipliers, interpolation or scripted limb overrides.
+- **Adult Zelda** uses the Hero of Blocks viewer tables in
+  `ovl_En_Zl3/z_en_zl3.c`. Anime2 occupies slots 01–36 and Anime1 occupies
+  37–62. The initial selection is 33 (Idle, `gZelda2Anime2Anim_009FBC`).
+  Inspector shows the selected symbol, package, one-based indices, frame
+  count and base playback rate. Missing or incompatible clips leave gaps.
+  If the tables cannot be read, the dropdown omits game numbers and
+  Inspector reports a warning. A missing bank does not block the other.
+  Use Objects → Rescan after changing symbols or the order of the tables,
+  then reopen the model. Both banks and the actor table file participate
+  in cache validation. Other models can reuse 0.0.7.3.2 previews.
 - **Objects** highlights packages related to the selected model. Use **Related
   only** to isolate them, or search for an ID, package or resource symbol.
   Expand a package and a resource group to inspect individual declarations.
@@ -150,8 +160,7 @@ and skin metrics. This remains a visible backend warning. Unexpected exits,
 incomplete reports and failed verification are rejected. Changes during
 conversion reject publication; older generations and diagnostic logs are
 retained locally for debugging (can be removed with the server stopped).
-Version 0.0.7.3.2 automatically rebuilds old previews when opened because
-the importer changed. Inspector shows the overlay, effective actor scale,
+Inspector shows the overlay, effective actor scale,
 source and reciprocal Fast64 import factor before viewport normalization.
 When Fast64 finds no explicit scale, the viewer uses Actor_Init's 0.01
 (factor 100). This is an assumption for unmapped actors or unrecognized

@@ -11,6 +11,7 @@ from pathlib import Path
 
 from lab import ROOT, REPO, OUTPUT, python_path
 from extractor.source import DEFAULT_ASSET
+from extractor.animation_banks import attach_banks
 from extractor.targets import DEFAULT_KEY, targets
 from probe_worker import inspect_glb
 
@@ -28,9 +29,14 @@ def fingerprint(repo=REPO, root=ROOT, job=None):
         h.update(json.dumps(job, sort_keys=True).encode())
         folders = [job["source"]]
         for base in ("assets/objects/", "extracted/ntsc-1.0/assets/objects/"):
-            folder = base + job["package"]
-            if folder not in folders and (repo / folder).is_dir():
-                folders.append(folder)
+            for package in [job["package"], *job.get("banks", [])]:
+                folder = base + package
+                if folder not in folders and (repo / folder).is_dir():
+                    folders.append(folder)
+        if job.get("bank_source"):
+            table = repo / job["bank_source"]
+            if table.is_file() and table.resolve().is_relative_to(repo.resolve()):
+                h.update(hashlib.sha256(table.read_bytes()).digest())
         if job["overlay"]:
             folder = "src/overlays/actors/" + job["overlay"]
             if (repo / folder).is_dir():
@@ -97,6 +103,8 @@ def completed_build(folder, exit_code, report, worker_exit, job=None):
             or not actual["skins"] or not actual["skinned_primitives"] or not actual["skinned_nodes"]):
         fail("Geometry or skin check failed")
     notices = [warning] if warning else []
+    if job:
+        notices.extend(job.get("bank_warnings", []))
     if not (actual["materials"] and actual["images"] and actual["textured_primitives"]):
         if not job:
             fail("Reference preview has no embedded textures")
@@ -127,6 +135,10 @@ def completed_build(folder, exit_code, report, worker_exit, job=None):
             fail("Animation timing mismatch")
     elif not job or actual["animations"]:
         fail("Unexpected animation state")
+    if idle and job and job.get("banks"):
+        # Match by C symbol so a skipped clip never shifts later IDs.
+        banks = {c["symbol"]: c.get("bank") for c in job["clips"]}
+        idle = {**idle, "clips": [{**c, "bank": banks[c["symbol"]]} for c in idle["clips"]]}
     warning = " ".join(notices) or None
     joint_sets = [set(names) for names in actual["joint_names_per_skin"]]
     bone_groups = source.get("bone_names_per_armature", {})
@@ -254,6 +266,7 @@ class ModelCaches:
 
     def register(self, index):
         jobs = targets(index, self.repo)
+        attach_banks(jobs, index, self.repo)
         with self.lock:
             self.jobs = jobs
             for model in index["models"]:

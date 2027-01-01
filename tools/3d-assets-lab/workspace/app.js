@@ -55,6 +55,16 @@ function rows(asset,current) {
   const values=[['Type',asset.type],['Source',asset.source],['Skeleton',asset.skeleton]];
   if(current){
     const s=current.source_metrics,g=current.glb_metrics,t=current.timings;
+    const anim=current.animation;
+    const clip=anim?.clips?.[Number($('clip').value)] ?? anim;
+    if(clip?.frames){
+      const bank=clip.bank;
+      values.push(['Animation',bank?.label || clip.name],['Symbol',clip.symbol],
+        ['Clip source',bank?.package || asset.package || asset.source.split('/').pop()]);
+      if(bank)values.push(['Package index',bank.package_index+' / '+bank.package_count]);
+      if(bank?.library_index)values.push(['Library index',bank.library_index+' / '+bank.library_count]);
+      values.push(['Frames',clip.frames],['Playback at 1×',(anim.playback_fps ?? anim.fps)+' fps']);
+    }
     if(s.scale){
       const scale=s.scale;
       values.push(['Actor overlay',scale.overlay || '—'],
@@ -298,8 +308,15 @@ function bindTransport(metadata){
   $('transport').hidden=!available;
   $('noAnimation').hidden=available;
   $('noAnimation').textContent='Rest pose · No compatible clip loaded';
-  $('clip').replaceChildren(...playback.clips.map((clip,i)=>
-    new Option(metadata?.clips?.[i]?.symbol || (i===0 && metadata?.name) || clip.name || 'Clip '+(i+1),String(i))));
+  const options=playback.clips.map((clip,i)=>{
+    const source=metadata?.clips?.[i], bank=source?.bank;
+    const name=bank?.label || source?.symbol || (i===0 && metadata?.name) || clip.name || 'Clip '+(i+1);
+    const prefix=bank?.library_index?String(bank.library_index).padStart(2,'0')+' · ':'';
+    return {index:bank?.library_index ?? Infinity,option:new Option(prefix+name,String(i))};
+  });
+  options.sort((a,b)=>a.index-b.index);
+  $('clip').replaceChildren(...options.map(item=>item.option));
+  if(available)$('clip').value=String(playback.index);
   preview.onPose=available?updatePose:null;
   if(!available)return;
   playback.speed=Number($('speed').value);
@@ -315,6 +332,8 @@ function bindTransport(metadata){
   const selected=()=>Number($('clip').value);
   $('clip').onchange=()=>{
     playback.select(selected(),preferences.autoplay);
+    if((hierarchyActive && !preview.rig.selected) || library.selectedKey()===displayed?.key)
+      rows(displayed.asset,displayed.current);
     drawRuler();
     updatePose();
   };
@@ -387,8 +406,8 @@ async function sync(command='status', key=target){
           $('viewport').dataset.generation=current.generation;
           message('');
           library.status(status,key,false);
-          rebuildHierarchy();
           bindTransport(current.animation);
+          rebuildHierarchy();
         }
       }catch(e){loadingError='Model load failed: '+e.message;}
       pending=false;

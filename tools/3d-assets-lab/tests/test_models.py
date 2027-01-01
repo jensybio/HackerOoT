@@ -45,6 +45,51 @@ class ModelsTest(unittest.TestCase):
         with self.assertRaises(KeyError):
             self.pool.get("../../unexpected")
 
+    def test_external_banks(self):
+        base = self.folder.parent
+        model = base/"object_zl2"
+        model.mkdir()
+        (model/"body.c").write_text("FlexSkeletonHeader gZelda2Skel = {};")
+        key = "object_zl2/gZelda2Skel"
+        actor = self.root/"src/overlays/actors/ovl_En_Zl3/z_en_zl3.c"
+        actor.parent.mkdir(parents=True)
+        actor.write_text("""
+            static AnimationHeader* sHobZeldaAnimations[] = {
+                &Walk, /* &Ignored, */ &Absent, &gZelda2Anime2Anim_009FBC,
+            };
+            static AnimationHeader* sHobZeldaAnimations1[] = { &Dance, };
+        """)
+        files = []
+        for bank,names in [(2,["Walk","gZelda2Anime2Anim_009FBC"]), (1,["Dance"])]:
+            folder = base/f"object_zl2_anime{bank}"
+            folder.mkdir()
+            files.append(folder/"animations.c")
+            files[-1].write_text("".join(f"AnimationHeader {n} = {{}};\n" for n in names))
+        self.pool.register(discover(self.root))
+        job = self.pool.jobs[key]
+        self.assertIn("Absent", job["bank_warnings"][0])
+        self.assertEqual([c["bank"]["library_index"] for c in job["clips"]], [3,1,4])
+        self.assertEqual(job["clips"][0]["bank"]["label"], "Idle")
+        self.assertEqual(job["clips"][2]["bank"]["package_index"], 1)
+        self.assertEqual(job["clips"][2]["path"], files[1].relative_to(self.root).as_posix())
+        cache = self.pool.get(key)
+        other = self.pool.get(self.key)
+        unchanged = other.key()
+        for source in [*files,actor]:
+            old = cache.key()
+            source.write_text(source.read_text()+"\n")
+            self.assertNotEqual(cache.key(), old)
+            self.assertEqual(other.key(), unchanged)
+        files[0].unlink()
+        self.pool.register(discover(self.root))
+        clips = self.pool.jobs[key]["clips"]
+        self.assertEqual([c["bank"]["library_index"] for c in clips], [4])
+        actor.unlink()
+        self.pool.register(discover(self.root))
+        job = self.pool.jobs[key]
+        self.assertNotIn("library_index",job["clips"][0]["bank"])
+        self.assertIn("numbering disabled",job["bank_warnings"][0])
+
     def test_adapter(self):
         job = self.pool.jobs[self.key]
         settings = SimpleNamespace(actorScale=10, removeDoubles=True, importNormals=True, drawLayer="Opaque")
@@ -162,6 +207,11 @@ class ModelsTest(unittest.TestCase):
                                                   end=(c["frames"]-1)/30) for c in reversed(imported)])
             result = completed_build(self.root,0,report,exit_info,job)
             self.assertIn("Skipped broken", result["warning"])
+            job["banks"] = ["external"]
+            job["clips"].insert(1, dict(symbol="Broken"))
+            job["clips"][-1]["bank"] = dict(package="external",library_index=3)
+            result = completed_build(self.root,0,report,exit_info,job)
+            self.assertEqual(result["animation"]["clips"][1]["bank"]["library_index"], 3)
             actual["clips"][0]["samples"] = 3
             with self.assertRaisesRegex(RuntimeError, "timing mismatch"):
                 completed_build(self.root,0,report,exit_info,job)
