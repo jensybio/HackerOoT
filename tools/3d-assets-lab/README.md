@@ -1,4 +1,4 @@
-# 3D Assets Lab 0.0.7.3.1 — Permanent grid and relative scale
+# 3D Assets Lab 0.0.7.3.2 — Actor scale
 
 Experimental, source-first asset inspection for Hero of Blocks (HackerOoT).
 A local four-panel model viewer built on the verified 0.0.1 conversion pipeline.
@@ -150,7 +150,12 @@ and skin metrics. This remains a visible backend warning. Unexpected exits,
 incomplete reports and failed verification are rejected. Changes during
 conversion reject publication; older generations and diagnostic logs are
 retained locally for debugging (can be removed with the server stopped).
-Version 0.0.7.3.1 reuses previews from 0.0.7.3 without reconversion.
+Version 0.0.7.3.2 automatically rebuilds old previews when opened because
+the importer changed. Inspector shows the overlay, effective actor scale,
+source and reciprocal Fast64 import factor before viewport normalization.
+When Fast64 finds no explicit scale, the viewer uses Actor_Init's 0.01
+(factor 100). This is an assumption for unmapped actors or unrecognized
+expressions. Runtime scale changes are outside this preview.
 Game source is read-only and generated previews stay in the local cache.
 
 ## Run from the Hero of Blocks checkout

@@ -228,7 +228,7 @@ def main():
         OUTPUT = args.output_dir.resolve()
         REPORT = OUTPUT / "probe.json"
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    report = {"version": "0.0.7.3", "export_mode": "preview-materials", "stages": {}, "asset_import": "not tested"}
+    report = {"version": "0.0.7.3.2", "export_mode": "preview-materials", "stages": {}, "asset_import": "not tested"}
     for stale in ("smoke.glb", "asset.glb", "smoke.partial.glb", "asset.partial.glb"):
         (OUTPUT / stale).unlink(missing_ok=True)
     save_report(report)
@@ -291,12 +291,16 @@ def main():
     def import_asset():
         before = {obj.name for obj in bpy.context.scene.objects}
         default_eye = None
-        if job:
-            fast64.import_skeleton(bpy, REPO, addon_name, job)
-        elif args.profile:
+        scale_info = None
+        if args.profile:
             fast64.import_with_profile(bpy, json.loads(args.profile.read_text()))
         else:
-            default_eye = fast64.import_reference_preview(bpy, REPO, addon_name)
+            overlay = job["overlay"] if job else fast64.REFERENCE_OVERLAY
+            with fast64.observe_scale(addon_name, overlay) as scale_info:
+                if job:
+                    fast64.import_skeleton(bpy, REPO, addon_name, job)
+                else:
+                    default_eye = fast64.import_reference_preview(bpy, REPO, addon_name)
         bpy.context.view_layer.update()
         imported_objects.extend(asset_objects(bpy, before))
         metrics = scene_metrics(bpy, imported_objects)
@@ -309,6 +313,8 @@ def main():
             raise ValueError("Expected one nonempty rig with geometry")
         if not job and args.profile is None and (metrics["triangles"] != 500 or metrics["bones"] != 23):
             raise ValueError(f"Reference geometry/rig mismatch: {metrics}")
+        if scale_info is not None:
+            metrics["scale"] = fast64.scale_metrics(imported_objects, scale_info)
         return metrics
 
     report["asset_import"] = "in progress"

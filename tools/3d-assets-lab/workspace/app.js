@@ -55,6 +55,12 @@ function rows(asset,current) {
   const values=[['Type',asset.type],['Source',asset.source],['Skeleton',asset.skeleton]];
   if(current){
     const s=current.source_metrics,g=current.glb_metrics,t=current.timings;
+    if(s.scale){
+      const scale=s.scale;
+      values.push(['Actor overlay',scale.overlay || '—'],
+        ['Actor scale',Number(scale.actor_scale.toPrecision(6))],
+        ['Scale source',scale.source],['Import factor',Number(scale.import_factor.toPrecision(6))]);
+    }
     values.push(['Triangles',s.triangles],['Vertices (source mesh)',s.vertices],['Bones',s.bones],
       ['Materials (source)',s.materials.length],['GLB vertices',g.vertices],['GLB skins',g.skins],['GLB joints',g.joints_per_skin.join(', ')],
       ['Preview materials',g.materials??0],['Embedded images',g.images??0],

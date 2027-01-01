@@ -10,6 +10,7 @@ from urllib.request import urlopen, Request
 from urllib.error import HTTPError
 
 from adapters.fast64 import configure_oot, check_clip, import_clips, import_skeleton
+from adapters.fast64 import observe_scale, scale_metrics, reference_profile
 from extractor.library import discover
 from extractor.targets import targets
 from launch import Server
@@ -58,6 +59,37 @@ class ModelsTest(unittest.TestCase):
             self.assertEqual((args.folder,args.name), ("object_firefly","Fly"))
             self.assertIsNone(args.actorOverlayName)
             self.assertFalse(args.import_animations)
+            self.assertEqual(args.actorScale, 100)
+            self.assertFalse(args.autoDetectActorScale)
+            (self.root/"src/overlays/actors/ovl_En_Firefly").mkdir(parents=True)
+            import_skeleton(bpy, self.root, "fast64", job)
+            args = module.return_value.ootImportSkeletonC.call_args.args[1]
+            self.assertTrue(args.autoDetectActorScale)
+            self.assertEqual(args.actorScale, 100)
+            profile = reference_profile(self.root)["scene_settings"]
+            self.assertEqual(profile["fast64.oot.skeletonImportSettings.actorScale"], 100)
+
+    def test_scale_source_and_effective_rig_factor(self):
+        for name, factor in (("Boss_Goma", None), ("En_Firefly", 200), ("En_Rd", 100),
+                             ("En_Zoraban_Girl", 100), (None, None)):
+            overlay = "ovl_" + name if name else None
+            lookup = Mock(return_value=factor)
+            importer = SimpleNamespace(ootReadActorScale=lookup)
+            with patch("adapters.fast64.importlib.import_module", return_value=importer):
+                with observe_scale("fast64", overlay) as info:
+                    if overlay:
+                        self.assertEqual(importer.ootReadActorScale(".", overlay, False), factor)
+                self.assertIs(importer.ootReadActorScale, lookup)
+            rig = SimpleNamespace(type="ARMATURE", ootActorScale=factor or 100)
+            result = scale_metrics([rig], info)
+            self.assertEqual(result["overlay"], overlay)
+            self.assertEqual(result["actor_scale"], .005 if name == "En_Firefly" else .01)
+            self.assertEqual(result["import_factor"], factor or 100)
+            self.assertIn("Fast64" if factor else "Engine default", result["source"])
+        for bad in (0, 10, float("nan")):
+            rig.ootActorScale = bad
+            with self.assertRaises(ValueError):
+                scale_metrics([rig], info)
 
     def test_clip_limits_and_fallback(self):
         data = ([0,1,2], [[0,0,0],[1,1,1]], 1, 2)

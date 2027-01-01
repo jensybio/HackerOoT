@@ -1,8 +1,48 @@
 """Version-specific integration boundary. No Blender imports at module load."""
 import importlib
 import inspect
+import math
+from contextlib import contextmanager
 import sys
 from pathlib import Path
+
+
+# Actor_Init in z_actor.c sets 0.01 before the actor-specific initializer.
+# Fast64 divides by the reciprocal factor (in addition to Blender units).
+DEFAULT_ACTOR_SCALE = 0.01
+DEFAULT_IMPORT_FACTOR = 1.0 / DEFAULT_ACTOR_SCALE
+REFERENCE_OVERLAY = "ovl_En_Zoraban_Girl"
+
+
+@contextmanager
+def observe_scale(addon_name, overlay):
+    """Observe the pinned importer's actual lookup, including a None fallback."""
+    from unittest.mock import patch
+
+    importer = importlib.import_module(f"{addon_name}.fast64_internal.z64.skeleton.importer.functions")
+    lookup = importer.ootReadActorScale
+    info = {"overlay": None, "source": "Engine default (assumed, no overlay)"}
+    if overlay:
+        info["source"] = "Engine default (assumed, no lookup)"
+
+    def read(base, name, link):
+        result = lookup(base, name, link)
+        info.update(overlay=name, source="Fast64 auto-detect" if result is not None
+                    else "Engine default (no scale detected)")
+        return result
+
+    with patch.object(importer, "ootReadActorScale", read):
+        yield info
+
+
+def scale_metrics(objects, info):
+    rig, = (obj for obj in objects if obj.type == "ARMATURE")
+    factor = float(rig.ootActorScale)
+    if not math.isfinite(factor) or factor <= 0:
+        raise ValueError(f"Invalid Fast64 import factor: {factor}")
+    if info["source"] != "Fast64 auto-detect" and not math.isclose(factor, DEFAULT_IMPORT_FACTOR, rel_tol=1e-5):
+        raise ValueError(f"Unexpected fallback import factor: {factor}")
+    return {**info, "actor_scale": 1 / factor, "import_factor": factor}
 
 
 def load_and_register(checkout: Path):
@@ -38,7 +78,8 @@ def reference_profile(repo: Path):
             settings + "mode": "Generic",
             settings + "name": "gZorabanGirlSkel",
             settings + "folder": "object_zoraban_girl",
-            settings + "actorOverlayName": "ovl_En_Zoraban_Girl",
+            settings + "actorOverlayName": REFERENCE_OVERLAY,
+            settings + "actorScale": DEFAULT_IMPORT_FACTOR,
             settings + "isCustom": False,
             settings + "autoDetectActorScale": True,
             settings + "import_animations": False,
@@ -200,7 +241,7 @@ def import_skeleton(bpy, repo, addon_name, job):
     # cannot express this, so pass settings to the importer's Python API.
     settings = SimpleNamespace(
         mode="Generic", isCustom=False, customPath="", folder=job["package"], name=job["skeleton"],
-        actorOverlayName=overlay, autoDetectActorScale=bool(overlay), actorScale=defaults.actorScale,
+        actorOverlayName=overlay, autoDetectActorScale=bool(overlay), actorScale=DEFAULT_IMPORT_FACTOR,
         flipbookUses2DArray=False, import_animations=False, applyRestPose=False,
         removeDoubles=defaults.removeDoubles, importNormals=defaults.importNormals, drawLayer=defaults.drawLayer)
     importer.ootImportSkeletonC(str(repo), settings)
