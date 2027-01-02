@@ -266,6 +266,13 @@ function seek(frame){
   playback.seek(frame);
   updatePose();
 }
+function stepFrame(direction,shift){
+  const playback=preview.playback;
+  const count=playback.action?playback.count:playback.frames[Number($('clip').value)];
+  if(!count)return;
+  const target=playback.frame+direction*(shift?5:1);
+  seek(((target%count)+count)%count);
+}
 function scrub(event){
   const rect=track.getBoundingClientRect();
   const count=preview.playback.frames[Number($('clip').value)];
@@ -287,15 +294,16 @@ document.addEventListener('keydown',e=>{
     if(!e.repeat)$('play').click();
     return;
   }
-  if(e.target.closest('input,select,.splitter,.nav-handle'))return;
-  const jump=e.shiftKey?5:1;
-  const frame=preview.playback.frame;
-  const target={ArrowLeft:frame-jump,ArrowRight:frame+jump,Home:0,End:Infinity}[e.key];
-  if(typeof target==='number'){
+  if(e.target.closest('select,.splitter'))return;
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
     e.preventDefault();
-    seek(target);
+    e.stopPropagation();
+    stepFrame(e.key==='ArrowLeft'?-1:1,e.shiftKey);
+  }else if(e.key==='Home'||e.key==='End'){
+    e.preventDefault();
+    seek(e.key==='Home'?0:Infinity);
   }
-});
+},true); // Capture before the Pan and Zoom handles consume horizontal arrows.
 
 function updatePose(){
   const playback=preview.playback;
@@ -372,8 +380,8 @@ function bindTransport(metadata){
     updatePose();
   };
   $('first').onclick=()=>seek(0);
-  $('prev').onclick=e=>seek(playback.frame-(e.shiftKey?5:1));
-  $('next').onclick=e=>seek(playback.frame+(e.shiftKey?5:1));
+  $('prev').onclick=e=>stepFrame(-1,e.shiftKey);
+  $('next').onclick=e=>stepFrame(+1,e.shiftKey);
   $('last').onclick=()=>seek(Infinity);
   drawRuler();
   const selected=()=>Number($('clip').value);

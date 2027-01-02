@@ -413,3 +413,40 @@ console.log('Clip cues, asymmetric gaze, override priority and wake seeking pass
   assert.equal(toggles,2);
 }
 console.log('Favorite persistence, filtering and global Space passed');
+{
+  const app=read('workspace/app.js');
+  const playback={clips:[{}],frame:2,frames:[3],count:3,action:{},loop:false};
+  const seen=[];
+  let keydown;
+  const doc={addEventListener(key,fn,capture){
+    assert.equal(capture,true);
+    keydown=fn;
+  }};
+  new Function('document','preview','$','seek',
+    app.slice(app.indexOf('function stepFrame'),app.indexOf('function scrub('))+
+    app.slice(app.lastIndexOf("document.addEventListener('keydown'"),app.indexOf('function updatePose()')))(
+      doc,{playback},()=>({value:'0'}),frame=>{seen.push(frame);playback.frame=frame;});
+  function press(key,tag,shiftKey=false){
+    const e={key,shiftKey,target:{closest:s=>s.includes(tag)},
+      preventDefault(){this.defaultPrevented=true;},stopPropagation(){this.stopped=true;}};
+    keydown(e);
+    return e;
+  }
+  assert.ok(press('ArrowRight','.nav-handle').stopped);
+  assert.ok(press('ArrowLeft','.nav-handle').defaultPrevented);
+  press('ArrowRight','button',true);
+  press('ArrowLeft','button',true);
+  assert.deepEqual(seen,[0,2,1,2]);
+  for(const tag of ['input','select','textarea','.splitter']){
+    assert.ok(!press('ArrowRight',tag).defaultPrevented);
+  }
+  playback.action=null;
+  playback.frame=0;
+  playback.frames=[1];
+  press('ArrowLeft','button',true);
+  assert.equal(seen.at(-1),0);
+  assert.equal(seen.length,5);
+  playback.clips=[];
+  assert.ok(!press('ArrowLeft','.nav-handle').stopped);
+}
+console.log('Frame wrap, navigation priority and keyboard focus passed');

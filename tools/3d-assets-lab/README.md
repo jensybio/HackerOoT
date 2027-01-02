@@ -1,4 +1,4 @@
-# 3D Assets Lab 0.0.7.8.1 — NPC Library
+# 3D Assets Lab 0.0.7.8.2 — Shared Animation Banks
 
 Experimental, source-first asset inspection for Hero of Blocks (HackerOoT).
 A local four-panel model viewer built on the verified 0.0.1 conversion pipeline.
@@ -7,12 +7,21 @@ A local four-panel model viewer built on the verified 0.0.1 conversion pipeline.
 
 The NPC filter lists base skeletons, including shared bodies and animals.
 Search by display name, original symbol or object package. Classification does
-not imply complete outfits, faces or animation banks. Kokiri and Hylian bodies
-still need their shared clips. Favorites remain keyed by package and symbol.
+not imply complete outfits, faces or animation banks. Shared clips appear alongside local animations. Favorites remain keyed by package and symbol.
 
 For Impa, check gImpaStartWhistlingAnim (40 frames) and gImpaWhistlingAnim
 (55 frames). The adapter follows the 17 entries read by SkelAnime_GetFrameData
 for this rig. No source assets or installed Fast64 files are modified.
+
+## Shared animation banks
+
+Kokiri Boy and Girl, eight Hylian bodies and Cucco Lady use actor references
+into object_os_anime. Duplicate actor slots share one imported action. Child
+Zelda (ZL4) and Impa keep their local clips and append their own En_Viewer
+clips from object_opening_demo1. Package indices for these shared banks
+follow alphabetical symbol order. Actor numbers follow the C tables.
+Missing references or incompatible channels can reduce the available count.
+Bank clips preview skeletal motion only, without scene props or actor movement.
 
 ## Compatibility scanner
 
@@ -235,7 +244,9 @@ Blender, run `python3 tools/3d-assets-lab/lab.py index` from the repo root.
   shows the start of the selected frame and total clip duration at 1×.
   Drag or click the ruler to pause and inspect a pose. Use Home/End or the
   outer buttons for the first/last frame. Left/Right steps one frame
-  (Shift steps five). Space toggles playback across the workspace, including
+  (Shift steps five), even after using Pan or Zoom. Keyboard and step buttons
+  wrap at either end independently of Loop. Text fields, dropdowns and
+  panel splitters retain arrow navigation. Space toggles playback across the workspace, including
   buttons and dropdowns. Text entry keeps spaces. Use Enter to activate buttons. The speed
   selector changes playback from 0.25× to 2× without changing the pose keys.
   Play/Pause holds the current pose, Stop returns to frame 1, and Rest Pose

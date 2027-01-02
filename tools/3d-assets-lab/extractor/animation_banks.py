@@ -36,6 +36,78 @@ def table_order(repo, spec):
     return order
 
 
+# Shared packages contain unrelated skeletons. Bind exact models to their
+# actor's animation table, or to the specific En_Viewer role that uses them.
+SHARED_ACTORS = {
+    "object_km1/gKm1Skel": "En_Ko",
+    "object_kw1/gKw1Skel": "En_Ko",
+    "object_ane/gCuccoLadySkel": "En_Niw_Lady",
+    "object_zl4/gChildZeldaSkel": "En_Viewer",
+    "object_im/gImpaSkel": "En_Viewer",
+    **{f"object_{package}/gHylian{body}Skel": "En_Hy" for package, body in (
+        ("aob", "Woman1"), ("bob", "Woman2"), ("cob", "Woman3"),
+        ("ahg", "Man1"), ("boj", "Man2"), ("bji", "OldMan"),
+        ("bba", "OldWoman"), ("cne", "YoungWoman"))},
+}
+OPENING_ROLES = {
+    "object_zl4/gChildZeldaSkel": ("000450", "001410", "00504C", "00420C", "0048FC"),
+    "object_im/gImpaSkel": ("0029CC", "002574"),
+}
+
+
+def shared_symbols(key, actor, code):
+    code = COMMENT.sub("", code)
+    if actor == "En_Viewer":
+        refs = set(re.findall(r"&(object_opening_demo1_Anim_\w+)\b", code))
+        return {name: [] for suffix in OPENING_ROLES[key]
+                if (name := "object_opening_demo1_Anim_" + suffix) in refs}
+    if actor == "En_Niw_Lady":
+        return dict.fromkeys(re.findall(r"&\s*(gObjOsAnim_\w+)\b", code))
+    # Preserve repeated game slots while converting each action only once.
+    table = re.search(r"\bAnimationInfo\s+sAnimationInfo\s*\[.*?\]\s*=\s*\{.*?\}\s*;", code, re.S)
+    if not table:
+        return {}
+    return actor_numbers(table[0], set(re.findall(r"&\s*(\w+)", table[0])))
+
+
+def attach_shared(job, key, actor, packages, repo):
+    package = "object_opening_demo1" if actor == "En_Viewer" else "object_os_anime"
+    source = f"src/overlays/actors/ovl_{actor}/z_{actor.lower()}.c"
+    job.update(banks=[package], bank_source=source, bank_warnings=[])
+    warnings = job["bank_warnings"]
+    path = repo / source
+    try:
+        if not path.resolve().is_relative_to(repo.resolve()):
+            raise ValueError("outside checkout")
+        slots = shared_symbols(key, actor, path.read_text())
+    except (ValueError, OSError):
+        slots = {}
+    if not slots:
+        warnings.append(f"No verified animation references in {actor}.")
+        return
+    resources = packages.get(package, {}).get("resources", [])
+    items = sorted((i for i in resources if i["group"] == "Animations"
+                    and i["type"] in ("Animation", "AnimationHeader")), key=lambda i: i["name"])
+    if not items:
+        warnings.append(f"No animation definitions in {package}.")
+        return
+    lookup = {item["name"]: (number, item) for number, item in enumerate(items, 1)}
+    used = {clip["symbol"] for clip in job["clips"]}
+    for name in sorted(slots, key=lambda symbol: symbol != "gKokiriIdleAnim"):
+        if name in used:
+            continue
+        number, item = lookup.get(name, (None, None))
+        file = definition(item, package) if item and item["defined"] else None
+        if not file:
+            warnings.append(f"Missing animation: {package}/{name}")
+            continue
+        clip = dict(symbol=name, path=file, bank=dict(package=package, package_index=number,
+                                                     package_count=len(items)))
+        if slots[name]:
+            clip["actor_indices"] = slots[name]
+        job["clips"].append(clip)
+
+
 def attach_banks(jobs, index, repo):
     packages = {p["name"]: p for p in index["objects"]}
     for key, spec in LIBRARIES.items():
@@ -77,6 +149,13 @@ def attach_banks(jobs, index, repo):
         job["bank_warnings"] = warnings
     for job in jobs.values():
         attach_actor_numbers(job, repo)
+    # Resolve local slot numbers first, particularly Child Zelda's expressions.
+    for model in index["models"]:
+        key = model["key"]
+        if key in jobs and key in SHARED_ACTORS:
+            job = jobs[key]
+            attach_shared(job, key, SHARED_ACTORS[key], packages, repo)
+            model["related"] = list(dict.fromkeys([*model["related"], *job["banks"]]))
 
 
 def actor_numbers(code, symbols):
