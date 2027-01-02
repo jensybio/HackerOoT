@@ -91,7 +91,8 @@ export function createLibrary(inspect, openModel) {
     const previous=displayed;
     displayed=shown;
     busy=locked;
-    states.set(key,{cached:!!state.current,warning:state.current?.warning,
+    // A custom head cache is separate from the base model.
+    if(!state.geometry || state.geometry===key)states.set(key,{cached:!!state.current,warning:state.current?.warning,
                     error:state.error,building:state.building,stale:state.stale});
     for(const id of new Set([previous,displayed,key])){
       const entry=marks.get(id);
@@ -306,5 +307,8 @@ export function createLibrary(inspect, openModel) {
   $('rescan').onclick=scan;
   drawModels();
   scan();
-  return {details,show,status, selectedKey:()=>mode==='models'?active.key:null};
+  return {details,show,status, selectBody(key){
+    const model=index?.models.find(m=>m.key===key);
+    if(model && active!==model){active=model;drawModels();}
+  }, selectedKey:()=>mode==='models'?active.key:null};
 }

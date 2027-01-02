@@ -161,6 +161,7 @@ export class Preview {
     this.unlit=unlit;
     this.flipbooks?.dispose();
     this.flipbooks=books;
+    this.costumeMaterials=configured;
     this.playback?.dispose();
     this.playback=playback;
     if(previous){this.stage.remove(previous);this.disposeModel(previous);}

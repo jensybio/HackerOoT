@@ -292,6 +292,7 @@ def main():
     static = bool(job and job.get("display_list"))
     imported_objects = []
     variants = flipbooks.Library({})
+    character = job.get("character") if job else None
 
     def import_asset():
         before = {obj.name for obj in bpy.context.scene.objects}
@@ -303,7 +304,7 @@ def main():
             fast64.import_with_profile(bpy, json.loads(args.profile.read_text()))
         else:
             overlay = job["overlay"] if job else fast64.REFERENCE_OVERLAY
-            with fast64.observe_scale(addon_name, overlay) as scale_info, flipbooks.observe(addon_name) as names:
+            with fast64.observe_scale(addon_name, overlay) as scale_info, flipbooks.observe(addon_name, character) as names:
                 variants.names = names
                 if job:
                     fast64.import_skeleton(bpy, REPO, addon_name, job)
@@ -336,7 +337,7 @@ def main():
               f"{metrics['bones']} bones, {len(metrics['materials'])} materials", flush=True)
         report["asset_import"] = "imported; export in progress"
         ok = record(report, "preview_materials", lambda: preview_materials.translate(
-            bpy, imported_objects, addon_name, variants))
+            bpy, imported_objects, addon_name, variants, character))
         if ok and static:
             ok = record(report, "idle_animation", lambda: None)
         elif ok and not args.profile:

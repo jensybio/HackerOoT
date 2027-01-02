@@ -13,6 +13,7 @@ from lab import ROOT, REPO, OUTPUT, python_path
 from extractor.source import DEFAULT_ASSET
 from extractor.shared_textures import checked
 from extractor.animation_banks import attach_banks
+from extractor.characters import attach_characters
 from extractor.targets import DEFAULT_KEY, targets
 from probe_worker import inspect_glb
 
@@ -29,8 +30,9 @@ def fingerprint(repo=REPO, root=ROOT, job=None):
     if job:
         h.update(json.dumps(job, sort_keys=True).encode())
         folders = [job["source"]]
+        heads = [job["character"]["head"]["package"]] if job.get("character") else []
         for base in ("assets/objects/", "extracted/ntsc-1.0/assets/objects/"):
-            for package in [job["package"], *job.get("banks", [])]:
+            for package in [job["package"], *job.get("banks", []), *heads]:
                 folder = base + package
                 if folder not in folders and (repo / folder).is_dir():
                     folders.append(folder)
@@ -302,6 +304,7 @@ class ModelCaches:
     def register(self, index):
         jobs = targets(index, self.repo)
         attach_banks(jobs, index, self.repo)
+        attach_characters(jobs, self.repo)
         with self.lock:
             self.jobs = jobs
             for model in index["models"]:

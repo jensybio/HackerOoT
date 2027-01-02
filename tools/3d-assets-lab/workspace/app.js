@@ -1,3 +1,4 @@
+import {characterPanel} from './characters.js';
 import {createLibrary, reference} from './library.js';
 import {jointDetails} from './skeleton.js';
 import {Preview} from './preview.js';
@@ -115,6 +116,7 @@ const treeRows=new Map();
 let hierarchyActive=false;
 
 let tab='models';
+const costumes=characterPanel($,key=>openModel(key,false,true));
 const library=createLibrary(inspectSelection,openModel);
 
 function navigate(next){
@@ -346,15 +348,18 @@ function clipOptions(clips,metadata){
   return options.sort((a,b)=>a.index-b.index);
 }
 
-function showTextures(active){
-  $('timelineContent').hidden=active;
+function showTextures(active,character=false){
+  $('characterPanel').hidden=!character;
+  pressed('characterView',character);
+  $('timelineContent').hidden=active||character;
   $('dynamicTextures').hidden=!active;
-  pressed('timelineView',!active);
+  pressed('timelineView',!active&&!character);
   pressed('textureView',active);
-  if(!active)drawRuler();
+  if(!active&&!character)drawRuler();
 }
 $('timelineView').onclick=()=>showTextures(false);
 $('textureView').onclick=()=>showTextures(true);
+$('characterView').onclick=()=>showTextures(false,true);
 
 function bindTransport(metadata){
   const playback=preview.playback;
@@ -376,7 +381,8 @@ function bindTransport(metadata){
   }
   textureInspector();
   $('textureView').disabled=!(preview.flipbooks.channels.length || preview.flipbooks.warnings.length);
-  showTextures(!$('textureView').disabled && $('timelineContent').hidden);
+  const character=!!displayed.asset.character && !$('characterPanel').hidden;
+  showTextures(!character && !$('textureView').disabled && !$('dynamicTextures').hidden,character);
   preview.onPose=available?updatePose:null;
   if(!available)return;
   playback.speed=Number($('speed').value);
@@ -428,6 +434,7 @@ function render(status){
   const changed=lastStatus?.key!==status.key || lastStatus?.error!==status.error ||
     lastStatus?.current?.generation!==status.current?.generation;
   lastStatus=status;
+  costumes.busy(pending||status.building);
   const {asset,current,building,stale,error}=status;
   library.status({...status,error:error||loadingError},displayed?.key,pending||building);
   const failure=error||loadingError;
@@ -453,6 +460,8 @@ async function sync(command='status', key=target){
     if(id!==sequence)return;
     if(!response.ok)throw Error(status.error||'HTTP '+response.status);
     target=key;
+    status.geometry=key;
+    if(status.asset.character)status.key=status.asset.id;
     const {current,asset}=status;
     pending=!!(preview && current && !status.building && !status.error && !status.stale &&
       current.generation!==displayed?.current.generation && !loadingError);
@@ -460,6 +469,9 @@ async function sync(command='status', key=target){
     if(pending){
       try{
         const url='/api/model.glb?'+query+'&generation='+current.generation;
+        const old=preview.playback;
+        const carry=status.asset.character && displayed?.asset.character?.family===asset.character.family &&
+          old?.clips[old.index] && {name:old.clips[old.index].name,frame:old.frame,playing:old.playing};
         const ok=await preview.load(url,current.animation,preferences,current.preview_materials?.tiles,
           current.preview_materials?.settings);
         if(ok){
@@ -467,7 +479,18 @@ async function sync(command='status', key=target){
           $('monitorName').textContent=asset.name;
           $('viewport').dataset.generation=current.generation;
           message('');
-          library.status(status,key,false);
+          if(carry){
+            const player=preview.playback;
+            const index=player.clips.findIndex(c=>c.name===carry.name);
+            if(index>=0){
+              player.select(index,false);
+              player.seek(carry.frame);
+              if(carry.playing)player.play();
+            }
+          }
+          if(asset.character)library.selectBody(status.key);
+          library.status(status,status.key,false);
+          costumes.bind(status,preview.costumeMaterials);
           bindTransport(current.animation);
           rebuildHierarchy();
         }
@@ -477,6 +500,7 @@ async function sync(command='status', key=target){
     }
   }catch(e){
     pending=false;
+    costumes.busy(false);
     if(lastStatus)library.status(lastStatus,displayed?.key,false);
     state(e.message,'error');
     if(!displayed)message(e.message);
@@ -485,12 +509,14 @@ async function sync(command='status', key=target){
   }
 }
 
-function openModel(key,force=false){
+function openModel(key,force=false,variant=false){
   if(pending||lastStatus?.building)return;
+  if(force && !variant && key===displayed?.key && displayed.asset.character)key=displayed.geometry;
   if(preview)loadingError=null;
   pending=true;
   if(lastStatus)library.status(lastStatus,displayed?.key,true);
   sync(force?'rebuild':'open',key);
+  return true;
 }
 sync();
 

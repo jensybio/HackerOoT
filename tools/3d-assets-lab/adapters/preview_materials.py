@@ -92,10 +92,10 @@ def alpha_settings(f3d, slot, tile, profiles):
                 alpha_cvg_sel=rdp.alpha_cvg_sel, mode=mode)
 
 
-def translate(bpy, objects, addon_name, variants):
+def translate(bpy, objects, addon_name, variants, character=None):
     fast64_material = import_module(f"{addon_name}.fast64_internal.f3d.f3d_material")
     replacements = {}
-    profiles, alpha = {}, {}
+    profiles, alpha, dyes = {}, {}, {}
     tiles = {}
     settings = {}
     missing = set()
@@ -111,9 +111,15 @@ def translate(bpy, objects, addon_name, variants):
             if key not in replacements:
                 replacements[key] = make_material(bpy, source, fast64_material, missing, formats, tiles, settings, variants,
                                                   profiles, alpha, has_colors=has_colors)
+                if character and source.is_f3d and fast64_material.combiner_uses(
+                        source.f3d_mat, ["ENVIRONMENT"], checkAlpha=False):
+                    layer = source.ootMaterial.opaque
+                    for segment in (8, 9, 10):
+                        if getattr(layer, f"segment{segment:X}", False):
+                            dyes[replacements[key].name] = segment
             # Changing an existing slot preserves the face material indices.
             obj.data.materials[index] = replacements[key]
-    return {"alpha": alpha, "tiles": tiles, "settings": settings, "materials": len(replacements), "texture_formats": sorted(formats),
+    return {"dyes": dyes, "alpha": alpha, "tiles": tiles, "settings": settings, "materials": len(replacements), "texture_formats": sorted(formats),
             "flipbook_count": len(variants.channels), "flipbook_warnings": variants.diagnostics(),
             "missing_textures": sorted(missing)}
 

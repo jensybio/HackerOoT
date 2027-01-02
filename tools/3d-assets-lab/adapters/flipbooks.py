@@ -61,7 +61,7 @@ FACES = {
 
 
 @contextmanager
-def observe(addon):
+def observe(addon, character=None):
     """Keep the original C symbols. Blender can rename images when loading PNGs."""
     importer = importlib.import_module(f"{addon}.fast64_internal.z64.skeleton.importer.functions")
     arrays = importlib.import_module(f"{addon}.fast64_internal.z64.texture_array")
@@ -70,7 +70,12 @@ def observe(addon):
 
     def capture(base, overlay, skeleton, context, link, index):
         face = FACES.get((overlay, skeleton))
-        if face:
+        if character:
+            symbols = character["head"]["eyes"]
+            if symbols:
+                context.flipbooks[10, "Opaque"] = arrays.TextureFlipbook(
+                    "lab_head_eyes", "Array", list(symbols))
+        elif face:
             for segment, symbols in face.items():
                 context.flipbooks[segment, "Opaque"] = arrays.TextureFlipbook(
                     f"lab_{skeleton}_{segment}", "Array", list(symbols))

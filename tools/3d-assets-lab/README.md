@@ -1,4 +1,4 @@
-# 3D Assets Lab 0.0.7.8.2.1 — Transparency & Alpha Masking
+# 3D Assets Lab 0.0.7.8.3 — Character Variants
 
 Experimental, source-first asset inspection for Hero of Blocks (HackerOoT).
 A local four-panel model viewer built on the verified 0.0.1 conversion pipeline.
@@ -12,6 +12,21 @@ not imply complete outfits, faces or animation banks. Shared clips appear alongs
 For Impa, check gImpaStartWhistlingAnim (40 frames) and gImpaWhistlingAnim
 (55 frames). The adapter follows the 17 entries read by SkelAnime_GetFrameData
 for this rig. No source assets or installed Fast64 files are modified.
+
+## Character Variants
+
+Open a shared Hylian or Kokiri body and use the double silhouette in Animation
+Timeline. Character selects an En_Hy or En_Ko table entry. Several actors have
+identical appearances. A new body/head combination converts once on demand.
+The viewer keeps the current clip when the new rig has a matching action name.
+Uncheck **Link Character Assets** to choose any head and body in that family.
+Character then selects just the palette. Relinking restores the entire preset.
+
+The color mixer uses the environment segments found in the imported material.
+Reset colors restores the selected palette. Changes are temporary and affect
+Textured and Unlit previews only. Eyes follow the head when it has an eye array.
+Custom pairs can show seams. Tinting approximates the game's color combiner.
+Actor movement, accessories and per-scene animation choices remain separate.
 
 ## Shared animation banks
 

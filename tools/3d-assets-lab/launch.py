@@ -1,4 +1,4 @@
-"""Launch 3D Assets Lab 0.0.7.8.2.1 on a loopback-only browser workspace."""
+"""Launch 3D Assets Lab 0.0.7.8.3 on a loopback-only browser workspace."""
 import argparse
 import base64
 import hashlib
@@ -17,6 +17,7 @@ from viewer_backend import BuildCache, ModelCaches, DEFAULT_KEY
 WEB = ROOT / "workspace"
 STATIC = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"),
           "/workspace.js": ("workspace.js", "text/javascript"), "/app.js": ("app.js", "text/javascript"),
+          "/characters.js": ("characters.js", "text/javascript"),
           "/library.js": ("library.js", "text/javascript"),
           "/preview.js": ("preview.js", "text/javascript"),
           "/playback.js": ("playback.js", "text/javascript"),
@@ -119,7 +120,7 @@ def main():
             raise
         server = Server(("127.0.0.1", 0), vendor, cache)
     url = f"http://127.0.0.1:{server.server_port}/"
-    print(f"3D Assets Lab 0.0.7.8.2.1 — {url}", flush=True)
+    print(f"3D Assets Lab 0.0.7.8.3 — {url}", flush=True)
     cache.request()
     if not args.no_browser:
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]))

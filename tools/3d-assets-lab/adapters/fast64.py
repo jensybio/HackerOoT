@@ -275,7 +275,8 @@ def import_skeleton(bpy, repo, addon_name, job):
         actorOverlayName=overlay, autoDetectActorScale=bool(overlay), actorScale=DEFAULT_IMPORT_FACTOR,
         flipbookUses2DArray=False, import_animations=False, applyRestPose=False,
         removeDoubles=defaults.removeDoubles, importNormals=defaults.importNormals, drawLayer=defaults.drawLayer)
-    importer.ootImportSkeletonC(str(repo), settings)
+    with character_import(importer, job.get("character"), job["package"]):
+        importer.ootImportSkeletonC(str(repo), settings)
 
 
 def check_clip(data, bones):
@@ -362,3 +363,58 @@ def import_clips(bpy, repo, addon_name, objects, job):
     scene.frame_end = max(c["frames"] for c in accepted) - 1
     scene.frame_set(0)
     return {**accepted[0], "clips": accepted, "fps": 30, "playback_fps": 20, "warning": warning}
+
+
+@contextmanager
+def character_import(importer, character, package):
+    """Match the actor's head override and track the last environment DL."""
+    if not character:
+        yield
+        return
+    from unittest.mock import patch
+    head = character["head"]
+    read = importer.getImportData
+    limbs = importer.ootGetLimbs
+    limb = importer.ootGetLimb
+    process = importer.OOTF3DContext.processDLName
+    head_name = None
+
+    def sources(paths):
+        if package != head["package"]:
+            paths = [*paths, importer.ootGetObjectPath(False, "", head["package"], True),
+                     importer.ootGetObjectHeaderPath(False, "", head["package"], True)]
+        return read(paths)
+
+    def capture(*args):
+        nonlocal head_name
+        result = limbs(*args)
+        # EnKo and EnHy both override limb 15 (game IDs start at one).
+        head_name = result.limb_list[14]
+        return result
+
+    def override(data, name, strict):
+        result = limb(data, name, strict)
+        if name == head_name:
+            result.dl_name = head["dl"]
+        return result
+
+    def segment(context, name):
+        result = process(context, name)
+        try:
+            number = int(name, 0) >> 24
+        except (ValueError, TypeError):
+            return result
+        if number in (8, 9, 10):
+            # Fast64 normally accumulates calls across limbs. These actors'
+            # segments each replace the previous environment color.
+            for layer in (context.materialContext.ootMaterial.opaque, context.materialContext.ootMaterial.transparent):
+                for i in (8, 9, 10):
+                    setattr(layer, f"segment{i:X}", i == number)
+            context.materialChanged = True
+        return result
+
+    with (patch.object(importer, "getImportData", sources),
+          patch.object(importer, "ootGetLimbs", capture),
+          patch.object(importer, "ootGetLimb", override),
+          patch.object(importer.OOTF3DContext, "processDLName", segment)):
+        yield

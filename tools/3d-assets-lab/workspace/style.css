@@ -120,3 +120,12 @@ button.favorite:hover,button.favorite[aria-pressed=true]{color:#f4cd7b;backgroun
 #textureControls footer label{display:flex}
 #textureControls button{font-size:11px;padding:3px 8px}
 #textureControls small{color:var(--muted);overflow-wrap:anywhere}
+
+#characterPanel{flex:1;min-width:0;overflow:auto;padding:9px 14px}
+#characterControls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:7px 16px;max-width:780px;padding:0;margin:0;border:0;min-width:0;font-size:12px}
+#characterControls label,.color-mixer{display:flex;align-items:center;gap:8px;color:var(--muted)}
+#characterControls select{flex:1;width:0}
+#characterControls input{accent-color:var(--accent);cursor:pointer}
+#characterControls input[type=color]{height:26px;width:42px;padding:1px;background:none;border:1px solid var(--line);border-radius:4px}
+#characterControls small,.color-mixer{grid-column:1/-1;color:var(--muted)}
+.color-mixer{flex-wrap:wrap;gap:10px 18px}
