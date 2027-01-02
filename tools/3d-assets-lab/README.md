@@ -1,4 +1,4 @@
-# 3D Assets Lab 0.0.7.8.2 — Shared Animation Banks
+# 3D Assets Lab 0.0.7.8.2.1 — Transparency & Alpha Masking
 
 Experimental, source-first asset inspection for Hero of Blocks (HackerOoT).
 A local four-panel model viewer built on the verified 0.0.1 conversion pipeline.
@@ -182,6 +182,14 @@ Blender, run `python3 tools/3d-assets-lab/lab.py index` from the repo root.
   untinted image. Inspector shows counts per translated material. Studio light
   approximates SHADE. Other combinations keep the basic preview path. N64 filtering, multi-texture combiners
   and texture animation remain approximate or unsupported.
+- **Masked materials** counts GLB materials with alpha cutouts. **Masked textures**
+  lists their images. Explicit alpha thresholds are preserved. For texture-edge
+  coverage the adapter checks for binary image alpha used by the combiner.
+  If render mode is inherited, mixed binary RGBA16 alpha with no forced blending
+  can also trigger a mask. This approximation does not simulate translucency.
+  Check Cucco's tail and comb, Bird's wings, Field Unused Fish's tail and
+  Business Scrub's leaves in Textured and Unlit. Check Zoraban Girl for
+  unintended holes. Rebuild stale previews before comparing.
 - **Animation Timeline → Dynamic Textures** controls the displayed model.
   Switch views freely while playing. Textured and Unlit show the result.
   Auto · Blink uses an independent clock even while body playback is paused.

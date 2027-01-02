@@ -93,6 +93,11 @@ function rows(asset,current) {
           ['Color ramps',count(m=>m.combine==='ramp')],['LOD blends',count(m=>m.combine==='gloss')]);
       }
       values.push(['Texture formats',materialInfo.texture_formats.join(', ')||'—']);
+      if(g.alpha_masks){
+        values.push(['Masked materials',g.alpha_masks.length]);
+        const masks=g.alpha_masks.map(name=>materialInfo.alpha?.[name]?.texture??name);
+        if(masks.length)values.push(['Masked textures',[...new Set(masks)].join(', ')]);
+      }
       if(materialInfo.flipbook_count)values.push(['Dynamic channels',materialInfo.flipbook_count]);
       if(materialInfo.flipbook_warnings?.length)values.push(['Texture warnings',materialInfo.flipbook_warnings.join(', ')]);
       if(materialInfo.missing_textures.length)

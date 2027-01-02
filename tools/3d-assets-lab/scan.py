@@ -50,6 +50,7 @@ def inspect_model(cache, job):
     metrics = info["glb_metrics"]
     return dict(status="warning" if info.get("warning") else "passed", warning=info.get("warning"),
                 backend_warning=info.get("backend_warning"),
+                masked_materials=len(metrics.get("alpha_masks", [])),
                 flipbooks=info.get("preview_materials", {}).get("flipbook_count"),
                 fingerprint=info["fingerprint"], generation=info["generation"], cached=not built,
                 seconds=round(time.monotonic()-started, 3), timings=info["timings"],

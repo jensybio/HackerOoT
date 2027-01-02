@@ -38,9 +38,64 @@ def material_settings(f3d, slot, fmt):
     return info
 
 
+def uses_texture_alpha(f3d, slot):
+    """Trace active (A - B) * C + D alpha inputs, including cycle 2's texel swap."""
+    def inputs(combiner):
+        a, b, c, d = (getattr(combiner, k + "_alpha") for k in "ABCD")
+        return {d} if a == b or c == "0" else {a, b, c, d}
+
+    if f3d.rdp_settings.g_mdsft_cycletype == "G_CYC_2CYCLE":
+        second = inputs(f3d.combiner2)
+        if f"TEXEL{1 - slot}" in second:
+            return True
+        if "COMBINED" not in second:
+            return False
+    return f"TEXEL{slot}" in inputs(f3d.combiner1)
+
+
+def alpha_profile(image):
+    """Read each decoded image once per conversion, independently of its RGB."""
+    if image.channels != 4:
+        return "no-alpha"
+    from array import array
+    pixels = array("f", [0]) * len(image.pixels)
+    image.pixels.foreach_get(pixels)
+    alpha = pixels[3::4]
+    transparent, opaque = alpha.count(0), alpha.count(1)
+    if transparent + opaque != len(alpha):
+        return "graded"
+    if transparent and opaque:
+        return "binary"
+    return "opaque" if opaque else "empty"
+
+
+def alpha_settings(f3d, slot, tile, profiles):
+    rdp = f3d.rdp_settings
+    key = tile.tex.as_pointer()
+    if key not in profiles:
+        profiles[key] = alpha_profile(tile.tex)
+    profile = profiles[key]
+    uses_alpha = uses_texture_alpha(f3d, slot)
+    edge = rdp.cvg_x_alpha and rdp.alpha_cvg_sel
+    mode = "opaque"
+    if rdp.g_mdsft_alpha_compare == "G_AC_THRESHOLD":
+        mode = "threshold"
+    elif uses_alpha and profile == "binary":
+        if edge:
+            mode = "texture-edge"
+        elif not rdp.set_rendermode and tile.tex_format == "RGBA16" and not rdp.force_bl:
+            # The caller can set the render mode outside the imported list.
+            mode = "inherited-cutout"
+    return dict(texture=tile.tex.name, format=tile.tex_format, profile=profile,
+                uses_alpha=uses_alpha, compare=rdp.g_mdsft_alpha_compare,
+                render_mode_set=rdp.set_rendermode, cvg_x_alpha=rdp.cvg_x_alpha,
+                alpha_cvg_sel=rdp.alpha_cvg_sel, mode=mode)
+
+
 def translate(bpy, objects, addon_name, variants):
     fast64_material = import_module(f"{addon_name}.fast64_internal.f3d.f3d_material")
     replacements = {}
+    profiles, alpha = {}, {}
     tiles = {}
     settings = {}
     missing = set()
@@ -54,10 +109,11 @@ def translate(bpy, objects, addon_name, variants):
             has_colors = "Col" in obj.data.color_attributes
             key = (source.as_pointer(), has_colors)
             if key not in replacements:
-                replacements[key] = make_material(bpy, source, fast64_material, missing, formats, tiles, settings, variants, has_colors=has_colors)
+                replacements[key] = make_material(bpy, source, fast64_material, missing, formats, tiles, settings, variants,
+                                                  profiles, alpha, has_colors=has_colors)
             # Changing an existing slot preserves the face material indices.
             obj.data.materials[index] = replacements[key]
-    return {"tiles": tiles, "settings": settings, "materials": len(replacements), "texture_formats": sorted(formats),
+    return {"alpha": alpha, "tiles": tiles, "settings": settings, "materials": len(replacements), "texture_formats": sorted(formats),
             "flipbook_count": len(variants.channels), "flipbook_warnings": variants.diagnostics(),
             "missing_textures": sorted(missing)}
 
@@ -77,7 +133,8 @@ def multiply_color(nodes, links, left, right):
     return next(socket for socket in blend.outputs if socket.identifier == "Result_Color")
 
 
-def make_material(bpy, source, fast64_material, missing, formats, tiles, settings, variants, *, has_colors=False):
+def make_material(bpy, source, fast64_material, missing, formats, tiles, settings, variants,
+                  profiles, alpha, *, has_colors=False):
     preview = bpy.data.materials.new(f"Preview {source.name}")
     preview.use_nodes = True
     nodes = preview.node_tree.nodes
@@ -131,10 +188,10 @@ def make_material(bpy, source, fast64_material, missing, formats, tiles, setting
         if tile.S.clamp and tile.T.clamp:
             image.extension = "EXTEND"
         image_color = image.outputs["Color"]
-        if f3d.rdp_settings.g_mdsft_alpha_compare == "G_AC_THRESHOLD":
+        alpha[preview.name] = alpha_settings(f3d, slot, tile, profiles)
+        if alpha[preview.name]["mode"] != "opaque":
             cutoff = nodes.new("ShaderNodeMath")
-            cutoff.operation = "GREATER_THAN"
-            cutoff.inputs[1].default_value = 0.5
+            cutoff.operation = "ROUND"
             links.new(image.outputs["Alpha"], cutoff.inputs[0])
             links.new(cutoff.outputs[0], surface.inputs["Alpha"])
         break

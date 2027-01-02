@@ -133,6 +133,11 @@ def completed_build(folder, exit_code, report, worker_exit, job=None):
     elif not (source["bones"] and actual["skins"] and actual["skinned_primitives"] and actual["skinned_nodes"]):
         fail("Geometry or skin check failed")
     notices = list(stages["preview_materials"]["result"].get("flipbook_warnings", []))
+    alpha = stages["preview_materials"]["result"].get("alpha", {})
+    missing_masks = sorted(name for name, info in alpha.items()
+                           if info["mode"] != "opaque" and name not in actual.get("alpha_masks", []))
+    if missing_masks:
+        notices.append("GLB missing alpha masks for " + ", ".join(missing_masks))
     if job:
         notices.extend(job.get("bank_warnings", []))
     if not (actual["materials"] and actual["images"] and actual["textured_primitives"]):

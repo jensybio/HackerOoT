@@ -55,6 +55,7 @@ def inspect_glb(path: Path):
     skin_primitives = 0
     textured_primitives = 0
     materials = data.get("materials", [])
+    masks = [m.get("name", "") for m in materials if m.get("alphaMode") == "MASK"]
     textures = data.get("textures", [])
     images = data.get("images", [])
     for image in images:
@@ -106,7 +107,7 @@ def inspect_glb(path: Path):
             "skinned_primitives": skin_primitives, "skinned_nodes": skinned_nodes,
             "joint_names_per_skin": joint_names,
             "mesh_node_names": [n.get("name", "") for n in nodes if "mesh" in n],
-            "materials": len(materials), "images": len(images),
+            "materials": len(materials), "images": len(images), "alpha_masks": masks,
             "textured_primitives": textured_primitives, "animations": len(data.get("animations", []))}
 
 
