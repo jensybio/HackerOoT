@@ -1,7 +1,18 @@
-# 3D Assets Lab 0.0.7.7 — NPC Expression Support
+# 3D Assets Lab 0.0.7.8.1 — NPC Library
 
 Experimental, source-first asset inspection for Hero of Blocks (HackerOoT).
 A local four-panel model viewer built on the verified 0.0.1 conversion pipeline.
+
+## NPC Library
+
+The NPC filter lists base skeletons, including shared bodies and animals.
+Search by display name, original symbol or object package. Classification does
+not imply complete outfits, faces or animation banks. Kokiri and Hylian bodies
+still need their shared clips. Favorites remain keyed by package and symbol.
+
+For Impa, check gImpaStartWhistlingAnim (40 frames) and gImpaWhistlingAnim
+(55 frames). The adapter follows the 17 entries read by SkelAnime_GetFrameData
+for this rig. No source assets or installed Fast64 files are modified.
 
 ## Compatibility scanner
 

@@ -23,12 +23,36 @@ NAMES = {
     "object_gi_heart": "Recovery Heart", "object_kingdodongo": "King Dodongo",
     "object_zo": "Zora", "object_cow": "Cow", "object_box": "Treasure Chest",
 }
+# Curated skeletons only. Actor categories include effects, and packages
+# such as object_fish also contain non-character models.
+NPC_BODIES = frozenset("""
+    zoraban_girl ma1 ma2 ru1 ru2 nb im ts bg zl1 zl2 zl4 zo cow dog
+    horse horse_normal horse_zelda horse_ganon horse_link_child hni niw
+    sa md km1 kw1 du rl kz xc ta in tk ane gr sd hs daiku toryo cs ani
+    ahg boj bji bba aob bob cob cne mu oF1d_map ge1 gla geldb tr dy_obj
+    ms js os ossan ds ds2 rs mk mm fu ps ka ssh owl fr dns skj shopnuts
+""".split())
+NPC_NAMES = {
+    "km1": "Kokiri Boy", "kw1": "Kokiri Girl", "sd": "Hylian Guard",
+    "rl": "Rauru", "kz": "King Zora", "tk": "Dampé", "ane": "Cucco Lady",
+    "ma1": "Child Malon", "ma2": "Adult Malon", "ru1": "Child Ruto",
+    "zl1": "Child Zelda (ZL1)", "zl4": "Child Zelda (ZL4)",
+    "daiku": "Carpenter", "toryo": "Carpenter Boss", "hs": "Carpenter's Son",
+    "gr": "Cucco Girl", "ka": "Scarecrow", "mk": "Lakeside Professor",
+    "ds2": "Potion Shopkeeper", "ossan": "Shopkeeper / Shooting Gallery Man",
+    "ssh": "Cursed Skulltula Family", "fr": "Frog", "dns": "Forest Stage Leader",
+    "aob": "Hylian Woman 1", "bob": "Hylian Woman 2", "cob": "Hylian Woman 3",
+    "ahg": "Hylian Man 1", "boj": "Hylian Man 2", "hni": "Ingo's Horse",
+}
+NPC_MODELS = {
+    ("object_fish", "gFishingOwnerSkel"): "Fishing Pond Owner",
+    ("object_mu", "object_mu_Skel_004F70"): "Haggling Townspeople",
+}
 RELATED = {
     "object_zl2": ["object_zl2_anime1", "object_zl2_anime2"],
     "object_link_boy": ["gameplay_keep"], "object_link_child": ["gameplay_keep"],
 }
 CATEGORIES = {
-    "NPCs": "zoraban_girl ma1 ma2 ru1 ru2 nb im ts bg zl1 zl2 zl4 zo cow dog horse horse_normal horse_zelda horse_ganon",
     "Playable Characters": "link_boy link_child",
     "Enemies": "firefly rd okuta crow dodongo dodojr st dekubaba dekunuts tp yukabyun",
     "Bosses": "goma kingdodongo ganon ganon2 fd va bxa morpha",
@@ -36,8 +60,10 @@ CATEGORIES = {
 }
 
 
-def category(name):
+def category(name, symbol=None, *, skeleton=True):
     key = name.removeprefix("object_")
+    if skeleton and ((name, symbol) in NPC_MODELS or key in NPC_BODIES):
+        return "NPCs"
     for group, keys in CATEGORIES.items():
         if key in keys.split():
             return group
@@ -130,9 +156,18 @@ def scan_package(repo, name, registration, folders):
     for item in candidates:
         symbol = item["name"]
         title = NAMES.get(name, label(symbol)) if len(candidates) == 1 else label(symbol)
+        skeleton = item["group"] == "Skeletons"
+        original = title
+        if skeleton:
+            title = NPC_MODELS.get((name, symbol))
+            if not title:
+                title = NPC_NAMES.get(name.removeprefix("object_"), original) if len(candidates) == 1 else original
         models.append(dict(key=f"{name}/{symbol}", name=title, package=name, symbol=symbol,
-                           category=category(name), related=[name, *RELATED.get(name, [])],
-                           kind="Skeleton" if item["group"] == "Skeletons" else "Display list"))
+                           category=category(name, symbol, skeleton=skeleton),
+                           related=[name, *RELATED.get(name, [])],
+                           kind="Skeleton" if skeleton else "Display list"))
+        if title != original:
+            models[-1]["alias"] = original
     return package, models
 
 

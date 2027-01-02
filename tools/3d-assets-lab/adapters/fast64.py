@@ -290,6 +290,24 @@ def check_clip(data, bones):
     return frames
 
 
+@contextmanager
+def validated_clip(importer, job, symbol, bones, data):
+    """Match the engine's read length for the two known padded Impa tables."""
+    values, joints, threshold, frames = data
+    expected = {"gImpaStartWhistlingAnim": 40, "gImpaWhistlingAnim": 55}
+    if (job["package"] == "object_im" and job["skeleton"] == "gImpaSkel"
+            and bones == 16 and len(joints) == 19 and expected.get(symbol) == frames):
+        # SkelAnime_InitFlex counts limbs + root translation. Fast64 re-reads
+        # and walks the whole table, so scope the same slice to this import.
+        from unittest.mock import patch
+        data = values, joints[:bones + 1], threshold, frames
+        check_clip(data, bones)
+        with patch.object(importer, "ootGetAnimationData", return_value=data):
+            yield frames
+    else:
+        yield check_clip(data, bones)
+
+
 def import_clips(bpy, repo, addon_name, objects, job):
     """Keep only validated Fast64 actions, in preferred pose order."""
     if not job["clips"]:
@@ -307,8 +325,9 @@ def import_clips(bpy, repo, addon_name, objects, job):
         before = list(rig.animation_data.nla_tracks) if rig.animation_data else []
         try:
             data = importer.ootGetAnimationData(path, importer.getImportData([path]), symbol, False)
-            frames = check_clip(data, len(rig.data.bones))
-            importer.ootImportNonLinkAnimationC(rig, path, symbol, utility.getOOTScale(rig.ootActorScale), False)
+            with validated_clip(importer, job, symbol, len(rig.data.bones), data) as frames:
+                importer.ootImportNonLinkAnimationC(
+                    rig, path, symbol, utility.getOOTScale(rig.ootActorScale), False)
             action = rig.animation_data.action
             if not action or tuple(action.frame_range) != (0, frames - 1):
                 raise ValueError("Unexpected action frame range")

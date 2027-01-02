@@ -18,7 +18,7 @@ def select_models(index, args):
             continue
         if args.category and model["category"].casefold() != args.category.casefold():
             continue
-        if args.match.casefold() not in (model["name"] + " " + model["key"]).casefold():
+        if args.match.casefold() not in " ".join((model["name"], model["key"], model.get("alias", ""))).casefold():
             continue
         yield model
 
@@ -85,13 +85,13 @@ def scan(models, caches, path, limit, retry=False):
             continue
         if old.get("fingerprint") == fingerprint:
             if old.get("status") == "failed" and not retry:
-                row.update(old)
+                records[key] = {**old, **row}
                 continue
             current = cache.current
             if (old.get("status") in ("passed", "warning") and current
                     and current.get("generation") == old.get("generation")
                     and current.get("fingerprint") == fingerprint):
-                row.update(old)
+                records[key] = {**old, **row}
                 continue
         row.update(status="pending", fingerprint=fingerprint)
         queue.append(key)

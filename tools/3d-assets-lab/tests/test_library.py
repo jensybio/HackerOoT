@@ -36,6 +36,25 @@ class LibraryTest(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(data)
 
+    def test_npc_bodies_and_mixed_packages(self):
+        for package, symbols in {
+                "km1": ["gKm1Skel"], "sa": ["gSariaSkel"], "rl": ["object_rl_Skel_007B38"],
+                "fish": ["gFishingOwnerSkel", "gFishingFishSkel", "gFishingLoachSkel"],
+                "mu": ["gDancingCoupleSkel", "object_mu_Skel_004F70"]}.items():
+            self.write(f"assets/objects/object_{package}/model.c",
+                       "".join(f"SkeletonHeader {sym} = {{}};\n" for sym in symbols))
+        models = {m["symbol"]: m for m in discover(self.root)["models"]}
+        self.assertEqual(models["gKm1Skel"]["name"], "Kokiri Boy")
+        self.assertEqual(models["gKm1Skel"]["alias"], "Km1")
+        self.assertEqual(models["object_rl_Skel_007B38"]["name"], "Rauru")
+        self.assertEqual(models["gFishingOwnerSkel"]["key"], "object_fish/gFishingOwnerSkel")
+        self.assertEqual(models["gDancingCoupleSkel"]["name"], "Dancing Couple")
+        self.assertEqual(models["object_mu_Skel_004F70"]["name"], "Haggling Townspeople")
+        for symbol in ("gFishingOwnerSkel", "gSariaSkel", "gKm1Skel", "object_mu_Skel_004F70"):
+            self.assertEqual(models[symbol]["category"], "NPCs")
+        for symbol in ("gFishingFishSkel", "gFishingLoachSkel"):
+            self.assertNotEqual(models[symbol]["category"], "NPCs")
+
     def test_metadata_only(self):
         data = discover(self.root)
         self.assertEqual(data["summary"]["registered"], 4)

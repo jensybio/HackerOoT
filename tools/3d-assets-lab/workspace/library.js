@@ -115,7 +115,7 @@ export function createLibrary(inspect, openModel) {
         if(model.kind!=='Display list' || !supported(model))continue;
       }else if(type!=='All' && type!==model.kind)continue;
       if(category!=='All' && model.category!==category)continue;
-      if(!matches(query,model.name,model.symbol,model.package,packages.get(model.package)?.id))continue;
+      if(!matches(query,model.name,model.symbol,model.package,packages.get(model.package)?.id,model.alias))continue;
       const isRef=model.key===reference;
       const row=button('asset-row',undefined,()=>{
         active=model;

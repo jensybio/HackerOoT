@@ -10,7 +10,7 @@ from urllib.request import urlopen, Request
 from urllib.error import HTTPError
 
 from adapters.fast64 import configure_oot, check_clip, import_clips, import_skeleton
-from adapters.fast64 import observe_scale, scale_metrics, reference_profile
+from adapters.fast64 import validated_clip, observe_scale, scale_metrics, reference_profile
 from extractor.library import discover
 from extractor.targets import targets
 from launch import Server
@@ -169,6 +169,31 @@ class ModelsTest(unittest.TestCase):
             self.assertIn("Incompatible", result["warning"])
             self.assertEqual(importer.ootImportNonLinkAnimationC.call_count, 3)
             rig.animation_data_clear.assert_called_once()
+
+    def test_impa_reader_uses_only_engine_channels_and_restores_parser(self):
+        job = dict(package="object_im", skeleton="gImpaSkel")
+        parser = Mock()
+        importer = SimpleNamespace(ootGetAnimationData=parser)
+        joints = [(n, 0, 0) for n in range(19)]
+        for name, count in (("gImpaStartWhistlingAnim", 40), ("gImpaWhistlingAnim", 55)):
+            data = list(range(19)), joints, 19, count
+            with validated_clip(importer, job, name, 16, data) as frames:
+                self.assertEqual(frames, count)
+                self.assertEqual(importer.ootGetAnimationData()[1], joints[:17])
+            self.assertIs(importer.ootGetAnimationData, parser)
+            self.assertEqual(len(joints), 19)
+            for profile, symbol, size, table in (
+                    (job, "Other", 16, data), (job, name, 17, data),
+                    (dict(job, package="other"), name, 16, data),
+                    (dict(job, skeleton="other"), name, 16, data),
+                    (job, name, 16, (*data[:3], count + 1)),
+                    (job, name, 16, (data[0], joints[:-1], 19, count)),
+                    (job, name, 16, (data[0], [(999, 0, 0)] + joints[1:], 19, count))):
+                with self.assertRaises(ValueError), validated_clip(importer, profile, symbol, size, table):
+                    self.fail("Invalid clip accepted")
+            with self.assertRaises(RuntimeError), validated_clip(importer, job, name, 16, data):
+                raise RuntimeError("Import failed")
+            self.assertIs(importer.ootGetAnimationData, parser)
 
     def test_actor_default_then_idle(self):
         self.file.write_text(self.file.read_text()+" AnimationHeader Idle = {}; AnimationHeader Attack = {};")
